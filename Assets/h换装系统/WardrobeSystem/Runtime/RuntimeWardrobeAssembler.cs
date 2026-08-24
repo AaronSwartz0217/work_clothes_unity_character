@@ -73,6 +73,44 @@ namespace Wasteland.Wardrobe
             catch{UnityEngine.Object.Destroy(root);throw;}
         }
 
+        public static float MatchVisualHeight(GameObject builtCharacter,GameObject referenceCharacter)
+        {
+            if(builtCharacter==null||referenceCharacter==null)return 1f;
+            var target=builtCharacter.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(x=>x.enabled&&x.sharedMesh!=null);
+            if(target==null)return 1f;
+            float sourceHeight=GeometryBounds(target).size.y;
+            var referenceRenderers=referenceCharacter.GetComponentsInChildren<Renderer>(true).Where(x=>x.enabled).ToArray();
+            if(sourceHeight<=1e-5f||referenceRenderers.Length==0)return 1f;
+            Bounds referenceBounds=GeometryBounds(referenceRenderers[0]);
+            for(int i=1;i<referenceRenderers.Length;i++)referenceBounds.Encapsulate(GeometryBounds(referenceRenderers[i]));
+            float factor=referenceBounds.size.y/sourceHeight;
+            Debug.Log($"换装高度检测：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, factor={factor:F4}",builtCharacter);
+            if(float.IsNaN(factor)||float.IsInfinity(factor)||factor<.25f||factor>20f)throw new InvalidOperationException($"换装网格高度补偿异常：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, factor={factor:F4}。");
+            if(Mathf.Abs(factor-1f)<.02f)return 1f;
+            Mesh mesh=target.sharedMesh;
+            Vector3 pivot=target.transform.InverseTransformPoint(builtCharacter.transform.position);
+            Vector3[] vertices=mesh.vertices;
+            for(int i=0;i<vertices.Length;i++)vertices[i]=pivot+(vertices[i]-pivot)*factor;
+            mesh.vertices=vertices;mesh.RecalculateBounds();target.localBounds=mesh.bounds;
+            Debug.Log($"运行时换装网格高度归一化：{sourceHeight:F4}m → {referenceBounds.size.y:F4}m，factor={factor:F4}",builtCharacter);
+            return factor;
+        }
+
+        static Bounds GeometryBounds(Renderer renderer)
+        {
+            Bounds local;
+            if(renderer is SkinnedMeshRenderer skinned&&skinned.sharedMesh!=null)local=skinned.sharedMesh.bounds;
+            else
+            {
+                var filter=renderer.GetComponent<MeshFilter>();
+                if(filter==null||filter.sharedMesh==null)return renderer.bounds;
+                local=filter.sharedMesh.bounds;
+            }
+            Vector3 c=local.center,e=local.extents;Bounds world=new Bounds(renderer.transform.TransformPoint(c+new Vector3(-e.x,-e.y,-e.z)),Vector3.zero);
+            for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)for(int z=-1;z<=1;z+=2)world.Encapsulate(renderer.transform.TransformPoint(c+Vector3.Scale(e,new Vector3(x,y,z))));
+            return world;
+        }
+
         static SkinnedMeshRenderer Attach(GameObject prefab,string slot,Transform parent,Transform targetRoot,Dictionary<string,Transform> map,Transform hips)
         {
             var temp=UnityEngine.Object.Instantiate(prefab);temp.SetActive(false);
@@ -80,9 +118,10 @@ namespace Wasteland.Wardrobe
             {
                 var source=temp.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(x=>x.enabled&&x.sharedMesh!=null);
                 var go=new GameObject(slot+"_"+source.name);go.transform.SetParent(parent,false);
-                go.transform.position=targetRoot.TransformPoint(temp.transform.InverseTransformPoint(source.transform.position));
-                go.transform.rotation=targetRoot.rotation*(Quaternion.Inverse(temp.transform.rotation)*source.transform.rotation);
-                Vector3 ws=source.transform.lossyScale;go.transform.localScale=new Vector3(ws.x/parent.lossyScale.x,ws.y/parent.lossyScale.y,ws.z/parent.lossyScale.z);
+                Matrix4x4 localMatrix=parent.worldToLocalMatrix*targetRoot.localToWorldMatrix*temp.transform.worldToLocalMatrix*source.transform.localToWorldMatrix;
+                go.transform.localPosition=localMatrix.GetColumn(3);
+                go.transform.localRotation=localMatrix.rotation;
+                go.transform.localScale=localMatrix.lossyScale;
                 var r=go.AddComponent<SkinnedMeshRenderer>();r.sharedMesh=source.sharedMesh;r.sharedMaterials=source.sharedMaterials;r.rootBone=hips;r.localBounds=source.localBounds;r.updateWhenOffscreen=true;
                 r.bones=source.bones.Select(b=>map.TryGetValue(WardrobeController.NormalizeBoneName(b?.name),out var value)?value:throw new InvalidOperationException("主体缺少骨骼："+b?.name)).ToArray();
                 return r;

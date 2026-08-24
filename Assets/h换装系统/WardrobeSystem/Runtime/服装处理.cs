@@ -69,6 +69,7 @@ namespace Wasteland.Wardrobe
             {
                 try
                 {
+                    RuntimeWardrobeAssembler.MatchVisualHeight(next, 当前角色);
                     next.transform.SetParent(输出父节点, false);
                     Debug.Log(runtimeReport, next);
                     next.name = "当前换装角色";
@@ -116,6 +117,7 @@ namespace Wasteland.Wardrobe
                 var templateAnimator = 当前角色 == null ? null : 当前角色.GetComponentInChildren<Animator>(true);
                 next = RuntimeWardrobeAssembler.Build(主体骨架Prefab, 上, 中, 下,
                     templateAnimator == null ? null : templateAnimator.runtimeAnimatorController, out string runtimeReport);
+                RuntimeWardrobeAssembler.MatchVisualHeight(next, 当前角色);
                 next.transform.SetParent(输出父节点, false);
                 Debug.Log(runtimeReport, next);
                 next.name = "当前换装角色";

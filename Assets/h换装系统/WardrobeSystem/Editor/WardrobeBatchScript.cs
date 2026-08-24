@@ -161,6 +161,7 @@ namespace Wasteland.Wardrobe.Editor
                 PrepareSixModels();
                 BuildTestCharacter();
                 CreateWardrobeScene();
+                WardrobeRuntimeSceneSetup.ConfigureScene();
                 Debug.Log("Wardrobe batch script: PASS");
             }
             catch (Exception exception)
