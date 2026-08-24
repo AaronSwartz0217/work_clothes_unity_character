@@ -1,0 +1,67 @@
+# Work Clothes Unity Character
+
+Scale Factor 1 稳定版 Unity 三段换装系统。
+
+## 仓库内容
+
+```text
+Assets/h换装系统/
+├─ WardrobeSystem/
+│  ├─ Editor/       # 资源准备、接缝检查、Prefab生成和测试工具
+│  └─ Runtime/      # 游戏运行时换装、预览、UI与动作自检
+├─ gp用来测试了/
+│  └─ 02_导出/人工四接口v08完整角色/  # 两份Scale 1源FBX
+└─ 脚本流程/
+   └─ 六个模型/     # 六个可直接用于运行时的Prefab和RuntimeMesh
+```
+
+`Editor` 与 `Runtime` 完全分开。生成好部件后，游戏运行时不会引用 Editor 程序集；Unity构建也不会包含 `Editor` 文件夹中的代码。
+
+## 当前稳定标准
+
+- Unity 2022.3 LTS。
+- FBX Scale Factor = 1。
+- 同一套 Mixamo/Humanoid 骨架命名。
+- 三段结构：上、 中、 下。
+- Neck24 与 Waist72 接缝。
+- UV2 保存接缝角色和点ID。
+- 接缝最大允许误差 0.05 米。
+
+## 直接使用生成资源
+
+六个部件位于：
+
+```text
+Assets/h换装系统/脚本流程/六个模型/
+```
+
+其中包含：
+
+- 人上、人中、人下
+- 久经沙场上、久经沙场中、久经沙场下
+- 对应的六个 `RuntimeMesh.asset`
+
+## 重新生成资源
+
+核心批处理入口：
+
+```text
+Assets/h换装系统/WardrobeSystem/Editor/WardrobeBatchScript.cs
+```
+
+该脚本读取仓库内两份固定源FBX，生成六个标准部件。旧稳定版保持原路径结构，因此无需修改硬编码资源路径。
+
+## 运行时核心
+
+```text
+Assets/h换装系统/WardrobeSystem/Runtime/RuntimeWardrobeAssembler.cs
+Assets/h换装系统/WardrobeSystem/Runtime/服装处理.cs
+```
+
+运行时接收主体骨架和上、中、下三个部件，在玩家应用换装时执行骨骼映射、UV2接缝焊接、单网格合并和最终验证。
+
+详细说明见 [`Documentation`](Documentation)。
+
+## 版本说明
+
+本仓库保存的是回退后的 Scale 1 稳定版本，不包含1.85缩放实验、绑定补偿实验或通用Editor窗口实验。
