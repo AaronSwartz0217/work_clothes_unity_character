@@ -12,8 +12,6 @@ namespace Wasteland.Wardrobe
     {
         // The canonical FBX import scale is 1.85. This is the former 0.05 m
         // tolerance expressed in that uniformly scaled model space.
-        // Cross-outfit source loops can differ by roughly 0.25 m before snapping.
-        // This is an input capture limit; the welded output itself is still exact.
         const float SeamTolerance = .30f;
         sealed class Part { public SkinnedMeshRenderer renderer; public Mesh mesh; public int offset; }
         readonly struct VRef { public readonly Part part; public readonly int index; public VRef(Part p,int i){part=p;index=i;} }
@@ -120,7 +118,11 @@ namespace Wasteland.Wardrobe
             {
                 var source=temp.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(x=>x.enabled&&x.sharedMesh!=null);
                 var go=new GameObject(slot+"_"+source.name);go.transform.SetParent(parent,false);
-                Matrix4x4 localMatrix=parent.worldToLocalMatrix*targetRoot.localToWorldMatrix*temp.transform.worldToLocalMatrix*source.transform.localToWorldMatrix;
+                Transform sourceHips=source.bones.FirstOrDefault(x=>x!=null&&WardrobeController.NormalizeBoneName(x.name)=="hips");
+                if(sourceHips==null)throw new InvalidOperationException(prefab.name+" 缺少来源Hips。");
+                float skeletonScale=SkeletonScaleRatio(source.bones,map,sourceHips,hips);
+                Matrix4x4 skeletonAlignment=hips.localToWorldMatrix*Matrix4x4.Scale(Vector3.one*skeletonScale)*sourceHips.worldToLocalMatrix;
+                Matrix4x4 localMatrix=parent.worldToLocalMatrix*skeletonAlignment*source.transform.localToWorldMatrix;
                 go.transform.localPosition=localMatrix.GetColumn(3);
                 go.transform.localRotation=localMatrix.rotation;
                 go.transform.localScale=localMatrix.lossyScale;
@@ -129,6 +131,22 @@ namespace Wasteland.Wardrobe
                 return r;
             }
             finally{UnityEngine.Object.Destroy(temp);}
+        }
+
+        static float SkeletonScaleRatio(Transform[] sourceBones,Dictionary<string,Transform> targetMap,Transform sourceHips,Transform targetHips)
+        {
+            string[] landmarks={"head","lefthand","righthand","leftfoot","rightfoot"};var ratios=new List<float>();
+            foreach(string name in landmarks)
+            {
+                Transform source=sourceBones.FirstOrDefault(x=>x!=null&&WardrobeController.NormalizeBoneName(x.name)==name);
+                if(source==null||!targetMap.TryGetValue(name,out Transform target)||target==null)continue;
+                float a=Vector3.Distance(sourceHips.position,source.position),b=Vector3.Distance(targetHips.position,target.position);
+                if(a>1e-5f&&b>1e-5f)ratios.Add(b/a);
+            }
+            if(ratios.Count==0)return 1f;
+            ratios.Sort();float ratio=ratios[ratios.Count/2];
+            if(ratio<.5f||ratio>2f)throw new InvalidOperationException($"来源骨架与主体骨架比例异常：{ratio:F4}。");
+            return ratio;
         }
 
 
