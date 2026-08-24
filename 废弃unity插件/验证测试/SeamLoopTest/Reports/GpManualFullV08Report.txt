@@ -1,0 +1,23 @@
+RESULT: PASS
+Combination: 人头 + 久经沙场上身 + 人下身
+Interfaces: Neck24 + Waist72
+已组合：
+Head：保留主体原部件 人_Neck24_Waist72三段 / 头部 / 人上
+UpperBody：久经沙场_Neck24_Waist72三段 / 上身 / 久经沙场中
+LowerBody：保留主体原部件 人_Neck24_Waist72三段 / 下身 / 人下
+接缝焊接：通过，接口=2，顶点副本=145
+上中（中连上）：24 个 ID 已吸附，焊接前最大错位=0.023258m。
+中下（下连中）：72 个 ID 已吸附，焊接前最大错位=0.028676m。
+单网格烘焙：Renderer 3→1，顶点=26565，SubMesh=3，骨骼=65，BlendShape=0
+Renderer: 1
+Vertices: 26565
+SubMeshes/materials: 3/3
+Bones/bindposes: 65/65
+Rest neck max: 0.00000382m
+Posed neck max: 0.00000003m
+Rest waist max: 0.00000324m
+Posed waist max: 0.00000003m
+Imported seam manifests: 6
+Manifest paths: Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/久经沙场上.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/久经沙场下.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/久经沙场中.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/人上.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/人下.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色/人中.seamgroups
+Saved prefab: Assets/h换装系统/test/GpManualFullV08/人头_久经沙场上身_人下身_Neck24_Waist72完整单网格.prefab
+Prefab复检：Renderer=1，二次绑定=0，错误=0，Avatar=人_Neck24_Waist72三段Avatar

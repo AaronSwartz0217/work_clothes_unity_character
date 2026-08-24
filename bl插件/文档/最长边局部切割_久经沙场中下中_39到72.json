@@ -1,0 +1,26 @@
+{
+  "source": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了.blend",
+  "source_modified": false,
+  "object": "久经沙场_完整合并",
+  "work_object": "久经沙场_中下中_最长边39到72_测试",
+  "role": "中下_中",
+  "method": "iterative_longest_edge_midpoint_then_connect_to_nearest_existing_vertex_on_current_adjacent_face",
+  "propagation": false,
+  "original_count": 39,
+  "target_count": 72,
+  "added_vertices": 33,
+  "added_faces": 33,
+  "old_vertex_max_position_error": 0.0,
+  "uv_layers": [
+    "UVMap"
+  ],
+  "old_uv_values_missing": {},
+  "triangles_total": 24875,
+  "quads_total": 1,
+  "ngons_total": 2,
+  "target_edge_min": 0.0027090108564352395,
+  "target_edge_max": 0.009578005204738924,
+  "target_edge_average": 0.007563666519595582,
+  "operator_report": "中下_中: 39 → 72; longest-edge local cuts=33, no propagation, UV loops interpolated",
+  "output_blend": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\01_备份与副本\\gp用来测试了_最长边局部切割测试_v01.blend"
+}

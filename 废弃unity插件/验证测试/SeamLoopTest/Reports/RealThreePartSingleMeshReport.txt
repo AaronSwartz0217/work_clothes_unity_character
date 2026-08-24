@@ -1,0 +1,19 @@
+RESULT: PASS_WITH_SEAM_LIMITATION
+Combination: 主体头部 + 久经沙场上身 + 主体下身
+已组合：
+Head：保留主体原部件 人_三段主体 / 头部 / 人上
+UpperBody：久经沙场_三段来源 / 上身 / 久经沙场中
+LowerBody：保留主体原部件 人_三段主体 / 下身 / 人下
+接缝焊接：通过，接口=0，顶点副本=0
+已关闭接缝焊接。
+单网格烘焙：Renderer 3→1，顶点=26623，SubMesh=3，骨骼=65，BlendShape=0
+Output renderer count: 1
+Vertices: 26623
+SubMeshes/materials: 3/3
+Bones/bindposes: 65/65
+Avatar: 人_合并后切分Avatar, humanoid=True
+Posed world bounds: (0.614,1.476,1.070)
+Finite posed vertices: true
+Seam weld: NOT RUN — real legacy FBXs contain no UV2 seam IDs.
+Saved prefab: Assets/h换装系统/test/RealThreePartSingleMesh/人主体_久经沙场上身_单一网格.prefab
+Prefab复检：Renderer=1，二次绑定=0，错误=0，Avatar=人_合并后切分Avatar

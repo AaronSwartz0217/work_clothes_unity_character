@@ -1,0 +1,660 @@
+{
+  "blend": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\01_备份与副本\\gp用来测试了_下肢Waist72成功_上肢手动合并.blend",
+  "objects": {
+    "久经沙场_完整合并": {
+      "上中_上": {
+        "count": 24,
+        "edge_count": 24,
+        "components": [
+          24
+        ],
+        "degree_histogram": {
+          "2": 24
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 24,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -7.98e-05,
+          0.0198735,
+          0.8221678
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0392685,
+            -0.0134086,
+            0.7949524
+          ],
+          "max": [
+            0.0392685,
+            0.047886,
+            0.8466797
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 24,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "上中_中": {
+        "count": 24,
+        "edge_count": 24,
+        "components": [
+          24
+        ],
+        "degree_histogram": {
+          "2": 24
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 24,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -7.98e-05,
+          0.0189953,
+          0.8229663
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0354385,
+            -0.0134086,
+            0.7949524
+          ],
+          "max": [
+            0.0354385,
+            0.0498048,
+            0.8466797
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 24,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_中": {
+        "count": 39,
+        "edge_count": 39,
+        "components": [
+          39
+        ],
+        "degree_histogram": {
+          "2": 39
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 39,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -0.0010551,
+          -0.0041199,
+          0.4842766
+        ],
+        "bounds_world": {
+          "min": [
+            -0.1005631,
+            -0.060076,
+            0.4839517
+          ],
+          "max": [
+            0.1005631,
+            0.0689584,
+            0.484619
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 39,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 62,
+        "edge_count": 62,
+        "components": [
+          62
+        ],
+        "degree_histogram": {
+          "2": 62
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 62,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -3.09e-05,
+          0.0147683,
+          0.4842339
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0948181,
+            -0.0593795,
+            0.4842342
+          ],
+          "max": [
+            0.0948181,
+            0.0670434,
+            0.4842342
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 62
+        }
+      }
+    },
+    "久经沙场上": {
+      "上中_上": {
+        "count": 24,
+        "edge_count": 24,
+        "components": [
+          24
+        ],
+        "degree_histogram": {
+          "2": 24
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 24,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -7.98e-05,
+          0.0198735,
+          0.8221678
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0392685,
+            -0.0134086,
+            0.7949524
+          ],
+          "max": [
+            0.0392685,
+            0.047886,
+            0.8466797
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 24,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_中": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      }
+    },
+    "久经沙场下": {
+      "中下_中": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 72,
+        "edge_count": 72,
+        "components": [
+          72
+        ],
+        "degree_histogram": {
+          "2": 72
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 72,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -2.66e-05,
+          0.0134356,
+          0.4991433
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0948181,
+            -0.0593795,
+            0.4991432
+          ],
+          "max": [
+            0.0948181,
+            0.0670434,
+            0.4991432
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 62
+        }
+      }
+    },
+    "久经沙场中": {
+      "中下_中": {
+        "count": 72,
+        "edge_count": 72,
+        "components": [
+          72
+        ],
+        "degree_histogram": {
+          "2": 72
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 72,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          -0.0017025,
+          0.0050084,
+          0.4843195
+        ],
+        "bounds_world": {
+          "min": [
+            -0.1005631,
+            -0.060076,
+            0.4839517
+          ],
+          "max": [
+            0.1005631,
+            0.0689584,
+            0.484619
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 39,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      }
+    },
+    "人_完整合并": {
+      "上中_上": {
+        "count": 21,
+        "edge_count": 21,
+        "components": [
+          21
+        ],
+        "degree_histogram": {
+          "2": 21
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 21,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0007723,
+          0.0178796,
+          0.8314986
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0316543,
+            -0.0076721,
+            0.8076782
+          ],
+          "max": [
+            0.0310293,
+            0.0441286,
+            0.8479614
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 21,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "上中_中": {
+        "count": 21,
+        "edge_count": 21,
+        "components": [
+          21
+        ],
+        "degree_histogram": {
+          "2": 21
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 21,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0007723,
+          0.0178796,
+          0.8314985
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0316543,
+            -0.0076721,
+            0.8076782
+          ],
+          "max": [
+            0.0310293,
+            0.0441286,
+            0.8479614
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 21,
+          "REGION_LOWER": 0
+        }
+      }
+    },
+    "人上": {
+      "上中_上": {
+        "count": 21,
+        "edge_count": 21,
+        "components": [
+          21
+        ],
+        "degree_histogram": {
+          "2": 21
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 21,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0007723,
+          0.0178796,
+          0.8314986
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0316543,
+            -0.0076721,
+            0.8076782
+          ],
+          "max": [
+            0.0310293,
+            0.0441286,
+            0.8479614
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 21,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_中": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      }
+    },
+    "人下": {
+      "中下_中": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 72,
+        "edge_count": 72,
+        "components": [
+          72
+        ],
+        "degree_histogram": {
+          "2": 72
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 72,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0009994,
+          0.0160431,
+          0.4945621
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0949706,
+            -0.0517994,
+            0.4940545
+          ],
+          "max": [
+            0.0949708,
+            0.078659,
+            0.4961694
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 53
+        }
+      }
+    },
+    "人中": {
+      "上中_中": {
+        "count": 21,
+        "edge_count": 21,
+        "components": [
+          21
+        ],
+        "degree_histogram": {
+          "2": 21
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 21,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0007723,
+          0.0178796,
+          0.8314986
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0316543,
+            -0.0076721,
+            0.8076782
+          ],
+          "max": [
+            0.0310293,
+            0.0441286,
+            0.8479614
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 21,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_中": {
+        "count": 72,
+        "edge_count": 72,
+        "components": [
+          72
+        ],
+        "degree_histogram": {
+          "2": 72
+        },
+        "single_closed_cycle": true,
+        "boundary_edges": 72,
+        "all_edges_are_open_boundary": true,
+        "center_world": [
+          0.0009994,
+          0.0160431,
+          0.4945622
+        ],
+        "bounds_world": {
+          "min": [
+            -0.0949706,
+            -0.0517994,
+            0.4940545
+          ],
+          "max": [
+            0.0949708,
+            0.078659,
+            0.4961694
+          ]
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 53,
+          "REGION_LOWER": 0
+        }
+      },
+      "中下_下": {
+        "count": 0,
+        "edge_count": 0,
+        "components": [],
+        "degree_histogram": {},
+        "single_closed_cycle": false,
+        "boundary_edges": 0,
+        "all_edges_are_open_boundary": false,
+        "center_world": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bounds_world": {
+          "min": [],
+          "max": []
+        },
+        "region_overlap": {
+          "REGION_HEAD": 0,
+          "REGION_UPPER": 0,
+          "REGION_LOWER": 0
+        }
+      }
+    }
+  }
+}

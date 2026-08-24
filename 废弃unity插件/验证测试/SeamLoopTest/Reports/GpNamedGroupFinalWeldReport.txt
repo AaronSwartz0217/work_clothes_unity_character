@@ -1,0 +1,21 @@
+RESULT: PASS
+Source blend: C:/Users/Administrator/Desktop/人物/gp用来测试了.blend
+Combination: 人头 + 久经沙场上身 + 人下身
+已组合：
+Head：保留主体原部件 人_命名组Waist72三段 / 头部 / 人上
+UpperBody：久经沙场_命名组Waist72三段 / 上身 / 久经沙场中
+LowerBody：保留主体原部件 人_命名组Waist72三段 / 下身 / 人下
+接缝焊接：通过，接口=1，顶点副本=166
+上中（中连上）：未提供接缝 ID，跳过。
+中下（下连中）：72 个 ID 已吸附，焊接前最大错位=0.032255m。
+单网格烘焙：Renderer 3→1，顶点=27118，SubMesh=3，骨骼=65，BlendShape=0
+Renderer: 1
+Vertices: 27118
+SubMeshes/materials: 3/3
+Bones/bindposes: 65/65
+Rest seam max: 0.00000345m
+Posed seam max: 0.00000003m
+Imported seam manifests: 4
+Manifest paths: Assets/h换装系统/gp用来测试了/02_导出/久经沙场下.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/久经沙场中.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人下.seamgroups, Assets/h换装系统/gp用来测试了/02_导出/人中.seamgroups
+Saved prefab: Assets/h换装系统/test/GpNamedGroupFinalWeld/人主体_久经沙场上身_Waist72焊接单网格.prefab
+Prefab复检：Renderer=1，二次绑定=0，错误=0，Avatar=人_命名组Waist72三段Avatar

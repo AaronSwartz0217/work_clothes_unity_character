@@ -10,10 +10,16 @@ Assets/h换装系统/
 │  ├─ Editor/       # 资源准备、接缝检查、Prefab生成和测试工具
 │  └─ Runtime/      # 游戏运行时换装、预览、UI与动作自检
 ├─ gp用来测试了/
-│  └─ 02_导出/人工四接口v08完整角色/  # 两份Scale 1源FBX
+│  └─ 02_导出/人工四接口v08完整角色/  # 两份统一Scale 1.85源FBX
 └─ 脚本流程/
    └─ 六个模型/     # 六个可直接用于运行时的Prefab和RuntimeMesh
 ```
+
+仓库根目录还包含：
+
+- `bl插件/`：Blender 3.6 接缝插件源码、正式安装包和历史版本。
+- `废弃unity插件/`：旧 Unity 窗口插件与测试归档，不参与 Unity 编译。
+- `Documentation/全流程操作手册_Blender到Unity.md`：当前权威端到端操作流程。
 
 `Editor` 与 `Runtime` 完全分开。生成好部件后，游戏运行时不会引用 Editor 程序集；Unity构建也不会包含 `Editor` 文件夹中的代码。
 
