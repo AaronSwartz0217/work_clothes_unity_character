@@ -75,15 +75,14 @@ namespace Wasteland.Wardrobe
                     next.transform.localPosition = Vector3.zero;
                     next.transform.localRotation = Quaternion.identity;
                     next.transform.localScale = Vector3.one;
-                    foreach (var c in next.GetComponentsInChildren<SimpleWASDController>(true)) c.enabled = false;
+                    DisableOptionalBehaviours(next, "SimpleWASDController");
                     foreach (var c in next.GetComponentsInChildren<CharacterController>(true)) c.enabled = false;
                     next.SetActive(true);
                     GameObject previous = 当前角色;
                     if (previous != null) previous.SetActive(false);
                     当前角色 = next; next = null;
                     if (previous != null) SafeDestroy(previous);
-                    var movement = 输出父节点 == null ? null : 输出父节点.GetComponentInParent<SimpleWASDController>();
-                    if (movement != null) movement.RefreshCharacterVisual();
+                    NotifyCharacterVisualChanged();
                     CharacterReplaced?.Invoke(当前角色);
                 }
                 catch (Exception exception) { error = exception; }
@@ -127,8 +126,7 @@ namespace Wasteland.Wardrobe
 
                 // Movement/collision live on the stable PlayerRoot. The complete Human prefab is
                 // used here only for its authoritative skeleton, Avatar, Animator and attachments.
-                foreach (var duplicateMovement in next.GetComponentsInChildren<SimpleWASDController>(true))
-                    duplicateMovement.enabled = false;
+                DisableOptionalBehaviours(next, "SimpleWASDController");
                 foreach (var duplicateController in next.GetComponentsInChildren<CharacterController>(true))
                     duplicateController.enabled = false;
 
@@ -145,8 +143,7 @@ namespace Wasteland.Wardrobe
                 当前角色 = next;
                 next = null;
                 if (previous != null) SafeDestroy(previous);
-                var movement = 输出父节点 == null ? null : 输出父节点.GetComponentInParent<SimpleWASDController>();
-                if (movement != null) movement.RefreshCharacterVisual();
+                NotifyCharacterVisualChanged();
                 CharacterReplaced?.Invoke(当前角色);
                 return 当前角色;
             }
@@ -161,6 +158,20 @@ namespace Wasteland.Wardrobe
         {
             if (value == null) return;
             if (Application.isPlaying) Destroy(value); else DestroyImmediate(value);
+        }
+
+        static void DisableOptionalBehaviours(GameObject root, string typeName)
+        {
+            foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true))
+                if (behaviour != null && string.Equals(behaviour.GetType().Name, typeName, StringComparison.Ordinal)) behaviour.enabled = false;
+        }
+
+        void NotifyCharacterVisualChanged()
+        {
+            if (输出父节点 == null) return;
+            // Notify once along the parent chain. Calling SendMessage once per component
+            // caused the same receiver to refresh repeatedly in projects with many scripts.
+            输出父节点.SendMessageUpwards("RefreshCharacterVisual", SendMessageOptions.DontRequireReceiver);
         }
     }
 }

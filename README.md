@@ -51,6 +51,34 @@ Assets/h换装系统/WardrobeSystem/Editor/WardrobeBatchScript.cs
 
 该脚本读取仓库内两份固定源FBX，生成六个标准部件。旧稳定版保持原路径结构，因此无需修改硬编码资源路径。
 
+## 通用目录批处理（新分支）
+
+通用处理服务位于：
+
+```text
+Assets/h换装系统/WardrobeSystem/Editor/GenericWardrobeBatchProcessor.cs
+```
+
+它是纯静态 Editor 服务，没有窗口，也不依赖固定人物名称。文件或 Renderer 只需采用 `套装名_上/中/下` 后缀；重复执行会更新同名生成资源。调用示例：
+
+```csharp
+var request = new Wasteland.Wardrobe.Editor.GenericWardrobeBatchProcessor.Request
+{
+    inputFolderPath = "Assets/WardrobeInput",
+    outputFolderPath = "Assets/WardrobeGenerated",
+    configureImporters = true,
+    strictHumanoid = true,
+};
+
+string report = Wasteland.Wardrobe.Editor.GenericWardrobeBatchProcessor.Process(request);
+```
+
+CI可以设置 `WARDROBE_INPUT` 和 `WARDROBE_OUTPUT` 环境变量，然后调用：
+
+```text
+-executeMethod Wasteland.Wardrobe.Editor.GenericWardrobeBatchProcessor.RunFromEnvironment
+```
+
 ## 运行时核心
 
 ```text

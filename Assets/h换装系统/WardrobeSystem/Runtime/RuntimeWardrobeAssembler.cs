@@ -25,7 +25,7 @@ namespace Wasteland.Wardrobe
             yield return null;
             foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))r.enabled=false;
             foreach(var c in root.GetComponentsInChildren<CharacterController>(true))c.enabled=false;
-            foreach(var c in root.GetComponentsInChildren<SimpleWASDController>(true))c.enabled=false;
+            DisableOptionalBehaviours(root,"SimpleWASDController");
             var map=BoneMap(root.transform);
             var hips=map.TryGetValue("hips",out var h)?h:throw new InvalidOperationException("Subject skeleton is missing Hips.");
             var container=new GameObject("RuntimeParts"); container.transform.SetParent(root.transform,false);
@@ -54,7 +54,7 @@ namespace Wasteland.Wardrobe
             {
                 foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))r.enabled=false;
                 foreach(var c in root.GetComponentsInChildren<CharacterController>(true))c.enabled=false;
-                foreach(var c in root.GetComponentsInChildren<SimpleWASDController>(true))c.enabled=false;
+                DisableOptionalBehaviours(root,"SimpleWASDController");
                 var map=BoneMap(root.transform);var hips=map.TryGetValue("hips",out var h)?h:throw new InvalidOperationException("主体缺少Hips。");
                 var container=new GameObject("RuntimeParts");container.transform.SetParent(root.transform,false);
                 var renderers=new[]{Attach(top,"上",container.transform,root.transform,map,hips),Attach(middle,"中",container.transform,root.transform,map,hips),Attach(bottom,"下",container.transform,root.transform,map,hips)};
@@ -145,5 +145,6 @@ namespace Wasteland.Wardrobe
         static BoneWeight RemapWeight(BoneWeight w,Transform[] source,Dictionary<Transform,int> dest)=>new BoneWeight{boneIndex0=dest[source[w.boneIndex0]],weight0=w.weight0,boneIndex1=dest[source[w.boneIndex1]],weight1=w.weight1,boneIndex2=dest[source[w.boneIndex2]],weight2=w.weight2,boneIndex3=dest[source[w.boneIndex3]],weight3=w.weight3};
         static int Map(int i,Transform[] source,Transform[] dest){if(i<0||i>=source.Length)return 0;int x=Array.IndexOf(dest,source[i]);if(x<0)throw new InvalidOperationException("接缝权重骨骼无法映射："+source[i]?.name);return x;}
         static Dictionary<string,Transform> BoneMap(Transform root){var d=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);foreach(var t in root.GetComponentsInChildren<Transform>(true)){string k=WardrobeController.NormalizeBoneName(t.name);if(!string.IsNullOrEmpty(k)&&!d.ContainsKey(k))d[k]=t;}return d;}
+        static void DisableOptionalBehaviours(GameObject root,string typeName){foreach(var b in root.GetComponentsInChildren<MonoBehaviour>(true))if(b!=null&&string.Equals(b.GetType().Name,typeName,StringComparison.Ordinal))b.enabled=false;}
     }
 }

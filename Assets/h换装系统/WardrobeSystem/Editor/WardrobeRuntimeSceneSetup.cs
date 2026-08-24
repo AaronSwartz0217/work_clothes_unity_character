@@ -73,9 +73,8 @@ namespace Wasteland.Wardrobe.Editor
                 capsule.height = 1.8f;
                 capsule.radius = .3f;
             }
-            var duplicateMovement = current.GetComponent<SimpleWASDController>();
-            if (duplicateMovement != null) duplicateMovement.enabled = false;
-            var movement = playerRoot.AddComponent<SimpleWASDController>();
+            // Player movement is project-specific. The wardrobe scene setup intentionally does
+            // not add or compile against a concrete controller implementation.
             var previewRoot = new GameObject("T姿势预览台");
             previewRoot.transform.SetParent(playerRoot.transform, false);
 
