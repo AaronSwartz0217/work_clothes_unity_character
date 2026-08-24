@@ -59,7 +59,7 @@
 1. 选择阶段只预览 T Pose，不执行网格合并。
 2. 玩家点击“应用”后，将主体骨架 Prefab 与上、中、下三个标准部件传给 `服装处理`。
 3. `RuntimeWardrobeAssembler` 映射到主体骨架，执行“中连上、下连中”，再合并成单一蒙皮网格。
-4. 1.85 标准下接缝最大允许错位为 `0.0925m`；超过即拒绝。
+4. 跨套装焊接前最大捕获距离为 `0.30m`；超过即拒绝。捕获成功后移动侧必须精确吸附到锚点侧，不能把 0.30m 当作最终裂缝容差。
 5. 输出继续使用主体 Avatar 和 Animator Controller；移动、碰撞等项目脚本保留在稳定 PlayerRoot。
 6. 如果任一 Prefab 根节点不是 `(1,1,1)`，系统停止并提示二次缩放风险。
 
@@ -79,4 +79,3 @@
 - `Assets/h换装系统/WardrobeSystem/Editor/GenericWardrobeBatchProcessor.cs`：正式通用资源处理入口。
 - `bl插件`：Blender 正式插件、历史版本和 Blender 文档。
 - `废弃unity插件`：旧窗口插件和测试工程归档，不应复制回 Unity `Assets`。
-

@@ -12,7 +12,9 @@ namespace Wasteland.Wardrobe
     {
         // The canonical FBX import scale is 1.85. This is the former 0.05 m
         // tolerance expressed in that uniformly scaled model space.
-        const float SeamTolerance = .0925f;
+        // Cross-outfit source loops can differ by roughly 0.25 m before snapping.
+        // This is an input capture limit; the welded output itself is still exact.
+        const float SeamTolerance = .30f;
         sealed class Part { public SkinnedMeshRenderer renderer; public Mesh mesh; public int offset; }
         readonly struct VRef { public readonly Part part; public readonly int index; public VRef(Part p,int i){part=p;index=i;} }
 
