@@ -1,6 +1,6 @@
 # Work Clothes Unity Character
 
-Scale Factor 1 稳定版 Unity 三段换装系统。
+Scale Factor 1.85 统一版 Unity 三段换装系统。
 
 ## 仓库内容
 
@@ -20,12 +20,12 @@ Assets/h换装系统/
 ## 当前稳定标准
 
 - Unity 2022.3 LTS。
-- FBX Scale Factor = 1。
+- 所有主体和服装 FBX 的 Scale Factor = 1.85。
 - 同一套 Mixamo/Humanoid 骨架命名。
 - 三段结构：上、 中、 下。
 - Neck24 与 Waist72 接缝。
 - UV2 保存接缝角色和点ID。
-- 接缝最大允许误差 0.05 米。
+- 1.85 统一导入下，接缝最大允许误差 0.0925 米。
 
 ## 直接使用生成资源
 
@@ -68,6 +68,7 @@ var request = new Wasteland.Wardrobe.Editor.GenericWardrobeBatchProcessor.Reques
     outputFolderPath = "Assets/WardrobeGenerated",
     configureImporters = true,
     strictHumanoid = true,
+    importScale = 1.85f,
 };
 
 string report = Wasteland.Wardrobe.Editor.GenericWardrobeBatchProcessor.Process(request);
@@ -92,4 +93,4 @@ Assets/h换装系统/WardrobeSystem/Runtime/服装处理.cs
 
 ## 版本说明
 
-本仓库保存的是回退后的 Scale 1 稳定版本，不包含1.85缩放实验、绑定补偿实验或通用Editor窗口实验。
+本分支统一使用 Scale Factor 1.85。缩放只在 FBX 导入阶段处理；运行时角色根节点和生成部件保持 `Vector3.one`，不进行二次 1.85 补偿。

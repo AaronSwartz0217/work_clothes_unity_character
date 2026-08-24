@@ -8,6 +8,7 @@
 - Unity Assets 内的生成输出目录。
 - 是否自动统一 ModelImporter。
 - 是否严格要求 Humanoid Avatar。
+- 统一导入缩放，默认值为 `1.85`。
 
 FBX可以是一个文件包含上中下三个 SkinnedMeshRenderer，也可以是 `_上.fbx`、`_中.fbx`、`_下.fbx` 三个文件。
 
@@ -25,6 +26,7 @@ string report = GenericWardrobeBatchProcessor.Process(
         outputFolderPath = "Assets/WardrobeGenerated",
         configureImporters = true,
         strictHumanoid = true,
+        importScale = 1.85f,
     });
 ```
 
@@ -37,3 +39,10 @@ string report = GenericWardrobeBatchProcessor.Process(
 ## 与运行时的边界
 
 Editor服务只生成标准资产。`RuntimeWardrobeAssembler` 只读取标准资产，且不引用 Editor 程序集。生成完成后删除 Editor 代码，已有换装仍然可以运行。
+
+## 1.85 缩放规则
+
+- 主体骨架 FBX 与所有服装 FBX 必须统一以 `Scale Factor = 1.85` 导入。
+- 生成 Prefab 的根节点保持 `(1,1,1)`。
+- 运行时只进行骨骼映射、接缝焊接和网格合并，不再额外乘以 1.85。
+- 修改旧素材的导入缩放后，必须重新运行批处理，不能继续使用 Scale 1 阶段生成的 RuntimeMesh 和 Prefab。

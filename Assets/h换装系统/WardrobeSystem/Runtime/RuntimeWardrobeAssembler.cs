@@ -10,7 +10,9 @@ namespace Wasteland.Wardrobe
     /// <summary>编辑器插件算法的运行时版本：同源骨架重定向、UV2接缝焊接、单蒙皮网格合并。</summary>
     public static class RuntimeWardrobeAssembler
     {
-        const float SeamTolerance = .05f;
+        // The canonical FBX import scale is 1.85. This is the former 0.05 m
+        // tolerance expressed in that uniformly scaled model space.
+        const float SeamTolerance = .0925f;
         sealed class Part { public SkinnedMeshRenderer renderer; public Mesh mesh; public int offset; }
         readonly struct VRef { public readonly Part part; public readonly int index; public VRef(Part p,int i){part=p;index=i;} }
 
@@ -19,6 +21,7 @@ namespace Wasteland.Wardrobe
         {
             if(subjectSkeletonPrefab==null||top==null||middle==null||bottom==null)
                 throw new ArgumentNullException("Runtime wardrobe inputs are incomplete.");
+            ValidatePrefabRootScales(subjectSkeletonPrefab,top,middle,bottom);
             var root=UnityEngine.Object.Instantiate(subjectSkeletonPrefab);
             root.name="Runtime Wardrobe Character"; root.SetActive(false);
             root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity); root.transform.localScale=Vector3.one;
@@ -48,6 +51,7 @@ namespace Wasteland.Wardrobe
             RuntimeAnimatorController controller, out string report)
         {
             if(subjectSkeletonPrefab==null||top==null||middle==null||bottom==null)throw new ArgumentNullException("运行时换装输入不完整。");
+            ValidatePrefabRootScales(subjectSkeletonPrefab,top,middle,bottom);
             var root=UnityEngine.Object.Instantiate(subjectSkeletonPrefab);root.name="运行时完整换装角色";root.SetActive(false);
             root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);root.transform.localScale=Vector3.one;
             try
@@ -145,6 +149,15 @@ namespace Wasteland.Wardrobe
         static BoneWeight RemapWeight(BoneWeight w,Transform[] source,Dictionary<Transform,int> dest)=>new BoneWeight{boneIndex0=dest[source[w.boneIndex0]],weight0=w.weight0,boneIndex1=dest[source[w.boneIndex1]],weight1=w.weight1,boneIndex2=dest[source[w.boneIndex2]],weight2=w.weight2,boneIndex3=dest[source[w.boneIndex3]],weight3=w.weight3};
         static int Map(int i,Transform[] source,Transform[] dest){if(i<0||i>=source.Length)return 0;int x=Array.IndexOf(dest,source[i]);if(x<0)throw new InvalidOperationException("接缝权重骨骼无法映射："+source[i]?.name);return x;}
         static Dictionary<string,Transform> BoneMap(Transform root){var d=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);foreach(var t in root.GetComponentsInChildren<Transform>(true)){string k=WardrobeController.NormalizeBoneName(t.name);if(!string.IsNullOrEmpty(k)&&!d.ContainsKey(k))d[k]=t;}return d;}
+        static void ValidatePrefabRootScales(params GameObject[] prefabs)
+        {
+            foreach(var prefab in prefabs)
+            {
+                Vector3 scale=prefab.transform.localScale;
+                if((scale-Vector3.one).sqrMagnitude>1e-6f)
+                    throw new InvalidOperationException($"{prefab.name} 的Prefab根节点缩放为 {scale}。1.85必须设置在FBX Import Settings的Scale Factor中，Prefab根节点必须保持(1,1,1)，否则会造成二次缩放和四肢拉长。");
+            }
+        }
         static void DisableOptionalBehaviours(GameObject root,string typeName){foreach(var b in root.GetComponentsInChildren<MonoBehaviour>(true))if(b!=null&&string.Equals(b.GetType().Name,typeName,StringComparison.Ordinal))b.enabled=false;}
     }
 }

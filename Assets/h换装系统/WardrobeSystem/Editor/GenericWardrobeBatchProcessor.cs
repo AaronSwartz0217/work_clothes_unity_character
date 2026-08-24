@@ -12,6 +12,8 @@ namespace Wasteland.Wardrobe.Editor
     /// <summary>Folder-driven FBX to runtime wardrobe prefab processor. It does not depend on the old wardrobe windows.</summary>
     public static class GenericWardrobeBatchProcessor
     {
+        public const float StandardImportScale = 1.85f;
+
         [Serializable]
         public sealed class Request
         {
@@ -19,6 +21,7 @@ namespace Wasteland.Wardrobe.Editor
             public string outputFolderPath;
             public bool configureImporters = true;
             public bool strictHumanoid = true;
+            public float importScale = StandardImportScale;
         }
 
         enum Slot { Unknown, Top, Middle, Bottom }
@@ -27,7 +30,7 @@ namespace Wasteland.Wardrobe.Editor
         public static string Process(Request request)
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
-            return Run(request.inputFolderPath, request.outputFolderPath, request.configureImporters, request.strictHumanoid);
+            return Run(request.inputFolderPath, request.outputFolderPath, request.configureImporters, request.strictHumanoid, request.importScale);
         }
 
         /// <summary>CI entry: set WARDROBE_INPUT and WARDROBE_OUTPUT, then use Unity -executeMethod.</summary>
@@ -37,11 +40,14 @@ namespace Wasteland.Wardrobe.Editor
             string output = Environment.GetEnvironmentVariable("WARDROBE_OUTPUT");
             if (string.IsNullOrWhiteSpace(input) || string.IsNullOrWhiteSpace(output))
                 throw new InvalidOperationException("WARDROBE_INPUT and WARDROBE_OUTPUT are required.");
-            Run(input, output, true, true);
+            Run(input, output, true, true, StandardImportScale);
         }
 
-        public static string Run(string inputFolderPath, string outputFolderPath, bool configureImporters = true, bool strictHumanoid = true)
+        public static string Run(string inputFolderPath, string outputFolderPath, bool configureImporters = true,
+            bool strictHumanoid = true, float importScale = StandardImportScale)
         {
+            if (importScale <= 0f || float.IsNaN(importScale) || float.IsInfinity(importScale))
+                throw new ArgumentOutOfRangeException(nameof(importScale), "导入缩放必须是大于0的有限数值。");
             if (!AssetDatabase.IsValidFolder(inputFolderPath)) throw new ArgumentException("输入文件夹无效：" + inputFolderPath);
             if (!AssetDatabase.IsValidFolder(outputFolderPath)) throw new ArgumentException("输出文件夹无效：" + outputFolderPath);
             string[] fbxPaths = AssetDatabase.FindAssets("t:Model", new[] { inputFolderPath })
@@ -57,7 +63,7 @@ namespace Wasteland.Wardrobe.Editor
             {
                 try
                 {
-                    ConfigureOrValidateImporter(path, configureImporters, strictHumanoid);
+                    ConfigureOrValidateImporter(path, configureImporters, strictHumanoid, importScale);
                     CollectParts(path, parts);
                 }
                 catch (Exception e) { rejected.Add($"- `{path}`：{e.Message}"); }
@@ -96,7 +102,7 @@ namespace Wasteland.Wardrobe.Editor
             report.Add($"## 通过（{accepted.Count}）"); report.Add(""); report.AddRange(accepted.DefaultIfEmpty("- 无")); report.Add("");
             report.Add($"## 拒绝（{rejected.Count}）"); report.Add(""); report.AddRange(rejected.DefaultIfEmpty("- 无")); report.Add("");
             report.Add("## 生成标准"); report.Add("");
-            report.Add("- Scale Factor = 1"); report.Add("- Humanoid Avatar 有效"); report.Add("- 上：UV2 Role 1，Neck24");
+            report.Add($"- Scale Factor = {importScale:0.###}"); report.Add("- Humanoid Avatar 有效"); report.Add("- 上：UV2 Role 1，Neck24");
             report.Add("- 中：UV2 Role 2 Neck24 + Role 3 Waist72"); report.Add("- 下：UV2 Role 4，Waist72");
             report.Add("- Mesh、BoneWeight、BindPose 完整并可在运行时读取");
             string reportPath = outputFolderPath.TrimEnd('/') + "/通用服装批处理报告.md";
@@ -106,18 +112,18 @@ namespace Wasteland.Wardrobe.Editor
             Debug.Log(summary); return summary + "\n\n" + string.Join("\n", report);
         }
 
-        static void ConfigureOrValidateImporter(string path, bool configure, bool strictHumanoid)
+        static void ConfigureOrValidateImporter(string path, bool configure, bool strictHumanoid, float importScale)
         {
             var importer = AssetImporter.GetAtPath(path) as ModelImporter ?? throw new InvalidOperationException("不是有效 ModelImporter。");
             if (configure)
             {
                 bool dirty = false;
-                if (Mathf.Abs(importer.globalScale - 1f) > 1e-6f) { importer.globalScale = 1f; dirty = true; }
+                if (Mathf.Abs(importer.globalScale - importScale) > 1e-6f) { importer.globalScale = importScale; dirty = true; }
                 if (!importer.isReadable) { importer.isReadable = true; dirty = true; }
                 if (strictHumanoid && importer.animationType != ModelImporterAnimationType.Human) { importer.animationType = ModelImporterAnimationType.Human; dirty = true; }
                 if (dirty) importer.SaveAndReimport();
             }
-            if (Mathf.Abs(importer.globalScale - 1f) > 1e-6f) throw new InvalidOperationException($"Scale Factor 必须为1，当前为{importer.globalScale}。");
+            if (Mathf.Abs(importer.globalScale - importScale) > 1e-6f) throw new InvalidOperationException($"Scale Factor 必须为{importScale:0.###}，当前为{importer.globalScale}。");
             if (strictHumanoid)
             {
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);

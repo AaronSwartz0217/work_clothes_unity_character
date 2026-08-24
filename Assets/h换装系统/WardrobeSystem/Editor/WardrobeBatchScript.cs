@@ -48,6 +48,7 @@ namespace Wasteland.Wardrobe.Editor
     /// </summary>
     public static class WardrobeBatchScript
     {
+        const float StandardImportScale = 1.85f;
         const string SourceFolder = "Assets/h换装系统/gp用来测试了/02_导出/人工四接口v08完整角色";
         const string HumanFbx = SourceFolder + "/人_Neck24_Waist72三段.fbx";
         const string VeteranFbx = SourceFolder + "/久经沙场_Neck24_Waist72三段.fbx";
@@ -99,7 +100,7 @@ namespace Wasteland.Wardrobe.Editor
                 enabled = true,
                 weldNeck = true,
                 weldWaist = true,
-                maximumSnapDistance = .05f,
+                maximumSnapDistance = .0925f,
                 requireComplete24PointNeck = true,
                 requireComplete72PointWaist = true
             };
@@ -370,11 +371,23 @@ namespace Wasteland.Wardrobe.Editor
         {
             var importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null) throw new InvalidOperationException("ModelImporter missing: " + path);
-            if (importer.animationType == ModelImporterAnimationType.Human &&
-                importer.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel) return;
-            importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.SaveAndReimport();
+            bool dirty = false;
+            if (Mathf.Abs(importer.globalScale - StandardImportScale) > 1e-6f)
+            {
+                importer.globalScale = StandardImportScale;
+                dirty = true;
+            }
+            if (importer.animationType != ModelImporterAnimationType.Human)
+            {
+                importer.animationType = ModelImporterAnimationType.Human;
+                dirty = true;
+            }
+            if (importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel)
+            {
+                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                dirty = true;
+            }
+            if (dirty) importer.SaveAndReimport();
         }
 
         static void EnsureCleanFolder(string folder)
