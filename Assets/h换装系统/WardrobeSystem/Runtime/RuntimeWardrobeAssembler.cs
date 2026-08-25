@@ -10,8 +10,8 @@ namespace Wasteland.Wardrobe
     /// <summary>编辑器插件算法的运行时版本：同源骨架重定向、UV2接缝焊接、单蒙皮网格合并。</summary>
     public static class RuntimeWardrobeAssembler
     {
-        // The canonical FBX import scale is 1.85. This is the former 0.05 m
-        // tolerance expressed in that uniformly scaled model space.
+        // Scale=1 FBXs are authoritative. This tolerance only limits seam snapping;
+        // it is not a model, skeleton, or runtime size compensation.
         const float SeamTolerance = .30f;
         sealed class Part { public SkinnedMeshRenderer renderer; public Mesh mesh; public int offset; }
         readonly struct VRef { public readonly Part part; public readonly int index; public VRef(Part p,int i){part=p;index=i;} }
@@ -84,16 +84,13 @@ namespace Wasteland.Wardrobe
             Bounds referenceBounds=GeometryBounds(referenceRenderers[0]);
             for(int i=1;i<referenceRenderers.Length;i++)referenceBounds.Encapsulate(GeometryBounds(referenceRenderers[i]));
             float factor=referenceBounds.size.y/sourceHeight;
-            Debug.Log($"换装高度检测：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, factor={factor:F4}",builtCharacter);
-            if(float.IsNaN(factor)||float.IsInfinity(factor)||factor<.25f||factor>20f)throw new InvalidOperationException($"换装网格高度补偿异常：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, factor={factor:F4}。");
-            if(Mathf.Abs(factor-1f)<.02f)return 1f;
-            Mesh mesh=target.sharedMesh;
-            Vector3 pivot=target.transform.InverseTransformPoint(builtCharacter.transform.position);
-            Vector3[] vertices=mesh.vertices;
-            for(int i=0;i<vertices.Length;i++)vertices[i]=pivot+(vertices[i]-pivot)*factor;
-            mesh.vertices=vertices;mesh.RecalculateBounds();target.localBounds=mesh.bounds;
-            Debug.Log($"运行时换装网格高度归一化：{sourceHeight:F4}m → {referenceBounds.size.y:F4}m，factor={factor:F4}",builtCharacter);
-            return factor;
+            if(float.IsNaN(factor)||float.IsInfinity(factor)||factor<.25f||factor>20f)
+                throw new InvalidOperationException($"换装尺寸诊断异常：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, ratio={factor:F4}。");
+            // Scale=1 FBXs already contain the authoritative model and skeleton size. Clothing such as
+            // boots and collars legitimately changes renderer bounds, so scaling mesh vertices from
+            // visual height would desynchronize them from bind poses and can collapse animated limbs.
+            Debug.Log($"换装尺寸诊断（不修改网格）：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, ratio={factor:F4}",builtCharacter);
+            return 1f;
         }
 
         static Bounds GeometryBounds(Renderer renderer)

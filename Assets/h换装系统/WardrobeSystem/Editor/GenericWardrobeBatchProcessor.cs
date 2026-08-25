@@ -12,7 +12,7 @@ namespace Wasteland.Wardrobe.Editor
     /// <summary>Folder-driven FBX to runtime wardrobe prefab processor. It does not depend on the old wardrobe windows.</summary>
     public static class GenericWardrobeBatchProcessor
     {
-        public const float StandardImportScale = 1.85f;
+        public const float StandardImportScale = 1f;
 
         [Serializable]
         public sealed class Request
