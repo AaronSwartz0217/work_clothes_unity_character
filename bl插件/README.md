@@ -1,11 +1,35 @@
-# Blender 插件
+# Blender 接缝插件
 
-正式安装：
+## 当前正式版
 
-1. `源码与安装包/modular_seam_tool_v0.8.1.zip`
-2. `源码与安装包/seam_group_exchange_v1.0.0.zip`
+安装 Blender 3.6 插件时使用：
 
-`modular_seam_tool` 源码对应 v0.8.1，负责接缝循环边分析、点数统一、局部过渡、手动/自动标记和验证；`seam_group_exchange` 负责把四个命名接缝组写入 UV2 并导出 Unity 可读清单。
+```text
+源码与安装包/modular_seam_tool_v0.8.3_发布版.zip
+```
 
-其他 ZIP 是历史版本，只用于问题回溯。完整操作以 `../Documentation/全流程操作手册_Blender到Unity.md` 为准。
+当前源码目录：
 
+```text
+源码与安装包/modular_seam_tool/
+```
+
+`modular_seam_tool v0.8.3` 负责：
+
+- 七物理部件所需的十二种接缝角色与六组配对关系。
+- 手动顶点组优先，自动识别作为可选回退。
+- 统计接缝边数、顶点数、位置和顺序。
+- 在已有接缝面内选择最长边插点并向相邻内点切割，不挤出、不随机加点。
+- 保持旧顶点位置和 UV 主体不变。
+- 仅对真实骨骼顶点组插值并重新归一化权重。
+
+回归资料位于：
+
+```text
+文档/七组件/插件v083回归测试.json
+文档/七组件/test_modular_seam_v083.py
+```
+
+`modular_seam_tool_v0.7.0.zip` 至 `v0.8.2` 均为历史版本，只用于回溯；不要将 v0.8.2 作为当前正式版。`seam_group_exchange_v1.0.0.zip` 保留用于旧四接口 UV2 清单流程。
+
+权威七组件 `.blend` 文件体积较大，保留在本地测试目录，没有直接提交进 Git 仓库；仓库包含可安装插件、源码、Unity FBX 部件和完整验证报告。

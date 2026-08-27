@@ -1,0 +1,1968 @@
+{
+  "format": "MODSEAM_SEVEN_PHYSICAL_PART_V1",
+  "character": "人",
+  "slot": "T",
+  "object": "人_7P_T_上衣",
+  "seams": [
+    {
+      "role": 2,
+      "count": 24,
+      "vertices": [
+        {
+          "id": 1,
+          "vertex_indices": [
+            3350
+          ],
+          "world_position": [
+            -0.0278177,
+            0.0115134,
+            0.8326415
+          ]
+        },
+        {
+          "id": 2,
+          "vertex_indices": [
+            948
+          ],
+          "world_position": [
+            -0.0239811,
+            0.0057575,
+            0.8287962
+          ]
+        },
+        {
+          "id": 3,
+          "vertex_indices": [
+            3349
+          ],
+          "world_position": [
+            -0.019185,
+            1.9e-06,
+            0.8249511
+          ]
+        },
+        {
+          "id": 4,
+          "vertex_indices": [
+            79
+          ],
+          "world_position": [
+            -0.014389,
+            -0.0057538,
+            0.821106
+          ]
+        },
+        {
+          "id": 5,
+          "vertex_indices": [
+            114
+          ],
+          "world_position": [
+            -0.0086336,
+            -0.0076721,
+            0.8134766
+          ]
+        },
+        {
+          "id": 6,
+          "vertex_indices": [
+            109
+          ],
+          "world_position": [
+            -0.0047965,
+            -0.0076721,
+            0.8096313
+          ]
+        },
+        {
+          "id": 7,
+          "vertex_indices": [
+            108
+          ],
+          "world_position": [
+            0.0009593,
+            -0.0076721,
+            0.8076782
+          ]
+        },
+        {
+          "id": 8,
+          "vertex_indices": [
+            111
+          ],
+          "world_position": [
+            0.0047965,
+            -0.0076721,
+            0.8096313
+          ]
+        },
+        {
+          "id": 9,
+          "vertex_indices": [
+            112
+          ],
+          "world_position": [
+            0.0105524,
+            -0.0076721,
+            0.8096313
+          ]
+        },
+        {
+          "id": 10,
+          "vertex_indices": [
+            63
+          ],
+          "world_position": [
+            0.0182267,
+            -0.003835,
+            0.8172607
+          ]
+        },
+        {
+          "id": 11,
+          "vertex_indices": [
+            3348
+          ],
+          "world_position": [
+            0.0220633,
+            0.0009613,
+            0.8230286
+          ]
+        },
+        {
+          "id": 12,
+          "vertex_indices": [
+            949
+          ],
+          "world_position": [
+            0.0258999,
+            0.0057575,
+            0.8287964
+          ]
+        },
+        {
+          "id": 13,
+          "vertex_indices": [
+            1252
+          ],
+          "world_position": [
+            0.0310293,
+            0.0160187,
+            0.8380484
+          ]
+        },
+        {
+          "id": 14,
+          "vertex_indices": [
+            1460
+          ],
+          "world_position": [
+            0.0306658,
+            0.0258846,
+            0.845346
+          ]
+        },
+        {
+          "id": 15,
+          "vertex_indices": [
+            1789
+          ],
+          "world_position": [
+            0.0258999,
+            0.0345347,
+            0.8479614
+          ]
+        },
+        {
+          "id": 16,
+          "vertex_indices": [
+            1889
+          ],
+          "world_position": [
+            0.0202983,
+            0.0397538,
+            0.8478271
+          ]
+        },
+        {
+          "id": 17,
+          "vertex_indices": [
+            1986
+          ],
+          "world_position": [
+            0.0150212,
+            0.043158,
+            0.8448026
+          ]
+        },
+        {
+          "id": 18,
+          "vertex_indices": [
+            2058
+          ],
+          "world_position": [
+            0.0067149,
+            0.0441286,
+            0.840332
+          ]
+        },
+        {
+          "id": 19,
+          "vertex_indices": [
+            2052
+          ],
+          "world_position": [
+            -0.0028777,
+            0.0441286,
+            0.8364868
+          ]
+        },
+        {
+          "id": 20,
+          "vertex_indices": [
+            2055
+          ],
+          "world_position": [
+            -0.0105524,
+            0.0441286,
+            0.840332
+          ]
+        },
+        {
+          "id": 21,
+          "vertex_indices": [
+            1985
+          ],
+          "world_position": [
+            -0.0201454,
+            0.0422098,
+            0.8460693
+          ]
+        },
+        {
+          "id": 22,
+          "vertex_indices": [
+            1788
+          ],
+          "world_position": [
+            -0.0255112,
+            0.0352999,
+            0.8468173
+          ]
+        },
+        {
+          "id": 23,
+          "vertex_indices": [
+            1459
+          ],
+          "world_position": [
+            -0.0313046,
+            0.0253904,
+            0.8449511
+          ]
+        },
+        {
+          "id": 24,
+          "vertex_indices": [
+            1251
+          ],
+          "world_position": [
+            -0.0316543,
+            0.0172693,
+            0.8364868
+          ]
+        }
+      ]
+    },
+    {
+      "role": 3,
+      "count": 72,
+      "vertices": [
+        {
+          "id": 1,
+          "vertex_indices": [
+            1129
+          ],
+          "world_position": [
+            -0.093048,
+            0.0153505,
+            0.4956386
+          ]
+        },
+        {
+          "id": 2,
+          "vertex_indices": [
+            997
+          ],
+          "world_position": [
+            -0.0949706,
+            0.0095951,
+            0.4956386
+          ]
+        },
+        {
+          "id": 3,
+          "vertex_indices": [
+            3329
+          ],
+          "world_position": [
+            -0.0920905,
+            -0.0009573,
+            0.4956386
+          ]
+        },
+        {
+          "id": 4,
+          "vertex_indices": [
+            144
+          ],
+          "world_position": [
+            -0.0892104,
+            -0.0115097,
+            0.4956386
+          ]
+        },
+        {
+          "id": 5,
+          "vertex_indices": [
+            225
+          ],
+          "world_position": [
+            -0.0892104,
+            -0.0191839,
+            0.4961694
+          ]
+        },
+        {
+          "id": 6,
+          "vertex_indices": [
+            327
+          ],
+          "world_position": [
+            -0.0834579,
+            -0.0268571,
+            0.4956386
+          ]
+        },
+        {
+          "id": 7,
+          "vertex_indices": [
+            3337
+          ],
+          "world_position": [
+            -0.0777015,
+            -0.0316532,
+            0.4956386
+          ]
+        },
+        {
+          "id": 8,
+          "vertex_indices": [
+            461
+          ],
+          "world_position": [
+            -0.0719451,
+            -0.0364492,
+            0.4956386
+          ]
+        },
+        {
+          "id": 9,
+          "vertex_indices": [
+            547
+          ],
+          "world_position": [
+            -0.0623512,
+            -0.0422055,
+            0.4951162
+          ]
+        },
+        {
+          "id": 10,
+          "vertex_indices": [
+            3345
+          ],
+          "world_position": [
+            -0.0565967,
+            -0.0431649,
+            0.4948508
+          ]
+        },
+        {
+          "id": 11,
+          "vertex_indices": [
+            571
+          ],
+          "world_position": [
+            -0.0508422,
+            -0.0441243,
+            0.4945854
+          ]
+        },
+        {
+          "id": 12,
+          "vertex_indices": [
+            3339
+          ],
+          "world_position": [
+            -0.0441265,
+            -0.0460431,
+            0.4945854
+          ]
+        },
+        {
+          "id": 13,
+          "vertex_indices": [
+            662
+          ],
+          "world_position": [
+            -0.0374107,
+            -0.0479619,
+            0.4945854
+          ]
+        },
+        {
+          "id": 14,
+          "vertex_indices": [
+            659
+          ],
+          "world_position": [
+            -0.0258998,
+            -0.0479619,
+            0.4940546
+          ]
+        },
+        {
+          "id": 15,
+          "vertex_indices": [
+            658
+          ],
+          "world_position": [
+            -0.0163078,
+            -0.0479619,
+            0.4940545
+          ]
+        },
+        {
+          "id": 16,
+          "vertex_indices": [
+            714
+          ],
+          "world_position": [
+            -0.0067148,
+            -0.0498807,
+            0.4940546
+          ]
+        },
+        {
+          "id": 17,
+          "vertex_indices": [
+            713
+          ],
+          "world_position": [
+            -0.0009592,
+            -0.0498807,
+            0.4940546
+          ]
+        },
+        {
+          "id": 18,
+          "vertex_indices": [
+            715
+          ],
+          "world_position": [
+            0.0028777,
+            -0.0498807,
+            0.4940546
+          ]
+        },
+        {
+          "id": 19,
+          "vertex_indices": [
+            660
+          ],
+          "world_position": [
+            0.0124703,
+            -0.0479619,
+            0.4940545
+          ]
+        },
+        {
+          "id": 20,
+          "vertex_indices": [
+            3340
+          ],
+          "world_position": [
+            0.0191851,
+            -0.0498806,
+            0.4940545
+          ]
+        },
+        {
+          "id": 21,
+          "vertex_indices": [
+            754
+          ],
+          "world_position": [
+            0.0258998,
+            -0.0517994,
+            0.4940545
+          ]
+        },
+        {
+          "id": 22,
+          "vertex_indices": [
+            3332
+          ],
+          "world_position": [
+            0.0345334,
+            -0.0498805,
+            0.4940545
+          ]
+        },
+        {
+          "id": 23,
+          "vertex_indices": [
+            661
+          ],
+          "world_position": [
+            0.0431669,
+            -0.0479616,
+            0.4940545
+          ]
+        },
+        {
+          "id": 24,
+          "vertex_indices": [
+            3330
+          ],
+          "world_position": [
+            0.0517995,
+            -0.0450833,
+            0.4943199
+          ]
+        },
+        {
+          "id": 25,
+          "vertex_indices": [
+            546
+          ],
+          "world_position": [
+            0.0604321,
+            -0.0422051,
+            0.4945854
+          ]
+        },
+        {
+          "id": 26,
+          "vertex_indices": [
+            3338
+          ],
+          "world_position": [
+            0.0671498,
+            -0.0393268,
+            0.4945854
+          ]
+        },
+        {
+          "id": 27,
+          "vertex_indices": [
+            460
+          ],
+          "world_position": [
+            0.0738674,
+            -0.0364486,
+            0.4945854
+          ]
+        },
+        {
+          "id": 28,
+          "vertex_indices": [
+            401
+          ],
+          "world_position": [
+            0.07962,
+            -0.032611,
+            0.4940545
+          ]
+        },
+        {
+          "id": 29,
+          "vertex_indices": [
+            321
+          ],
+          "world_position": [
+            0.0776974,
+            -0.0268547,
+            0.4945854
+          ]
+        },
+        {
+          "id": 30,
+          "vertex_indices": [
+            224
+          ],
+          "world_position": [
+            0.0834576,
+            -0.0191834,
+            0.4945854
+          ]
+        },
+        {
+          "id": 31,
+          "vertex_indices": [
+            3331
+          ],
+          "world_position": [
+            0.0882528,
+            -0.0115084,
+            0.4948508
+          ]
+        },
+        {
+          "id": 32,
+          "vertex_indices": [
+            32
+          ],
+          "world_position": [
+            0.0930479,
+            -0.0038334,
+            0.4951162
+          ]
+        },
+        {
+          "id": 33,
+          "vertex_indices": [
+            3346
+          ],
+          "world_position": [
+            0.0940092,
+            0.0019221,
+            0.4951162
+          ]
+        },
+        {
+          "id": 34,
+          "vertex_indices": [
+            990
+          ],
+          "world_position": [
+            0.0949706,
+            0.0076775,
+            0.4951162
+          ]
+        },
+        {
+          "id": 35,
+          "vertex_indices": [
+            1089
+          ],
+          "world_position": [
+            0.0930481,
+            0.0134319,
+            0.4951161
+          ]
+        },
+        {
+          "id": 36,
+          "vertex_indices": [
+            3335
+          ],
+          "world_position": [
+            0.0940094,
+            0.021106,
+            0.4951162
+          ]
+        },
+        {
+          "id": 37,
+          "vertex_indices": [
+            1532
+          ],
+          "world_position": [
+            0.0949708,
+            0.0287801,
+            0.4951162
+          ]
+        },
+        {
+          "id": 38,
+          "vertex_indices": [
+            1656
+          ],
+          "world_position": [
+            0.0911333,
+            0.0326157,
+            0.4951162
+          ]
+        },
+        {
+          "id": 39,
+          "vertex_indices": [
+            1892
+          ],
+          "world_position": [
+            0.0853732,
+            0.0402907,
+            0.4951162
+          ]
+        },
+        {
+          "id": 40,
+          "vertex_indices": [
+            3342
+          ],
+          "world_position": [
+            0.0815357,
+            0.0450876,
+            0.4948508
+          ]
+        },
+        {
+          "id": 41,
+          "vertex_indices": [
+            2185
+          ],
+          "world_position": [
+            0.0776982,
+            0.0498845,
+            0.4945854
+          ]
+        },
+        {
+          "id": 42,
+          "vertex_indices": [
+            3333
+          ],
+          "world_position": [
+            0.0709844,
+            0.0546795,
+            0.4945854
+          ]
+        },
+        {
+          "id": 43,
+          "vertex_indices": [
+            2504
+          ],
+          "world_position": [
+            0.0642706,
+            0.0594745,
+            0.4945854
+          ]
+        },
+        {
+          "id": 44,
+          "vertex_indices": [
+            3336
+          ],
+          "world_position": [
+            0.0585161,
+            0.0642714,
+            0.49432
+          ]
+        },
+        {
+          "id": 45,
+          "vertex_indices": [
+            2839
+          ],
+          "world_position": [
+            0.0527617,
+            0.0690683,
+            0.4940546
+          ]
+        },
+        {
+          "id": 46,
+          "vertex_indices": [
+            3334
+          ],
+          "world_position": [
+            0.0460459,
+            0.0729059,
+            0.4940546
+          ]
+        },
+        {
+          "id": 47,
+          "vertex_indices": [
+            3159
+          ],
+          "world_position": [
+            0.0393301,
+            0.0767436,
+            0.4940545
+          ]
+        },
+        {
+          "id": 48,
+          "vertex_indices": [
+            3341
+          ],
+          "world_position": [
+            0.0326153,
+            0.0777011,
+            0.4940546
+          ]
+        },
+        {
+          "id": 49,
+          "vertex_indices": [
+            3207
+          ],
+          "world_position": [
+            0.0259004,
+            0.0786586,
+            0.4940546
+          ]
+        },
+        {
+          "id": 50,
+          "vertex_indices": [
+            3158
+          ],
+          "world_position": [
+            0.0201459,
+            0.0767437,
+            0.4940546
+          ]
+        },
+        {
+          "id": 51,
+          "vertex_indices": [
+            3157
+          ],
+          "world_position": [
+            0.0143905,
+            0.0767438,
+            0.4940546
+          ]
+        },
+        {
+          "id": 52,
+          "vertex_indices": [
+            3156
+          ],
+          "world_position": [
+            0.0047979,
+            0.0767438,
+            0.4940546
+          ]
+        },
+        {
+          "id": 53,
+          "vertex_indices": [
+            3155
+          ],
+          "world_position": [
+            0.0009605,
+            0.0767438,
+            0.4940546
+          ]
+        },
+        {
+          "id": 54,
+          "vertex_indices": [
+            3149
+          ],
+          "world_position": [
+            -0.0009581,
+            0.0767439,
+            0.4940546
+          ]
+        },
+        {
+          "id": 55,
+          "vertex_indices": [
+            3150
+          ],
+          "world_position": [
+            -0.0028766,
+            0.0767439,
+            0.4940546
+          ]
+        },
+        {
+          "id": 56,
+          "vertex_indices": [
+            3151
+          ],
+          "world_position": [
+            -0.0086333,
+            0.0767439,
+            0.4940546
+          ]
+        },
+        {
+          "id": 57,
+          "vertex_indices": [
+            3347
+          ],
+          "world_position": [
+            -0.0143892,
+            0.0777014,
+            0.4940546
+          ]
+        },
+        {
+          "id": 58,
+          "vertex_indices": [
+            3206
+          ],
+          "world_position": [
+            -0.0201451,
+            0.078659,
+            0.4940546
+          ]
+        },
+        {
+          "id": 59,
+          "vertex_indices": [
+            3152
+          ],
+          "world_position": [
+            -0.0258996,
+            0.076744,
+            0.4940546
+          ]
+        },
+        {
+          "id": 60,
+          "vertex_indices": [
+            3153
+          ],
+          "world_position": [
+            -0.0316541,
+            0.076744,
+            0.4940545
+          ]
+        },
+        {
+          "id": 61,
+          "vertex_indices": [
+            3154
+          ],
+          "world_position": [
+            -0.0374105,
+            0.0767441,
+            0.4940545
+          ]
+        },
+        {
+          "id": 62,
+          "vertex_indices": [
+            3016
+          ],
+          "world_position": [
+            -0.0470045,
+            0.0729065,
+            0.4940546
+          ]
+        },
+        {
+          "id": 63,
+          "vertex_indices": [
+            2776
+          ],
+          "world_position": [
+            -0.0565985,
+            0.067154,
+            0.4940545
+          ]
+        },
+        {
+          "id": 64,
+          "vertex_indices": [
+            2586
+          ],
+          "world_position": [
+            -0.0661925,
+            0.0613938,
+            0.4940545
+          ]
+        },
+        {
+          "id": 65,
+          "vertex_indices": [
+            3343
+          ],
+          "world_position": [
+            -0.0709876,
+            0.0575582,
+            0.4940546
+          ]
+        },
+        {
+          "id": 66,
+          "vertex_indices": [
+            2316
+          ],
+          "world_position": [
+            -0.0757827,
+            0.0537225,
+            0.4940546
+          ]
+        },
+        {
+          "id": 67,
+          "vertex_indices": [
+            2059
+          ],
+          "world_position": [
+            -0.0815352,
+            0.0460474,
+            0.4940545
+          ]
+        },
+        {
+          "id": 68,
+          "vertex_indices": [
+            1890
+          ],
+          "world_position": [
+            -0.0872954,
+            0.040291,
+            0.4945854
+          ]
+        },
+        {
+          "id": 69,
+          "vertex_indices": [
+            1719
+          ],
+          "world_position": [
+            -0.0892104,
+            0.0345346,
+            0.4951162
+          ]
+        },
+        {
+          "id": 70,
+          "vertex_indices": [
+            1592
+          ],
+          "world_position": [
+            -0.0892104,
+            0.030697,
+            0.4951162
+          ]
+        },
+        {
+          "id": 71,
+          "vertex_indices": [
+            1461
+          ],
+          "world_position": [
+            -0.0892104,
+            0.0268614,
+            0.4951162
+          ]
+        },
+        {
+          "id": 72,
+          "vertex_indices": [
+            3344
+          ],
+          "world_position": [
+            -0.0911292,
+            0.021106,
+            0.4953774
+          ]
+        }
+      ]
+    },
+    {
+      "role": 5,
+      "count": 40,
+      "vertices": [
+        {
+          "id": 1,
+          "vertex_indices": [
+            3372
+          ],
+          "world_position": [
+            0.34,
+            0.0108526,
+            0.7872328
+          ]
+        },
+        {
+          "id": 2,
+          "vertex_indices": [
+            3373
+          ],
+          "world_position": [
+            0.34,
+            0.0108526,
+            0.7852573
+          ]
+        },
+        {
+          "id": 3,
+          "vertex_indices": [
+            3363
+          ],
+          "world_position": [
+            0.34,
+            0.0121106,
+            0.7827761
+          ]
+        },
+        {
+          "id": 4,
+          "vertex_indices": [
+            3362
+          ],
+          "world_position": [
+            0.34,
+            0.0134317,
+            0.781452
+          ]
+        },
+        {
+          "id": 5,
+          "vertex_indices": [
+            3361
+          ],
+          "world_position": [
+            0.34,
+            0.0159479,
+            0.7789308
+          ]
+        },
+        {
+          "id": 6,
+          "vertex_indices": [
+            3360
+          ],
+          "world_position": [
+            0.34,
+            0.01793,
+            0.7776068
+          ]
+        },
+        {
+          "id": 7,
+          "vertex_indices": [
+            3359
+          ],
+          "world_position": [
+            0.34,
+            0.0204462,
+            0.7763262
+          ]
+        },
+        {
+          "id": 8,
+          "vertex_indices": [
+            3358
+          ],
+          "world_position": [
+            0.34,
+            0.022207,
+            0.7764351
+          ]
+        },
+        {
+          "id": 9,
+          "vertex_indices": [
+            3357
+          ],
+          "world_position": [
+            0.34,
+            0.0263111,
+            0.7750856
+          ]
+        },
+        {
+          "id": 10,
+          "vertex_indices": [
+            3356
+          ],
+          "world_position": [
+            0.34,
+            0.0290467,
+            0.7750857
+          ]
+        },
+        {
+          "id": 11,
+          "vertex_indices": [
+            3355
+          ],
+          "world_position": [
+            0.34,
+            0.0312474,
+            0.7750857
+          ]
+        },
+        {
+          "id": 12,
+          "vertex_indices": [
+            3354
+          ],
+          "world_position": [
+            0.34,
+            0.0353528,
+            0.7750856
+          ]
+        },
+        {
+          "id": 13,
+          "vertex_indices": [
+            3353
+          ],
+          "world_position": [
+            0.34,
+            0.0380898,
+            0.7764351
+          ]
+        },
+        {
+          "id": 14,
+          "vertex_indices": [
+            3352
+          ],
+          "world_position": [
+            0.34,
+            0.040291,
+            0.7764351
+          ]
+        },
+        {
+          "id": 15,
+          "vertex_indices": [
+            3351
+          ],
+          "world_position": [
+            0.34,
+            0.043028,
+            0.777828
+          ]
+        },
+        {
+          "id": 16,
+          "vertex_indices": [
+            3365
+          ],
+          "world_position": [
+            0.34,
+            0.0441286,
+            0.7789308
+          ]
+        },
+        {
+          "id": 17,
+          "vertex_indices": [
+            3364
+          ],
+          "world_position": [
+            0.34,
+            0.0468656,
+            0.7816733
+          ]
+        },
+        {
+          "id": 18,
+          "vertex_indices": [
+            3366
+          ],
+          "world_position": [
+            0.34,
+            0.0479662,
+            0.782776
+          ]
+        },
+        {
+          "id": 19,
+          "vertex_indices": [
+            3426
+          ],
+          "world_position": [
+            0.34,
+            0.0486898,
+            0.7849397
+          ]
+        },
+        {
+          "id": 20,
+          "vertex_indices": [
+            3367
+          ],
+          "world_position": [
+            0.34,
+            0.0494135,
+            0.7871035
+          ]
+        },
+        {
+          "id": 21,
+          "vertex_indices": [
+            3368
+          ],
+          "world_position": [
+            0.34,
+            0.049885,
+            0.7885133
+          ]
+        },
+        {
+          "id": 22,
+          "vertex_indices": [
+            3380
+          ],
+          "world_position": [
+            0.34,
+            0.0484377,
+            0.7914136
+          ]
+        },
+        {
+          "id": 23,
+          "vertex_indices": [
+            3379
+          ],
+          "world_position": [
+            0.34,
+            0.0479662,
+            0.7928236
+          ]
+        },
+        {
+          "id": 24,
+          "vertex_indices": [
+            3378
+          ],
+          "world_position": [
+            0.34,
+            0.0465189,
+            0.7957239
+          ]
+        },
+        {
+          "id": 25,
+          "vertex_indices": [
+            3377
+          ],
+          "world_position": [
+            0.34,
+            0.0460474,
+            0.7966688
+          ]
+        },
+        {
+          "id": 26,
+          "vertex_indices": [
+            3376
+          ],
+          "world_position": [
+            0.34,
+            0.0431528,
+            0.7995691
+          ]
+        },
+        {
+          "id": 27,
+          "vertex_indices": [
+            3375
+          ],
+          "world_position": [
+            0.34,
+            0.0417383,
+            0.8000489
+          ]
+        },
+        {
+          "id": 28,
+          "vertex_indices": [
+            3425
+          ],
+          "world_position": [
+            0.34,
+            0.0388437,
+            0.8007625
+          ]
+        },
+        {
+          "id": 29,
+          "vertex_indices": [
+            3374
+          ],
+          "world_position": [
+            0.34,
+            0.0359492,
+            0.8014762
+          ]
+        },
+        {
+          "id": 30,
+          "vertex_indices": [
+            3387
+          ],
+          "world_position": [
+            0.34,
+            0.0345346,
+            0.8014762
+          ]
+        },
+        {
+          "id": 31,
+          "vertex_indices": [
+            3386
+          ],
+          "world_position": [
+            0.34,
+            0.0323339,
+            0.8013985
+          ]
+        },
+        {
+          "id": 32,
+          "vertex_indices": [
+            3424
+          ],
+          "world_position": [
+            0.34,
+            0.0289134,
+            0.8013985
+          ]
+        },
+        {
+          "id": 33,
+          "vertex_indices": [
+            3385
+          ],
+          "world_position": [
+            0.34,
+            0.0254929,
+            0.8013985
+          ]
+        },
+        {
+          "id": 34,
+          "vertex_indices": [
+            3384
+          ],
+          "world_position": [
+            0.34,
+            0.0238425,
+            0.8013985
+          ]
+        },
+        {
+          "id": 35,
+          "vertex_indices": [
+            3383
+          ],
+          "world_position": [
+            0.34,
+            0.0197384,
+            0.8000491
+          ]
+        },
+        {
+          "id": 36,
+          "vertex_indices": [
+            3382
+          ],
+          "world_position": [
+            0.34,
+            0.0180875,
+            0.799489
+          ]
+        },
+        {
+          "id": 37,
+          "vertex_indices": [
+            3381
+          ],
+          "world_position": [
+            0.34,
+            0.0153505,
+            0.7967465
+          ]
+        },
+        {
+          "id": 38,
+          "vertex_indices": [
+            3370
+          ],
+          "world_position": [
+            0.34,
+            0.0142499,
+            0.7956437
+          ]
+        },
+        {
+          "id": 39,
+          "vertex_indices": [
+            3369
+          ],
+          "world_position": [
+            0.34,
+            0.0128814,
+            0.7929013
+          ]
+        },
+        {
+          "id": 40,
+          "vertex_indices": [
+            3371
+          ],
+          "world_position": [
+            0.34,
+            0.0121106,
+            0.7910345
+          ]
+        }
+      ]
+    },
+    {
+      "role": 7,
+      "count": 40,
+      "vertices": [
+        {
+          "id": 1,
+          "vertex_indices": [
+            3407
+          ],
+          "world_position": [
+            -0.34,
+            0.023297,
+            0.7873982
+          ]
+        },
+        {
+          "id": 2,
+          "vertex_indices": [
+            3406
+          ],
+          "world_position": [
+            -0.34,
+            0.0241194,
+            0.7849367
+          ]
+        },
+        {
+          "id": 3,
+          "vertex_indices": [
+            3405
+          ],
+          "world_position": [
+            -0.34,
+            0.0252149,
+            0.7827761
+          ]
+        },
+        {
+          "id": 4,
+          "vertex_indices": [
+            3403
+          ],
+          "world_position": [
+            -0.34,
+            0.0268614,
+            0.7811264
+          ]
+        },
+        {
+          "id": 5,
+          "vertex_indices": [
+            3404
+          ],
+          "world_position": [
+            -0.34,
+            0.0290514,
+            0.7789308
+          ]
+        },
+        {
+          "id": 6,
+          "vertex_indices": [
+            3409
+          ],
+          "world_position": [
+            -0.34,
+            0.0315203,
+            0.7780929
+          ]
+        },
+        {
+          "id": 7,
+          "vertex_indices": [
+            3395
+          ],
+          "world_position": [
+            -0.34,
+            0.0337114,
+            0.7769777
+          ]
+        },
+        {
+          "id": 8,
+          "vertex_indices": [
+            3394
+          ],
+          "world_position": [
+            -0.34,
+            0.035856,
+            0.7769777
+          ]
+        },
+        {
+          "id": 9,
+          "vertex_indices": [
+            3430
+          ],
+          "world_position": [
+            -0.34,
+            0.0377432,
+            0.7763575
+          ]
+        },
+        {
+          "id": 10,
+          "vertex_indices": [
+            3393
+          ],
+          "world_position": [
+            -0.34,
+            0.0396304,
+            0.7757371
+          ]
+        },
+        {
+          "id": 11,
+          "vertex_indices": [
+            3392
+          ],
+          "world_position": [
+            -0.34,
+            0.0434047,
+            0.7757371
+          ]
+        },
+        {
+          "id": 12,
+          "vertex_indices": [
+            3391
+          ],
+          "world_position": [
+            -0.34,
+            0.0460474,
+            0.7757371
+          ]
+        },
+        {
+          "id": 13,
+          "vertex_indices": [
+            3390
+          ],
+          "world_position": [
+            -0.34,
+            0.0485636,
+            0.7769777
+          ]
+        },
+        {
+          "id": 14,
+          "vertex_indices": [
+            3388
+          ],
+          "world_position": [
+            -0.34,
+            0.0509856,
+            0.7769777
+          ]
+        },
+        {
+          "id": 15,
+          "vertex_indices": [
+            3389
+          ],
+          "world_position": [
+            -0.34,
+            0.0537226,
+            0.7783707
+          ]
+        },
+        {
+          "id": 16,
+          "vertex_indices": [
+            3396
+          ],
+          "world_position": [
+            -0.34,
+            0.0548232,
+            0.7794735
+          ]
+        },
+        {
+          "id": 17,
+          "vertex_indices": [
+            3397
+          ],
+          "world_position": [
+            -0.34,
+            0.0575602,
+            0.782216
+          ]
+        },
+        {
+          "id": 18,
+          "vertex_indices": [
+            3398
+          ],
+          "world_position": [
+            -0.34,
+            0.0586597,
+            0.7833187
+          ]
+        },
+        {
+          "id": 19,
+          "vertex_indices": [
+            3429
+          ],
+          "world_position": [
+            -0.34,
+            0.0593425,
+            0.7853646
+          ]
+        },
+        {
+          "id": 20,
+          "vertex_indices": [
+            3399
+          ],
+          "world_position": [
+            -0.34,
+            0.0600254,
+            0.7874106
+          ]
+        },
+        {
+          "id": 21,
+          "vertex_indices": [
+            3400
+          ],
+          "world_position": [
+            -0.34,
+            0.0600254,
+            0.7885134
+          ]
+        },
+        {
+          "id": 22,
+          "vertex_indices": [
+            3401
+          ],
+          "world_position": [
+            -0.34,
+            0.0600254,
+            0.7912558
+          ]
+        },
+        {
+          "id": 23,
+          "vertex_indices": [
+            3402
+          ],
+          "world_position": [
+            -0.34,
+            0.0600254,
+            0.7929012
+          ]
+        },
+        {
+          "id": 24,
+          "vertex_indices": [
+            3412
+          ],
+          "world_position": [
+            -0.34,
+            0.0572911,
+            0.7956437
+          ]
+        },
+        {
+          "id": 25,
+          "vertex_indices": [
+            3413
+          ],
+          "world_position": [
+            -0.34,
+            0.0561917,
+            0.7967464
+          ]
+        },
+        {
+          "id": 26,
+          "vertex_indices": [
+            3414
+          ],
+          "world_position": [
+            -0.34,
+            0.0545408,
+            0.7973065
+          ]
+        },
+        {
+          "id": 27,
+          "vertex_indices": [
+            3415
+          ],
+          "world_position": [
+            -0.34,
+            0.0518038,
+            0.800049
+          ]
+        },
+        {
+          "id": 28,
+          "vertex_indices": [
+            3416
+          ],
+          "world_position": [
+            -0.34,
+            0.0498218,
+            0.800049
+          ]
+        },
+        {
+          "id": 29,
+          "vertex_indices": [
+            3427
+          ],
+          "world_position": [
+            -0.34,
+            0.0473055,
+            0.8006693
+          ]
+        },
+        {
+          "id": 30,
+          "vertex_indices": [
+            3417
+          ],
+          "world_position": [
+            -0.34,
+            0.0447893,
+            0.8012896
+          ]
+        },
+        {
+          "id": 31,
+          "vertex_indices": [
+            3423
+          ],
+          "world_position": [
+            -0.34,
+            0.0421466,
+            0.8012896
+          ]
+        },
+        {
+          "id": 32,
+          "vertex_indices": [
+            3428
+          ],
+          "world_position": [
+            -0.34,
+            0.0396304,
+            0.8012896
+          ]
+        },
+        {
+          "id": 33,
+          "vertex_indices": [
+            3422
+          ],
+          "world_position": [
+            -0.34,
+            0.0371142,
+            0.8012896
+          ]
+        },
+        {
+          "id": 34,
+          "vertex_indices": [
+            3421
+          ],
+          "world_position": [
+            -0.34,
+            0.0351321,
+            0.8012896
+          ]
+        },
+        {
+          "id": 35,
+          "vertex_indices": [
+            3420
+          ],
+          "world_position": [
+            -0.34,
+            0.0313578,
+            0.800049
+          ]
+        },
+        {
+          "id": 36,
+          "vertex_indices": [
+            3419
+          ],
+          "world_position": [
+            -0.34,
+            0.0293764,
+            0.7993765
+          ]
+        },
+        {
+          "id": 37,
+          "vertex_indices": [
+            3418
+          ],
+          "world_position": [
+            -0.34,
+            0.0268614,
+            0.7968553
+          ]
+        },
+        {
+          "id": 38,
+          "vertex_indices": [
+            3410
+          ],
+          "world_position": [
+            -0.34,
+            0.0252149,
+            0.7953659
+          ]
+        },
+        {
+          "id": 39,
+          "vertex_indices": [
+            3411
+          ],
+          "world_position": [
+            -0.34,
+            0.0241194,
+            0.7931704
+          ]
+        },
+        {
+          "id": 40,
+          "vertex_indices": [
+            3408
+          ],
+          "world_position": [
+            -0.34,
+            0.023297,
+            0.7907089
+          ]
+        }
+      ]
+    }
+  ]
+}

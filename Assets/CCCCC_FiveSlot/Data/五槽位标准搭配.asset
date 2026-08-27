@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 050f976dc19b0c64199b44a3891e4009, type: 3}
+  m_Name: "\u4E94\u69FD\u4F4D\u6807\u51C6\u642D\u914D"
+  m_EditorClassIdentifier: 
+  subjectSkeletonPrefab: {fileID: 1095344589754294257, guid: 350034a7317343d4d98332081f49b905, type: 3}
+  outfit1:
+    displayName: "11111 \u7B2C\u4E00\u5957\u5B8C\u6574\u642D\u914D"
+    parts:
+      head: {fileID: 5695893411278711028, guid: ff08a9e40b934f1408ce5746a4f73a4b, type: 3}
+      top: {fileID: 4632326189745646464, guid: 126b429307ee647449358e487c6803c0, type: 3}
+      gloves: {fileID: 2874262953780511881, guid: 26625f3d1fa78cf469c2611c917fe8fe, type: 3}
+      pants: {fileID: 772614285979953696, guid: b87d9230b3282014ba0fd7b7093e7ff7, type: 3}
+      shoes: {fileID: 4000117597384667273, guid: 3da17e2303897a847bf50cbd93b976c3, type: 3}
+  outfit2:
+    displayName: "22222 \u7B2C\u4E8C\u5957\u5B8C\u6574\u642D\u914D"
+    parts:
+      head: {fileID: 3247693864662213858, guid: 021dcc34ec8ee384983908807807b727, type: 3}
+      top: {fileID: 7262680380263236370, guid: 16ecaa6eb6caad946887ed6826a52026, type: 3}
+      gloves: {fileID: 6905069446163847747, guid: 3a85b9b7bdfc1a3408a3194e09420472, type: 3}
+      pants: {fileID: 5422864073836357430, guid: b3b26a150cc8c8e40824b08744507f6d, type: 3}
+      shoes: {fileID: 7629152221811246946, guid: 8e98e0e5eb5475147bfaaa11c9be72da, type: 3}

@@ -1,0 +1,1 @@
+已解决：PlayerRoot 已安装 CharacterController、SimpleWASDController，Main Camera 已恢复 TopDownCameraFollow。换装后会自动刷新 Animator 引用。

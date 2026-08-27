@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR && WARDROBE_ENABLE_FBX_EXPORTER
 using System;
 using System.Collections.Generic;
 using System.IO;

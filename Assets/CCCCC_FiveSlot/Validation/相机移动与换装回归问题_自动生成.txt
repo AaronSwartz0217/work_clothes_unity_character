@@ -1,0 +1,5 @@
+System.InvalidOperationException: This cannot be used during play mode, please use SceneManager.LoadScene()/SceneManager.LoadSceneAsync() instead.
+  at (wrapper managed-to-native) UnityEditor.SceneManagement.EditorSceneManager.OpenScene_Injected(string,UnityEditor.SceneManagement.OpenSceneMode,UnityEngine.SceneManagement.Scene&)
+  at UnityEditor.SceneManagement.EditorSceneManager.OpenScene (System.String scenePath, UnityEditor.SceneManagement.OpenSceneMode mode) [0x00000] in <31c98fd5b57049059bcc8967ad78980a>:0 
+  at Wasteland.Wardrobe.FiveSlot.Editor.FiveSlotAssetPipeline.ValidatePlayerControlsAndWardrobe () [0x00000] in C:\Users\Administrator\My projec\Assets\CCCCC_FiveSlot\Scripts\Editor\FiveSlotAssetPipeline.cs:167 
+  at Wasteland.Wardrobe.FiveSlot.Editor.FiveSlotAssetPipeline.TryRunMarker () [0x000c1] in C:\Users\Administrator\My projec\Assets\CCCCC_FiveSlot\Scripts\Editor\FiveSlotAssetPipeline.cs:74 

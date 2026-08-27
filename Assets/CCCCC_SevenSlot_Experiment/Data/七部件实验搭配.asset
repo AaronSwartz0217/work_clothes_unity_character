@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 050f976dc19b0c64199b44a3891e4009, type: 3}
+  m_Name: "\u4E03\u90E8\u4EF6\u5B9E\u9A8C\u642D\u914D"
+  m_EditorClassIdentifier: 
+  subjectSkeletonPrefab: {fileID: 1095344589754294257, guid: 350034a7317343d4d98332081f49b905,
+    type: 3}
+  outfit1:
+    displayName: "11111 \u7B2C\u4E00\u5957\uFF08\u4E03\u7269\u7406\u90E8\u4EF6\uFF09"
+    parts:
+      head: {fileID: 4874925154710681521, guid: 762b91ca29812554fb5bd648a3bb8319,
+        type: 3}
+      top: {fileID: 1951471363123774549, guid: 8f1b8df3001c4d24d9285ae1bd4f947e, type: 3}
+      gloves: {fileID: 0}
+      gloveLeft: {fileID: 2659659240848156187, guid: 8bb79688e8216fd48aba945acc98cda3,
+        type: 3}
+      gloveRight: {fileID: 1372653023014867026, guid: 19ec22d3e2798b3499376f4518e994ff,
+        type: 3}
+      pants: {fileID: 4700513453227217170, guid: 7ef47e1ab244bc14e93efab4bb13dfbf,
+        type: 3}
+      shoes: {fileID: 0}
+      shoeLeft: {fileID: 8779684869280265110, guid: 0cb36a0780a2bf84d81f32880e899a16,
+        type: 3}
+      shoeRight: {fileID: 9182273052154616989, guid: 3de8d96393a6d954c9452a36deb7cea0,
+        type: 3}
+      alreadyCanonicalHumanRig: 1
+      trackLimbPosition: 1
+  outfit2:
+    displayName: "22222 \u7B2C\u4E8C\u5957\uFF08\u4E03\u7269\u7406\u90E8\u4EF6\uFF09"
+    parts:
+      head: {fileID: 6483021052802470349, guid: 1150faca480915d46a2451d15a84d30e,
+        type: 3}
+      top: {fileID: 1633722028624502442, guid: 7b2dbb7af42bcd243ac69e66dc0f6a67, type: 3}
+      gloves: {fileID: 0}
+      gloveLeft: {fileID: 7898960705522045374, guid: 9fff1b938e7fec64e8251ec954e406c8,
+        type: 3}
+      gloveRight: {fileID: 3829187865562839317, guid: 8b6e804086583d449a8a26f64b7b4222,
+        type: 3}
+      pants: {fileID: 4290257414256678114, guid: 0b1666127da19d540a563caefabe94f5,
+        type: 3}
+      shoes: {fileID: 0}
+      shoeLeft: {fileID: 3611926038564129125, guid: a7c6d0251d8bc174ab68a270e27655d8,
+        type: 3}
+      shoeRight: {fileID: 828830817959573944, guid: a292fd225ba3469468cf6a343ede504b,
+        type: 3}
+      alreadyCanonicalHumanRig: 1
+      trackLimbPosition: 1

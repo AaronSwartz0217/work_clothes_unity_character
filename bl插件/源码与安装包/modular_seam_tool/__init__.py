@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Modular Character Seam Tool",
     "author": "Codex",
-    "version": (0, 8, 1),
+    "version": (0, 8, 3),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > Modular Seam",
     "description": "Analyze, align and validate modular skinned-mesh boundary loops",
@@ -179,8 +179,29 @@ def format_pair(label, result):
 
 PREVIEW_COLLECTION = "MODSEAM_PREVIEW"
 WORK_COLLECTION_PREFIX = "MODSEAM_WORK_"
-SEAM_ROLES = (("上中_上","上中_上（头部下口）",""),("上中_中","上中_中（中段上口）",""),("中下_中","中下_中（中段下口）",""),("中下_下","中下_下（下段上口）",""))
+SEAM_ROLES = (
+    ("上中_上", "上中_上（头部下口）", ""),
+    ("上中_中", "上中_中（上衣领口）", ""),
+    ("中下_中", "中下_中（上衣腰口）", ""),
+    ("中下_下", "中下_下（裤子腰口）", ""),
+    ("手左_上衣", "手左_上衣（左袖口）", ""),
+    ("手左_手", "手左_手（左手套口）", ""),
+    ("手右_上衣", "手右_上衣（右袖口）", ""),
+    ("手右_手", "手右_手（右手套口）", ""),
+    ("脚踝左_裤子", "脚踝左_裤子（左裤脚口）", ""),
+    ("脚踝左_鞋子", "脚踝左_鞋子（左鞋口）", ""),
+    ("脚踝右_裤子", "脚踝右_裤子（右裤脚口）", ""),
+    ("脚踝右_鞋子", "脚踝右_鞋子（右鞋口）", ""),
+)
 SEAM_ROLE_IDS = {item[0]:index+1 for index,item in enumerate(SEAM_ROLES)}
+SEAM_PAIRS = {
+    "上中": ("上中_上", "上中_中"),
+    "中下": ("中下_中", "中下_下"),
+    "手左": ("手左_上衣", "手左_手"),
+    "手右": ("手右_上衣", "手右_手"),
+    "脚踝左": ("脚踝左_裤子", "脚踝左_鞋子"),
+    "脚踝右": ("脚踝右_裤子", "脚踝右_鞋子"),
+}
 
 
 def mesh_components(obj):
@@ -264,10 +285,12 @@ def group_vertex_indices(obj, name, threshold=0.5):
     return {v.index for v in obj.data.vertices if any(ref.group==group.index and ref.weight>threshold for ref in v.groups)}
 
 
-def automatic_seam_candidate(obj, role, neck_z, waist_z):
-    target_z=neck_z if role.startswith('上中') else waist_z
-    region_name={'上中_上':'REGION_HEAD','上中_中':'REGION_UPPER','中下_中':'REGION_UPPER','中下_下':'REGION_LOWER'}[role]
-    region=group_vertex_indices(obj,region_name);candidates=[]
+def automatic_seam_candidate(obj, role, scene):
+    region_name={
+        '上中_上':'REGION_HEAD','上中_中':'REGION_UPPER',
+        '中下_中':'REGION_UPPER','中下_下':'REGION_LOWER',
+    }.get(role)
+    region=group_vertex_indices(obj,region_name) if region_name else set();candidates=[]
     for loop in boundary_loops(obj):
         allowed=set(loop);adj={i:[] for i in loop}
         for edge in obj.data.edges:
@@ -276,15 +299,24 @@ def automatic_seam_candidate(obj, role, neck_z, waist_z):
         if not loop or any(len(items)!=2 for items in adj.values()):continue
         points=world_positions(obj,loop);center=sum(points,Vector())/len(points);region_ratio=len(allowed&region)/len(allowed) if region else 0.0
         size_x=max(p.x for p in points)-min(p.x for p in points);size_y=max(p.y for p in points)-min(p.y for p in points)
-        central_penalty=abs(center.x)*4.0 if role.startswith('上中') else abs(center.x)
-        region_penalty=(1.0-region_ratio)*2.0
-        score=abs(center.z-target_z)*8.0+central_penalty+region_penalty
-        candidates.append((score,loop,center,region_ratio,size_x,size_y))
+        region_penalty=(1.0-region_ratio)*2.0 if region else 0.0
+        if role.startswith('上中'):
+            target=scene.modseam_neck_z;distance=abs(center.z-target);score=distance*8.0+abs(center.x)*4.0+region_penalty
+        elif role.startswith('中下'):
+            target=scene.modseam_waist_z;distance=abs(center.z-target);score=distance*8.0+abs(center.x)+region_penalty
+        elif role.startswith('手'):
+            side=1.0 if '左' in role else -1.0;target=side*abs(scene.modseam_wrist_x);distance=abs(center.x-target)
+            score=distance*8.0+max(0.0,-side*center.x)*20.0
+        elif role.startswith('脚'):
+            side=1.0 if '左' in role else -1.0;target=scene.modseam_ankle_z;distance=abs(center.z-target)
+            score=distance*8.0+max(0.0,-side*center.x)*20.0
+        else:raise RuntimeError(f"{role}: no automatic locator is defined")
+        candidates.append((score,loop,center,region_ratio,size_x,size_y,target,distance))
     if not candidates:raise RuntimeError(f"{role}: no closed boundary candidate found")
-    score,loop,center,region_ratio,size_x,size_y=min(candidates,key=lambda item:item[0])
-    if region_ratio<.8:raise RuntimeError(f"{role}: best candidate has only {region_ratio:.0%} membership in {region_name}; manual group required")
-    if abs(center.z-target_z)>.08:raise RuntimeError(f"{role}: best candidate is {abs(center.z-target_z):.4f}m from target plane; manual group required")
-    return loop,{'score':score,'center':tuple(center),'region_ratio':region_ratio,'size_x':size_x,'size_y':size_y,'target_z':target_z}
+    score,loop,center,region_ratio,size_x,size_y,target,distance=min(candidates,key=lambda item:item[0])
+    if region and region_ratio<.8:raise RuntimeError(f"{role}: best candidate has only {region_ratio:.0%} membership in {region_name}; manual group required")
+    if distance>.08:raise RuntimeError(f"{role}: best candidate is {distance:.4f}m from its target plane; manual group required")
+    return loop,{'score':score,'center':tuple(center),'region_ratio':region_ratio,'size_x':size_x,'size_y':size_y,'target':target,'distance':distance}
 
 
 def ordered_group_cycle(obj, name):
@@ -305,6 +337,125 @@ def ordered_group_cycle(obj, name):
     bm.free()
     if len(order)!=len(indices):raise RuntimeError(f"{name}: contains multiple cycles")
     return order
+
+
+def resolve_seam_source(obj, role, scene):
+    """Resolve one seam without silently replacing a user's formal group."""
+    mode=scene.modseam_seam_source_mode;manual=obj.vertex_groups.get(role)
+    if mode!='AUTO' and manual is not None:
+        try:return role,ordered_group_cycle(obj,role),'manual'
+        except Exception as exc:raise RuntimeError(f"{role}: manual group exists but is invalid; automatic fallback was blocked ({exc})")
+    if mode=='MANUAL':raise RuntimeError(f"{role}: manual group is required")
+    indices,details=automatic_seam_candidate(obj,role,scene);name=role+'_自动候选'
+    group=obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+    group.remove(range(len(obj.data.vertices)));group.add(indices,1.0,'REPLACE')
+    return name,ordered_group_cycle(obj,name),'automatic fallback'
+
+
+def interface_pair_for_role(role):
+    for pair in SEAM_PAIRS.values():
+        if role in pair:return pair
+    raise RuntimeError(f"{role}: no interface pair is defined")
+
+
+def refine_seam_group_in_place(obj, source_group_name, role, target):
+    """Add seam points by splitting the longest existing boundary edge and its one adjacent face.
+
+    This deliberately creates no offset ring and performs no extrusion.  Each inserted point
+    stays on the original boundary edge, and the adjacent existing face is locally cut to a
+    pre-existing interior vertex.
+    """
+    source=ordered_group_cycle(obj,source_group_name);n=len(source)
+    if target<3:raise RuntimeError("Target count must be at least 3")
+    if target<n:raise RuntimeError(f"In-place longest-edge refinement only adds points; current={n}, target={target}")
+    mesh=obj.data;bm=bmesh.new();bm.from_mesh(mesh);bm.verts.ensure_lookup_table();bm.edges.ensure_lookup_table()
+    deform=bm.verts.layers.deform.active;uv_layers=list(bm.loops.layers.uv.values())
+    armature=deform_armature(obj);bone_names={bone.name for bone in armature.data.bones} if armature else set()
+    bone_group_indices={group.index for group in obj.vertex_groups if group.name in bone_names}
+    source_group=obj.vertex_groups.get(source_group_name)
+    if source_group is None:bm.free();raise RuntimeError(f"Missing seam group {source_group_name}")
+    seam={bm.verts[i] for i in source};cuts=[]
+    try:
+        while len(seam)<target:
+            candidates=[]
+            for edge in bm.edges:
+                if edge.verts[0] not in seam or edge.verts[1] not in seam:continue
+                if len(edge.link_faces)!=1:continue
+                length=((obj.matrix_world@edge.verts[0].co)-(obj.matrix_world@edge.verts[1].co)).length
+                candidates.append((length,-min(edge.verts[0].index,edge.verts[1].index),edge))
+            if not candidates:raise RuntimeError("No single-face seam edge is available for in-place refinement")
+            length,_tie,edge=max(candidates,key=lambda item:(item[0],item[1]));a,b=edge.verts;face=edge.link_faces[0]
+            if len(face.verts)<3:raise RuntimeError("Adjacent seam face is invalid")
+            opposite=[v for v in face.verts if v not in {a,b}]
+            if not opposite:raise RuntimeError("Adjacent face has no existing opposite vertex")
+            midpoint=(a.co+b.co)*.5
+            opposite.sort(key=lambda v:(((obj.matrix_world@v.co)-(obj.matrix_world@midpoint)).length,v.index))
+            destination=opposite[0]
+            weights={}
+            if deform is not None:
+                for gi,w in a[deform].items():
+                    if gi in bone_group_indices:weights[gi]=weights.get(gi,0.0)+w*.5
+                for gi,w in b[deform].items():
+                    if gi in bone_group_indices:weights[gi]=weights.get(gi,0.0)+w*.5
+            _new_edge,new_vertex=bmesh.utils.edge_split(edge,a,.5)
+            if deform is not None:
+                new_vertex[deform].clear();total=sum(weights.values())
+                for gi,w in weights.items():new_vertex[deform][gi]=w/max(total,1e-12)
+            for loop in new_vertex.link_loops:
+                for uv_layer in uv_layers:
+                    loop[uv_layer].uv=(loop.link_loop_prev[uv_layer].uv+loop.link_loop_next[uv_layer].uv)*.5
+            neighbours={v for linked_edge in new_vertex.link_edges for v in linked_edge.verts if v is not new_vertex}
+            if destination not in neighbours:
+                result=bmesh.ops.connect_verts(bm,verts=[new_vertex,destination],check_degenerate=True)
+                if not result.get('edges'):raise RuntimeError("Could not cut the adjacent existing face toward its interior-ring vertex")
+            seam.add(new_vertex);cuts.append({'length':length,'to':destination.index})
+        bm.verts.index_update();bm.verts.ensure_lookup_table();adjacency={v:[] for v in seam}
+        for edge in bm.edges:
+            a,b=edge.verts
+            if a in seam and b in seam:adjacency[a].append(b);adjacency[b].append(a)
+        if any(len(items)!=2 for items in adjacency.values()):
+            histogram={degree:sum(1 for items in adjacency.values() if len(items)==degree) for degree in set(map(len,adjacency.values()))}
+            raise RuntimeError(f"Refined seam is not one closed cycle: {histogram}")
+        start=max(seam,key=lambda v:((obj.matrix_world@v.co).x,-(obj.matrix_world@v.co).y));first=min(adjacency[start],key=lambda v:(obj.matrix_world@v.co).y)
+        final_order=[start];previous,current=start,first
+        while current is not start:
+            final_order.append(current);choices=[v for v in adjacency[current] if v is not previous]
+            if not choices or len(final_order)>len(seam):raise RuntimeError("Refined seam traversal failed")
+            previous,current=current,choices[0]
+        if len(final_order)!=target:raise RuntimeError(f"Refined seam count mismatch: {len(final_order)} != {target}")
+        final_indices=[v.index for v in final_order];bm.to_mesh(mesh)
+    finally:bm.free()
+    mesh.update();source_group=obj.vertex_groups.get(source_group_name);source_group.remove(range(len(mesh.vertices)));source_group.add(final_indices,1.0,'REPLACE')
+    target_group=obj.vertex_groups.get(role+'_目标') or obj.vertex_groups.new(name=role+'_目标');target_group.remove(range(len(mesh.vertices)));target_group.add(final_indices,1.0,'REPLACE')
+    role_attr=ensure_int_attribute(mesh,'modseam_role');order_attr=ensure_int_attribute(mesh,'modseam_order');role_id=SEAM_ROLE_IDS[role]
+    for item in role_attr.data:
+        if item.value==role_id:item.value=0
+    for order_index,vertex_index in enumerate(final_indices):role_attr.data[vertex_index].value=role_id;order_attr.data[vertex_index].value=order_index
+    return {'source_count':n,'target_count':target,'cuts':cuts,'target_group':role+'_目标','order':final_indices}
+
+
+def snap_order_to_targets(obj, order, target_points):
+    if len(order)!=len(target_points):raise RuntimeError(f"Target count differs: seam={len(order)}, target={len(target_points)}")
+    current=world_positions(obj,order);mapping=best_ring_mapping(current,target_points);inverse=obj.matrix_world.inverted()
+    for source_index,target_index in enumerate(mapping):obj.data.vertices[order[source_index]].co=inverse@target_points[target_index]
+    obj.data.update()
+    return mapping
+
+
+def write_mapped_order(obj, order, mapping, role):
+    order_attribute=ensure_int_attribute(obj.data,'modseam_order');role_attribute=ensure_int_attribute(obj.data,'modseam_role');role_id=SEAM_ROLE_IDS[role]
+    for source_index,target_index in enumerate(mapping):
+        vertex_index=order[source_index];order_attribute.data[vertex_index].value=target_index;role_attribute.data[vertex_index].value=role_id
+
+
+def force_standard_pair_plane(scene, pair_key, point):
+    result=point.copy()
+    if pair_key=='上中':result.z=scene.modseam_neck_z
+    elif pair_key=='中下':result.z=scene.modseam_waist_z
+    elif pair_key=='手左':result.x=abs(scene.modseam_wrist_x)
+    elif pair_key=='手右':result.x=-abs(scene.modseam_wrist_x)
+    elif pair_key.startswith('脚踝'):result.z=scene.modseam_ankle_z
+    return result
 
 
 def ensure_int_attribute(mesh,name):
@@ -797,8 +948,11 @@ class MODSEAM_OT_find_auto_seam(bpy.types.Operator):
         scene=context.scene;obj=scene.modseam_manual_object or context.active_object;role=scene.modseam_manual_role
         if not obj or obj.type!='MESH':self.report({'ERROR'},'Assign a seam mesh');return {'CANCELLED'}
         try:
-            indices,details=automatic_seam_candidate(obj,role,scene.modseam_neck_z,scene.modseam_waist_z);name=role+'_自动候选';group=obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name);group.remove(range(len(obj.data.vertices)));group.add(indices,1.0,'REPLACE')
-            scene.modseam_manual_report=f"{name}: {len(indices)}v, Z={details['center'][2]:.6f}, region={details['region_ratio']:.0%}; inspect then accept"
+            if scene.modseam_seam_source_mode=='MANUAL_FIRST' and obj.vertex_groups.get(role):
+                order=ordered_group_cycle(obj,role);scene.modseam_manual_report=f"{role}: valid manual group ({len(order)}v); automatic lookup skipped"
+                self.report({'INFO'},scene.modseam_manual_report);return {'FINISHED'}
+            indices,details=automatic_seam_candidate(obj,role,scene);name=role+'_自动候选';group=obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name);group.remove(range(len(obj.data.vertices)));group.add(indices,1.0,'REPLACE')
+            scene.modseam_manual_report=f"{name}: {len(indices)}v, center=({details['center'][0]:.4f},{details['center'][1]:.4f},{details['center'][2]:.4f}), target distance={details['distance']:.6f}m; inspect then accept"
             self.report({'INFO'},scene.modseam_manual_report);return {'FINISHED'}
         except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
@@ -852,7 +1006,7 @@ class MODSEAM_OT_select_manual_seam(bpy.types.Operator):
 
 
 class MODSEAM_OT_analyze_manual_seams(bpy.types.Operator):
-    bl_idname="modseam.analyze_manual_seams";bl_label="Analyze Four Manual Seams";bl_options={'REGISTER'}
+    bl_idname="modseam.analyze_manual_seams";bl_label="Analyze Manual Seams";bl_options={'REGISTER'}
     def execute(self,context):
         obj=context.scene.modseam_manual_object or context.active_object
         if not obj or obj.type!='MESH':self.report({'ERROR'},"Assign a manual seam mesh");return {'CANCELLED'}
@@ -862,7 +1016,7 @@ class MODSEAM_OT_analyze_manual_seams(bpy.types.Operator):
             try:
                 order=ordered_group_cycle(obj,role);reports.append(f"{role}: {len(order)}v/{len(order)}e closed");valid+=1
             except Exception as exc:reports.append(f"{role}: INVALID ({exc})")
-        context.scene.modseam_manual_report=" | ".join(reports);context.scene.modseam_report=f"Manual seam scan: {valid}/4 valid"
+        context.scene.modseam_manual_report=" | ".join(reports);context.scene.modseam_report=f"Manual seam scan: {valid}/{len(SEAM_ROLES)} valid"
         self.report({'INFO'} if valid else {'WARNING'},context.scene.modseam_report);return {'FINISHED'}
 
 
@@ -874,95 +1028,37 @@ class MODSEAM_OT_build_target_strip(bpy.types.Operator):
         if not any(c.name.startswith(WORK_COLLECTION_PREFIX) for c in obj.users_collection):self.report({'ERROR'},"Create/use a MODSEAM_WORK copy; source objects are protected");return {'CANCELLED'}
         if obj.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
         try:
-            source=ordered_group_cycle(obj,role);n=len(source)
-            if target<3:raise RuntimeError("Target count must be at least 3")
-            if target<n:raise RuntimeError(f"Longest-edge refinement only adds points; current={n}, target={target}")
-            mesh=obj.data;bm=bmesh.new();bm.from_mesh(mesh);bm.verts.ensure_lookup_table();bm.edges.ensure_lookup_table();deform=bm.verts.layers.deform.active
-            uv_layers=list(bm.loops.layers.uv.values());group=obj.vertex_groups.get(role)
-            if group is None:raise RuntimeError(f"Missing seam group {role}")
-            group_index=group.index;seam={bm.verts[i] for i in source};inserted=[];cuts=[]
-            while len(seam)<target:
-                candidates=[]
-                for edge in bm.edges:
-                    if edge.verts[0] not in seam or edge.verts[1] not in seam:continue
-                    if len(edge.link_faces)!=1:continue
-                    length=((obj.matrix_world@edge.verts[0].co)-(obj.matrix_world@edge.verts[1].co)).length
-                    candidates.append((length,-min(edge.verts[0].index,edge.verts[1].index),edge))
-                if not candidates:raise RuntimeError("No single-face seam edge is available for refinement")
-                length,_tie,edge=max(candidates,key=lambda item:(item[0],item[1]));a,b=edge.verts;face=edge.link_faces[0]
-                if len(face.verts)<3:raise RuntimeError("Adjacent seam face is invalid")
-                opposite=[v for v in face.verts if v not in {a,b}]
-                if not opposite:raise RuntimeError("Adjacent face has no existing opposite vertex")
-                midpoint=(a.co+b.co)*.5
-                opposite.sort(key=lambda v:(((obj.matrix_world@v.co)-(obj.matrix_world@midpoint)).length,v.index))
-                destination=opposite[0]
-                weights={}
-                if deform is not None:
-                    for gi,w in a[deform].items():weights[gi]=weights.get(gi,0.0)+w*.5
-                    for gi,w in b[deform].items():weights[gi]=weights.get(gi,0.0)+w*.5
-                _new_edge,new_vertex=bmesh.utils.edge_split(edge,a,.5)
-                if deform is not None:
-                    new_vertex[deform].clear();total=sum(weights.values())
-                    for gi,w in weights.items():new_vertex[deform][gi]=w/max(total,1e-12)
-                    new_vertex[deform][group_index]=1.0
-                # Edge split preserves old loop data. Explicitly interpolate every UV layer
-                # for the new face corner so UV seams remain separate on each side.
-                for loop in new_vertex.link_loops:
-                    for uv_layer in uv_layers:
-                        loop[uv_layer].uv=(loop.link_loop_prev[uv_layer].uv+loop.link_loop_next[uv_layer].uv)*.5
-                if destination not in {v for e in new_vertex.link_edges for v in e.verts if v is not new_vertex}:
-                    result=bmesh.ops.connect_verts(bm,verts=[new_vertex,destination],check_degenerate=True)
-                    if not result.get('edges'):raise RuntimeError("Could not connect inserted point to the existing adjacent-ring point")
-                seam.add(new_vertex);inserted.append(new_vertex);cuts.append({'length':length,'to':destination.index})
-            bm.verts.index_update();bm.verts.ensure_lookup_table();final_order=[]
-            # Reconstruct the refined seam cycle before writing the mesh.
-            adjacency={v:[] for v in seam}
-            for edge in bm.edges:
-                a,b=edge.verts
-                if a in seam and b in seam:adjacency[a].append(b);adjacency[b].append(a)
-            if any(len(items)!=2 for items in adjacency.values()):
-                histogram={degree:sum(1 for items in adjacency.values() if len(items)==degree) for degree in set(map(len,adjacency.values()))}
-                raise RuntimeError(f"Refined seam is not a closed cycle: {histogram}")
-            start=max(seam,key=lambda v:((obj.matrix_world@v.co).x,-(obj.matrix_world@v.co).y));first=min(adjacency[start],key=lambda v:(obj.matrix_world@v.co).y)
-            previous,current=None,start
-            while True:
-                final_order.append(current);choices=[v for v in adjacency[current] if v is not previous];next_vertex=choices[0] if choices[0] not in final_order else choices[-1]
-                previous,current=current,next_vertex
-                if current is start:break
-                if len(final_order)>len(seam):raise RuntimeError("Refined seam traversal failed")
-            if len(final_order)!=target:raise RuntimeError(f"Refined seam count mismatch: {len(final_order)} != {target}")
-            final_indices=[v.index for v in final_order];bm.to_mesh(mesh);bm.free();mesh.update()
-            group=obj.vertex_groups.get(role);group.add(final_indices,1.0,'REPLACE')
-            target_group=obj.vertex_groups.get(role+'_目标') or obj.vertex_groups.new(name=role+'_目标');target_group.remove(range(len(mesh.vertices)));target_group.add(final_indices,1.0,'REPLACE')
-            ensure_int_attribute(mesh,'modseam_role');ensure_int_attribute(mesh,'modseam_order')
-            role_attr=mesh.attributes['modseam_role'];order_attr=mesh.attributes['modseam_order'];role_id=SEAM_ROLE_IDS[role]
-            for order_index,vertex_index in enumerate(final_indices):role_attr.data[vertex_index].value=role_id;order_attr.data[vertex_index].value=order_index
+            source_group,source,source_kind=resolve_seam_source(obj,role,scene);n=len(source)
+            result=refine_seam_group_in_place(obj,source_group,role,target)
             pair_note=''
-            pair=('上中_上','上中_中') if role.startswith('上中') else ('中下_中','中下_下')
+            pair=interface_pair_for_role(role)
             if obj.vertex_groups.get(pair[0]+'_目标') and obj.vertex_groups.get(pair[1]+'_目标'):
                 alignment=align_interface_pair_order(obj,pair[0],pair[1]);pair_note=f"; pair IDs aligned, max={alignment['maximum']:.6f}m"
-            scene.modseam_report=f"{role}: {n} → {target}; longest-edge local cuts={len(cuts)}, no propagation, UV loops interpolated{pair_note}"
+            scene.modseam_report=f"{role}: {n} → {target}; source={source_kind}; in-place longest-edge cuts={len(result['cuts'])}; no extrusion/no propagation; UV loops interpolated{pair_note}"
             self.report({'INFO'},scene.modseam_report);return {'FINISHED'}
         except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
 
 class MODSEAM_OT_build_paired_targets(bpy.types.Operator):
-    bl_idname="modseam.build_paired_targets";bl_label="Build Paired Common Targets";bl_options={'REGISTER','UNDO'}
+    bl_idname="modseam.build_paired_targets";bl_label="Refine and Match Pair In Place";bl_options={'REGISTER','UNDO'}
     def execute(self,context):
-        obj=context.scene.modseam_manual_object or context.active_object;scene=context.scene
-        if not obj or obj.type!='MESH':self.report({'ERROR'},"Assign the mesh containing the seam groups");return {'CANCELLED'}
-        if not any(c.name.startswith(WORK_COLLECTION_PREFIX) for c in obj.users_collection):self.report({'ERROR'},"Paired generation is WORK-copy only");return {'CANCELLED'}
-        roles=('上中_上','上中_中') if scene.modseam_pair_interface=='上中' else ('中下_中','中下_下');count=scene.modseam_manual_target_count
+        scene=context.scene;pair_key=scene.modseam_pair_interface;roles=SEAM_PAIRS[pair_key];count=scene.modseam_manual_target_count
+        obj_a=scene.modseam_pair_object_a or scene.modseam_manual_object or context.active_object;obj_b=scene.modseam_pair_object_b or obj_a
+        if not obj_a or not obj_b or obj_a.type!='MESH' or obj_b.type!='MESH':self.report({'ERROR'},"Assign Pair Object A and Pair Object B");return {'CANCELLED'}
+        for obj in {obj_a,obj_b}:
+            if not any(c.name.startswith(WORK_COLLECTION_PREFIX) for c in obj.users_collection):self.report({'ERROR'},f"{obj.name} is not inside a MODSEAM_WORK collection");return {'CANCELLED'}
         try:
-            order_a=ordered_group_cycle(obj,roles[0]);order_b=ordered_group_cycle(obj,roles[1]);points_a=resample_cycle_world(obj,order_a,count);points_b=resample_cycle_world(obj,order_b,count);mapping=best_ring_mapping(points_a,points_b)
+            source_a,old_a,kind_a=resolve_seam_source(obj_a,roles[0],scene);source_b,old_b,kind_b=resolve_seam_source(obj_b,roles[1],scene)
+            result_a=refine_seam_group_in_place(obj_a,source_a,roles[0],count);result_b=refine_seam_group_in_place(obj_b,source_b,roles[1],count)
+            order_a=ordered_group_cycle(obj_a,result_a['target_group']);order_b=ordered_group_cycle(obj_b,result_b['target_group']);points_a=world_positions(obj_a,order_a);points_b=world_positions(obj_b,order_b);mapping=best_ring_mapping(points_a,points_b)
             common=[]
             for i in range(count):
                 point=(points_a[i]+points_b[mapping[i]])*.5
-                if scene.modseam_force_pair_z:point.z=scene.modseam_pair_target_z
+                if scene.modseam_force_pair_z:point=force_standard_pair_plane(scene,pair_key,point)
                 common.append(point)
-            result_a=append_strip_to_targets(obj,roles[0],common);result_b=append_strip_to_targets(obj,roles[1],common)
-            group_a=group_vertex_indices(obj,roles[0]+'_目标');group_b=group_vertex_indices(obj,roles[1]+'_目标');pa=world_positions(obj,sorted(group_a,key=lambda i:obj.data.attributes['modseam_order'].data[i].value));pb=world_positions(obj,sorted(group_b,key=lambda i:obj.data.attributes['modseam_order'].data[i].value));maximum=max((a-b).length for a,b in zip(pa,pb))
-            scene.modseam_report=f"{roles[0]} {result_a['source_count']}→{count} + {roles[1]} {result_b['source_count']}→{count}; paired max error={maximum:.10f}"
+            map_a=snap_order_to_targets(obj_a,order_a,common);map_b=snap_order_to_targets(obj_b,order_b,common);write_mapped_order(obj_a,order_a,map_a,roles[0]);write_mapped_order(obj_b,order_b,map_b,roles[1])
+            oa=tracked_group_order(obj_a,result_a['target_group']);ob=tracked_group_order(obj_b,result_b['target_group']);pa=world_positions(obj_a,oa);pb=world_positions(obj_b,ob);maximum=max((a-b).length for a,b in zip(pa,pb))
+            scene.modseam_report=f"{roles[0]} {result_a['source_count']}→{count} ({kind_a}) + {roles[1]} {result_b['source_count']}→{count} ({kind_b}); in-place/no extrusion; paired max error={maximum:.10f}"
             scene.modseam_pair_report=scene.modseam_report;self.report({'INFO'},scene.modseam_report);return {'FINISHED'}
         except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
@@ -986,13 +1082,14 @@ class MODSEAM_OT_apply_template_pair(bpy.types.Operator):
     def execute(self,context):
         scene=context.scene;template_id=scene.modseam_template_id
         try:
-            data=load_template(template_id);pair='上中' if data['interface']=='Neck' else '中下';roles=('上中_上','上中_中') if pair=='上中' else ('中下_中','中下_下');obj_a=scene.modseam_pair_object_a or scene.modseam_manual_object;obj_b=scene.modseam_pair_object_b or scene.modseam_manual_object
+            data=load_template(template_id);pair='上中' if data['interface']=='Neck' else '中下';roles=SEAM_PAIRS[pair];obj_a=scene.modseam_pair_object_a or scene.modseam_manual_object;obj_b=scene.modseam_pair_object_b or scene.modseam_manual_object
             if not obj_a or not obj_b:raise RuntimeError('Assign Pair Object A and B (they may be the same object)')
             for obj in {obj_a,obj_b}:
                 if not any(c.name.startswith(WORK_COLLECTION_PREFIX) for c in obj.users_collection):raise RuntimeError(f"{obj.name} is not inside a MODSEAM_WORK collection")
-            target_a=points_from_reference(obj_a,data['positions'],data['coordinate_space'],data['reference_bone']);target_b=points_from_reference(obj_b,data['positions'],data['coordinate_space'],data['reference_bone']);ra=append_strip_to_targets(obj_a,roles[0],target_a);rb=append_strip_to_targets(obj_b,roles[1],target_b)
-            oa=tracked_group_order(obj_a,roles[0]+'_目标');ob=tracked_group_order(obj_b,roles[1]+'_目标');pa,_s,_b=points_to_reference(obj_a,world_positions(obj_a,oa),data['reference_bone']);pb,_s,_b=points_to_reference(obj_b,world_positions(obj_b,ob),data['reference_bone']);template=[Vector(v) for v in data['positions']];error=max(max((a-b).length for a,b in zip(pa,template)),max((a-b).length for a,b in zip(pb,template)))
-            scene.modseam_template_report=f"Applied {template_id}: {ra['source_count']}→{data['vertex_count']} and {rb['source_count']}→{data['vertex_count']}; reference error={error:.10f}";scene.modseam_report=scene.modseam_template_report;self.report({'INFO'},scene.modseam_template_report);return {'FINISHED'}
+            source_a,old_a,kind_a=resolve_seam_source(obj_a,roles[0],scene);source_b,old_b,kind_b=resolve_seam_source(obj_b,roles[1],scene);ra=refine_seam_group_in_place(obj_a,source_a,roles[0],data['vertex_count']);rb=refine_seam_group_in_place(obj_b,source_b,roles[1],data['vertex_count'])
+            target_a=points_from_reference(obj_a,data['positions'],data['coordinate_space'],data['reference_bone']);target_b=points_from_reference(obj_b,data['positions'],data['coordinate_space'],data['reference_bone']);oa=ordered_group_cycle(obj_a,ra['target_group']);ob=ordered_group_cycle(obj_b,rb['target_group']);map_a=snap_order_to_targets(obj_a,oa,target_a);map_b=snap_order_to_targets(obj_b,ob,target_b);write_mapped_order(obj_a,oa,map_a,roles[0]);write_mapped_order(obj_b,ob,map_b,roles[1])
+            oa=tracked_group_order(obj_a,ra['target_group']);ob=tracked_group_order(obj_b,rb['target_group']);pa,_s,_b=points_to_reference(obj_a,world_positions(obj_a,oa),data['reference_bone']);pb,_s,_b=points_to_reference(obj_b,world_positions(obj_b,ob),data['reference_bone']);template=[Vector(v) for v in data['positions']];error=max(max((a-b).length for a,b in zip(pa,template)),max((a-b).length for a,b in zip(pb,template)))
+            scene.modseam_template_report=f"Applied {template_id}: {ra['source_count']}→{data['vertex_count']} ({kind_a}) and {rb['source_count']}→{data['vertex_count']} ({kind_b}); in-place/no extrusion; reference error={error:.10f}";scene.modseam_report=scene.modseam_template_report;self.report({'INFO'},scene.modseam_template_report);return {'FINISHED'}
         except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
 
@@ -1022,7 +1119,7 @@ class MODSEAM_PT_panel(bpy.types.Panel):
         safe.prop(context.scene,"modseam_candidate_cut_z")
         safe.operator("modseam.preview_cut_risk",icon='MOD_BOOLEAN')
         if context.scene.modseam_cut_report:safe.label(text=context.scene.modseam_cut_report)
-        safe.separator();safe.label(text="Local Extension Retopology",icon='MOD_SKIN')
+        safe.separator();safe.label(text="Legacy Optional Extension (not standard seam)",icon='MOD_SKIN')
         safe.prop(context.scene,"modseam_extend_target_z")
         safe.prop(context.scene,"modseam_extend_rings")
         safe.prop(context.scene,"modseam_extend_scale")
@@ -1030,10 +1127,12 @@ class MODSEAM_PT_panel(bpy.types.Panel):
         safe.prop(context.scene,"modseam_uv_extend_step")
         safe.operator("modseam.extend_boundary",icon='MESH_GRID')
         safe.operator("modseam.clear_preview",icon='X')
-        manual=layout.box();manual.label(text="Four-Seam Source",icon='GROUP_VERTEX')
+        manual=layout.box();manual.label(text="12-Role Manual-First Seam Source",icon='GROUP_VERTEX')
         manual.prop(context.scene,"modseam_seam_source_mode")
         manual.prop(context.scene,"modseam_manual_object")
         manual.prop(context.scene,"modseam_manual_role")
+        manual.prop(context.scene,"modseam_wrist_x")
+        manual.prop(context.scene,"modseam_ankle_z")
         if context.scene.modseam_seam_source_mode!='MANUAL':
             manual.operator("modseam.find_auto_seam",icon='VIEWZOOM')
             manual.operator("modseam.accept_auto_seam",icon='CHECKMARK')
@@ -1048,8 +1147,9 @@ class MODSEAM_PT_panel(bpy.types.Panel):
         manual.operator("modseam.build_target_strip",icon='MOD_TRIANGULATE')
         manual.separator();manual.label(text="Unity-Ready Paired Template",icon='LINKED')
         manual.prop(context.scene,"modseam_pair_interface")
+        manual.prop(context.scene,"modseam_pair_object_a")
+        manual.prop(context.scene,"modseam_pair_object_b")
         manual.prop(context.scene,"modseam_force_pair_z")
-        if context.scene.modseam_force_pair_z:manual.prop(context.scene,"modseam_pair_target_z")
         manual.operator("modseam.build_paired_targets",icon='AUTOMERGE_ON')
         if context.scene.modseam_pair_report:manual.label(text=context.scene.modseam_pair_report)
         template=layout.box();template.label(text="Canonical Interface Template",icon='OUTLINER_DATA_MESH')
@@ -1131,15 +1231,17 @@ def register():
     bpy.types.Scene.modseam_extend_scale = bpy.props.FloatProperty(name="Final XY Scale",default=1.0,min=0.5,max=1.5)
     bpy.types.Scene.modseam_uv_extend_step = bpy.props.FloatProperty(name="New UV Step",default=0.01,min=0.00001,max=1.0)
     bpy.types.Scene.modseam_target_shape_blend = bpy.props.FloatProperty(name="Target Shape Blend",default=0.65,min=0.0,max=1.0,description="Smooth only new rings toward an ellipse; original mesh stays unchanged")
-    bpy.types.Scene.modseam_seam_source_mode = bpy.props.EnumProperty(name="Interface Source",items=(('MANUAL','Manual Groups','Use only manually selected formal seam groups'),('MANUAL_FIRST','Manual First + Auto Candidate','Keep manual groups; find a candidate only when requested'),('AUTO','Automatic Candidate','Find candidates automatically, but require confirmation before replacing formal groups')),default='MANUAL')
+    bpy.types.Scene.modseam_seam_source_mode = bpy.props.EnumProperty(name="Interface Source",items=(('MANUAL','Manual Groups','Use only manually selected formal seam groups'),('MANUAL_FIRST','Manual First + Auto Fallback','Use a valid formal group first; create a separate automatic candidate only when the group is missing'),('AUTO','Automatic Candidate','Ignore the formal group and use a separate automatic candidate')),default='MANUAL_FIRST')
     bpy.types.Scene.modseam_manual_object = bpy.props.PointerProperty(name="Manual Seam Mesh",type=bpy.types.Object,poll=lambda self,obj:obj.type=='MESH')
     bpy.types.Scene.modseam_manual_role = bpy.props.EnumProperty(name="Seam Role",items=SEAM_ROLES,default="中下_中")
+    bpy.types.Scene.modseam_wrist_x = bpy.props.FloatProperty(name="Wrist Plane |X|",default=0.34,min=0.0,unit='LENGTH')
+    bpy.types.Scene.modseam_ankle_z = bpy.props.FloatProperty(name="Ankle Plane Z",default=0.11,unit='LENGTH')
     bpy.types.Scene.modseam_manual_target_count = bpy.props.IntProperty(name="Target Vertices",default=72,min=3,max=512)
     bpy.types.Scene.modseam_target_strip_z = bpy.props.FloatProperty(name="Target Ring Z",default=0.514,unit='LENGTH')
     bpy.types.Scene.modseam_target_strip_scale = bpy.props.FloatProperty(name="Target Ring Scale",default=1.0,min=0.5,max=1.5)
     bpy.types.Scene.modseam_manual_report = bpy.props.StringProperty(name="Manual Seam Report",default="")
-    bpy.types.Scene.modseam_pair_interface = bpy.props.EnumProperty(name="Interface Pair",items=(("上中","上中：上口与中段上口",""),("中下","中下：中段下口与下口","")),default="中下")
-    bpy.types.Scene.modseam_force_pair_z = bpy.props.BoolProperty(name="Force Common Z Plane",default=True)
+    bpy.types.Scene.modseam_pair_interface = bpy.props.EnumProperty(name="Interface Pair",items=(("上中","颈部：头部与上衣",""),("中下","腰部：上衣与裤子",""),("手左","左手腕：上衣与手套",""),("手右","右手腕：上衣与手套",""),("脚踝左","左脚踝：裤子与鞋",""),("脚踝右","右脚踝：裤子与鞋","")),default="手左")
+    bpy.types.Scene.modseam_force_pair_z = bpy.props.BoolProperty(name="Force Standard Interface Plane",default=True)
     bpy.types.Scene.modseam_pair_target_z = bpy.props.FloatProperty(name="Common Target Z",default=0.49171,unit='LENGTH')
     bpy.types.Scene.modseam_pair_report = bpy.props.StringProperty(name="Pair Report",default="")
     bpy.types.Scene.modseam_template_id = bpy.props.EnumProperty(name="Template",items=(("Neck24_v1","Neck24_v1",""),("Waist72_v1","Waist72_v1","")),default="Waist72_v1")
@@ -1153,7 +1255,7 @@ def register():
 
 
 def unregister():
-    for name in ("modseam_template_report","modseam_template_export_path","modseam_pair_object_b","modseam_pair_object_a","modseam_template_bone","modseam_template_source_group","modseam_template_object","modseam_template_id","modseam_pair_report","modseam_pair_target_z","modseam_force_pair_z","modseam_pair_interface","modseam_manual_report","modseam_target_strip_scale","modseam_target_strip_z","modseam_manual_target_count","modseam_manual_role","modseam_manual_object","modseam_seam_source_mode","modseam_target_shape_blend","modseam_uv_extend_step","modseam_extend_scale","modseam_extend_rings","modseam_extend_target_z","modseam_cut_report","modseam_component_report","modseam_component_count","modseam_candidate_cut_z","modseam_scan_object","modseam_preview_band", "modseam_waist_z", "modseam_neck_z", "modseam_lower", "modseam_upper", "modseam_head", "modseam_bottom_report", "modseam_top_report", "modseam_report", "modseam_tolerance"):
+    for name in ("modseam_template_report","modseam_template_export_path","modseam_pair_object_b","modseam_pair_object_a","modseam_template_bone","modseam_template_source_group","modseam_template_object","modseam_template_id","modseam_pair_report","modseam_pair_target_z","modseam_force_pair_z","modseam_pair_interface","modseam_manual_report","modseam_target_strip_scale","modseam_target_strip_z","modseam_manual_target_count","modseam_ankle_z","modseam_wrist_x","modseam_manual_role","modseam_manual_object","modseam_seam_source_mode","modseam_target_shape_blend","modseam_uv_extend_step","modseam_extend_scale","modseam_extend_rings","modseam_extend_target_z","modseam_cut_report","modseam_component_report","modseam_component_count","modseam_candidate_cut_z","modseam_scan_object","modseam_preview_band", "modseam_waist_z", "modseam_neck_z", "modseam_lower", "modseam_upper", "modseam_head", "modseam_bottom_report", "modseam_top_report", "modseam_report", "modseam_tolerance"):
         if hasattr(bpy.types.Scene,name):delattr(bpy.types.Scene,name)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

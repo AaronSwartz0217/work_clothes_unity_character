@@ -1,0 +1,327 @@
+{
+  "format": "MODULAR_SEAM_TOOL_V083_REGRESSION",
+  "plugin_version": [
+    0,
+    8,
+    3
+  ],
+  "source_blend": "C:\\Users\\Administrator\\Desktop\\人物\\五槽位换装_20260827\\05_七部件实验\\修复_Wrist340_v2\\七部件_Wrist340_手动组权威版_v03.blend",
+  "rules": {
+    "manual_group_first": true,
+    "invalid_manual_group_blocks_auto_fallback": true,
+    "automatic_candidate_does_not_replace_formal_group": true,
+    "point_addition": "split longest existing boundary edge and cut its adjacent existing face",
+    "extrusion_used": false
+  },
+  "authoritative_wrist_groups": [
+    {
+      "object": "人_7P_T_上衣",
+      "role": "手左_上衣",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "人_7P_T_上衣",
+      "role": "手右_上衣",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "人_GL_左手套_7P",
+      "role": "手左_手",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "人_GR_右手套_7P",
+      "role": "手右_手",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "人_7P_P_裤子",
+      "role": "脚踝左_裤子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "人_7P_P_裤子",
+      "role": "脚踝右_裤子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "人_SL_左鞋_7P",
+      "role": "脚踝左_鞋子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "人_SR_右鞋_7P",
+      "role": "脚踝右_鞋子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_7P_T_上衣",
+      "role": "手左_上衣",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_7P_T_上衣",
+      "role": "手右_上衣",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_GL_左手套_7P",
+      "role": "手左_手",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_GR_右手套_7P",
+      "role": "手右_手",
+      "count": 40,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_7P_P_裤子",
+      "role": "脚踝左_裤子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_7P_P_裤子",
+      "role": "脚踝右_裤子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_SL_左鞋_7P",
+      "role": "脚踝左_鞋子",
+      "count": 64,
+      "closed": true
+    },
+    {
+      "object": "久经沙场_SR_右鞋_7P",
+      "role": "脚踝右_鞋子",
+      "count": 64,
+      "closed": true
+    }
+  ],
+  "stress_40_to_44": {
+    "object": "TEST_久经沙场_T_左腕40to44",
+    "source": "manual",
+    "old_vertices": 3948,
+    "new_vertices": 3952,
+    "vertex_delta": 4,
+    "old_edges": 11393,
+    "new_edges": 11401,
+    "old_faces": 7437,
+    "new_faces": 7441,
+    "face_delta": 4,
+    "old_components": 5,
+    "new_components": 5,
+    "old_uv_layers": 2,
+    "new_uv_layers": 2,
+    "final_count": 44,
+    "inserted_count": 4,
+    "maximum_original_vertex_motion_m": 0.0,
+    "maximum_inserted_point_to_original_edge_m": 6.143906154658885e-08,
+    "maximum_wrist_plane_error_m": 3.576278662098531e-09,
+    "inserted_bone_weight_sum_min": 0.9999999748542905,
+    "inserted_bone_weight_sum_max": 1.0,
+    "local_face_cuts": 4,
+    "extruded_rings": 0
+  },
+  "paired_left_wrist": {
+    "roles": [
+      "手左_上衣",
+      "手左_手"
+    ],
+    "sources": [
+      "manual",
+      "manual"
+    ],
+    "counts": [
+      40,
+      40
+    ],
+    "maximum_pair_error_m": 0.0,
+    "topology_delta": {
+      "top_vertices": 0,
+      "glove_vertices": 0
+    },
+    "extruded_rings": 0
+  },
+  "additional_pair_checks": [
+    {
+      "character": "人",
+      "pair": "手左",
+      "roles": [
+        "手左_上衣",
+        "手左_手"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        40,
+        40
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "人",
+      "pair": "手右",
+      "roles": [
+        "手右_上衣",
+        "手右_手"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        40,
+        40
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "人",
+      "pair": "脚踝左",
+      "roles": [
+        "脚踝左_裤子",
+        "脚踝左_鞋子"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        64,
+        64
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "人",
+      "pair": "脚踝右",
+      "roles": [
+        "脚踝右_裤子",
+        "脚踝右_鞋子"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        64,
+        64
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "久经沙场",
+      "pair": "手右",
+      "roles": [
+        "手右_上衣",
+        "手右_手"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        40,
+        40
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "久经沙场",
+      "pair": "脚踝左",
+      "roles": [
+        "脚踝左_裤子",
+        "脚踝左_鞋子"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        64,
+        64
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    },
+    {
+      "character": "久经沙场",
+      "pair": "脚踝右",
+      "roles": [
+        "脚踝右_裤子",
+        "脚踝右_鞋子"
+      ],
+      "sources": [
+        "manual",
+        "manual"
+      ],
+      "counts": [
+        64,
+        64
+      ],
+      "maximum_pair_error_m": 0.0,
+      "vertex_deltas": [
+        0,
+        0
+      ],
+      "extruded_rings": 0
+    }
+  ],
+  "automatic_fallback": {
+    "source": "automatic fallback",
+    "candidate_group": "手左_手_自动候选",
+    "count": 40,
+    "formal_group_recreated": false
+  },
+  "invalid_manual_group": {
+    "blocked": true,
+    "error": "手左_上衣: manual group exists but is invalid; automatic fallback was blocked (手左_上衣: not a single closed cycle; degree histogram={0: 1, 2: 40})",
+    "automatic_candidate_created": false
+  },
+  "passed": true
+}
