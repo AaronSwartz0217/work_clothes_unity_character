@@ -75,7 +75,7 @@ namespace Wasteland.Wardrobe
                             处理器 != null && 处理器.可应用(selectedTop, selectedMiddle, selectedBottom);
             GUI.backgroundColor = complete ? new Color(.35f, .8f, .45f) : new Color(.6f, .25f, .25f);
             using (new GUIEnabledScope(complete))
-                if (GUILayout.Button(complete ? "应用插件验证成品" : "此组合未通过插件验证", GUILayout.Height(42f))) ApplyPending();
+                if (GUILayout.Button(complete ? "应用当前搭配" : "当前搭配数据不完整", GUILayout.Height(42f))) ApplyPending();
             GUI.backgroundColor = Color.white;
             if (!complete) GUILayout.Label("输入数据不完整，无法执行运行时完整处理。");
             GUILayout.Label(status);

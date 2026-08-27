@@ -13,7 +13,7 @@ namespace Wasteland.Wardrobe.Editor
     public static class WardrobeRuntimeSceneSetup
     {
         const string ScenePath = "Assets/h换装系统/脚本流程/场景/换装测试场景.unity";
-        const string PartRoot = "Assets/h换装系统/脚本流程/六个模型/";
+        const string PartRoot = "Assets/h换装系统/Scale1生成资源/";
         const string HumanModelPath = "Assets/BONE/Human.prefab";
         const string Marker = "Assets/h换装系统/脚本流程/配置运行时换装场景.txt";
 
@@ -73,9 +73,8 @@ namespace Wasteland.Wardrobe.Editor
                 capsule.height = 1.8f;
                 capsule.radius = .3f;
             }
-            var duplicateMovement = current.GetComponent<SimpleWASDController>();
-            if (duplicateMovement != null) duplicateMovement.enabled = false;
-            var movement = playerRoot.AddComponent<SimpleWASDController>();
+            // Player movement is project-specific. The wardrobe scene setup intentionally does
+            // not add or compile against a concrete controller implementation.
             var previewRoot = new GameObject("T姿势预览台");
             previewRoot.transform.SetParent(playerRoot.transform, false);
 
@@ -84,7 +83,6 @@ namespace Wasteland.Wardrobe.Editor
             var ui = systems.AddComponent<简单换装界面>();
             var animationCheck = systems.AddComponent<换装动作自检>();
 
-            WardrobeBatchScript.PrepareSixModels();
             GameObject humanTop = LoadPart("人上");
             GameObject humanMiddle = LoadPart("人中");
             GameObject humanBottom = LoadPart("人下");
@@ -92,14 +90,7 @@ namespace Wasteland.Wardrobe.Editor
             GameObject veteranMiddle = LoadPart("久经沙场中");
             GameObject veteranBottom = LoadPart("久经沙场下");
 
-            var baked = WardrobeCombinationBaker.BakeAll();
-            var plans = baked.Select(x => new 完整服装方案
-            {
-                上 = x.headVeteran ? veteranTop : humanTop,
-                中 = x.middleVeteran ? veteranMiddle : humanMiddle,
-                下 = x.lowerVeteran ? veteranBottom : humanBottom,
-                完整人物Prefab = x.prefab
-            }).ToArray();
+            var plans = Array.Empty<完整服装方案>();
 
             processor.配置(humanTop, displayRoot.transform, current, plans);
             previewer.配置(previewRoot.transform, processor);
@@ -132,7 +123,8 @@ namespace Wasteland.Wardrobe.Editor
 
         static GameObject LoadPart(string name)
         {
-            string path = PartRoot + name + ".prefab";
+            string setName = name.StartsWith("久经沙场", StringComparison.Ordinal) ? "久经沙场" : "人";
+            string path = PartRoot + setName + "/Prefabs/" + name + ".prefab";
             return AssetDatabase.LoadAssetAtPath<GameObject>(path) ??
                    throw new FileNotFoundException("找不到换装部件", path);
         }
@@ -150,8 +142,14 @@ namespace Wasteland.Wardrobe.Editor
         {
             string markerPath = Path.Combine(Directory.GetCurrentDirectory(), Marker);
             if (!File.Exists(markerPath)) return;
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
             {
+                EditorApplication.delayCall += AutoRun;
+                return;
+            }
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorApplication.isPlaying = false;
                 EditorApplication.delayCall += AutoRun;
                 return;
             }

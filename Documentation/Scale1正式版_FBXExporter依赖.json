@@ -1,0 +1,8 @@
+{
+  "unity": "2022.3.62f3c1",
+  "dependencies": {
+    "com.unity.formats.fbx": "4.2.1"
+  },
+  "finalFbxScaleFactor": 1.0,
+  "usesBlenderPlugin": false
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "ModularSeamFbxExport",
+  "version": 1,
+  "source_object": "WORK_固定Waist72模板套用",
+  "armature": "Armature.004",
+  "bone_count": 65,
+  "vertex_count": 12795,
+  "uv_channels": [
+    "UVMap",
+    "MODSEAM_ID"
+  ],
+  "encoded": {
+    "中下_中_目标": {
+      "role_id": 3,
+      "vertices": 72,
+      "corners": 180
+    },
+    "中下_下_目标": {
+      "role_id": 4,
+      "vertices": 72,
+      "corners": 204
+    }
+  },
+  "fbx": "C:\\Users\\Administrator\\SHADER\\Assets\\h换装系统\\SeamLoopTest\\RealFbx\\GP_Waist72_RoundTrip.fbx"
+}

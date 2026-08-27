@@ -10,7 +10,9 @@ namespace Wasteland.Wardrobe
     /// <summary>编辑器插件算法的运行时版本：同源骨架重定向、UV2接缝焊接、单蒙皮网格合并。</summary>
     public static class RuntimeWardrobeAssembler
     {
-        const float SeamTolerance = .05f;
+        // Scale=1 FBXs are authoritative. This tolerance only limits seam snapping;
+        // it is not a model, skeleton, or runtime size compensation.
+        const float SeamTolerance = .30f;
         sealed class Part { public SkinnedMeshRenderer renderer; public Mesh mesh; public int offset; }
         readonly struct VRef { public readonly Part part; public readonly int index; public VRef(Part p,int i){part=p;index=i;} }
 
@@ -19,13 +21,14 @@ namespace Wasteland.Wardrobe
         {
             if(subjectSkeletonPrefab==null||top==null||middle==null||bottom==null)
                 throw new ArgumentNullException("Runtime wardrobe inputs are incomplete.");
+            ValidatePrefabRootScales(subjectSkeletonPrefab,top,middle,bottom);
             var root=UnityEngine.Object.Instantiate(subjectSkeletonPrefab);
             root.name="Runtime Wardrobe Character"; root.SetActive(false);
             root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity); root.transform.localScale=Vector3.one;
             yield return null;
             foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))r.enabled=false;
             foreach(var c in root.GetComponentsInChildren<CharacterController>(true))c.enabled=false;
-            foreach(var c in root.GetComponentsInChildren<SimpleWASDController>(true))c.enabled=false;
+            DisableOptionalBehaviours(root,"SimpleWASDController");
             var map=BoneMap(root.transform);
             var hips=map.TryGetValue("hips",out var h)?h:throw new InvalidOperationException("Subject skeleton is missing Hips.");
             var container=new GameObject("RuntimeParts"); container.transform.SetParent(root.transform,false);
@@ -48,13 +51,14 @@ namespace Wasteland.Wardrobe
             RuntimeAnimatorController controller, out string report)
         {
             if(subjectSkeletonPrefab==null||top==null||middle==null||bottom==null)throw new ArgumentNullException("运行时换装输入不完整。");
+            ValidatePrefabRootScales(subjectSkeletonPrefab,top,middle,bottom);
             var root=UnityEngine.Object.Instantiate(subjectSkeletonPrefab);root.name="运行时完整换装角色";root.SetActive(false);
             root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);root.transform.localScale=Vector3.one;
             try
             {
                 foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))r.enabled=false;
                 foreach(var c in root.GetComponentsInChildren<CharacterController>(true))c.enabled=false;
-                foreach(var c in root.GetComponentsInChildren<SimpleWASDController>(true))c.enabled=false;
+                DisableOptionalBehaviours(root,"SimpleWASDController");
                 var map=BoneMap(root.transform);var hips=map.TryGetValue("hips",out var h)?h:throw new InvalidOperationException("主体缺少Hips。");
                 var container=new GameObject("RuntimeParts");container.transform.SetParent(root.transform,false);
                 var renderers=new[]{Attach(top,"上",container.transform,root.transform,map,hips),Attach(middle,"中",container.transform,root.transform,map,hips),Attach(bottom,"下",container.transform,root.transform,map,hips)};
@@ -69,6 +73,41 @@ namespace Wasteland.Wardrobe
             catch{UnityEngine.Object.Destroy(root);throw;}
         }
 
+        public static float MatchVisualHeight(GameObject builtCharacter,GameObject referenceCharacter)
+        {
+            if(builtCharacter==null||referenceCharacter==null)return 1f;
+            var target=builtCharacter.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(x=>x.enabled&&x.sharedMesh!=null);
+            if(target==null)return 1f;
+            float sourceHeight=GeometryBounds(target).size.y;
+            var referenceRenderers=referenceCharacter.GetComponentsInChildren<Renderer>(true).Where(x=>x.enabled).ToArray();
+            if(sourceHeight<=1e-5f||referenceRenderers.Length==0)return 1f;
+            Bounds referenceBounds=GeometryBounds(referenceRenderers[0]);
+            for(int i=1;i<referenceRenderers.Length;i++)referenceBounds.Encapsulate(GeometryBounds(referenceRenderers[i]));
+            float factor=referenceBounds.size.y/sourceHeight;
+            if(float.IsNaN(factor)||float.IsInfinity(factor)||factor<.25f||factor>20f)
+                throw new InvalidOperationException($"换装尺寸诊断异常：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, ratio={factor:F4}。");
+            // Scale=1 FBXs already contain the authoritative model and skeleton size. Clothing such as
+            // boots and collars legitimately changes renderer bounds, so scaling mesh vertices from
+            // visual height would desynchronize them from bind poses and can collapse animated limbs.
+            Debug.Log($"换装尺寸诊断（不修改网格）：source={sourceHeight:F4}, reference={referenceBounds.size.y:F4}, ratio={factor:F4}",builtCharacter);
+            return 1f;
+        }
+
+        static Bounds GeometryBounds(Renderer renderer)
+        {
+            Bounds local;
+            if(renderer is SkinnedMeshRenderer skinned&&skinned.sharedMesh!=null)local=skinned.sharedMesh.bounds;
+            else
+            {
+                var filter=renderer.GetComponent<MeshFilter>();
+                if(filter==null||filter.sharedMesh==null)return renderer.bounds;
+                local=filter.sharedMesh.bounds;
+            }
+            Vector3 c=local.center,e=local.extents;Bounds world=new Bounds(renderer.transform.TransformPoint(c+new Vector3(-e.x,-e.y,-e.z)),Vector3.zero);
+            for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)for(int z=-1;z<=1;z+=2)world.Encapsulate(renderer.transform.TransformPoint(c+Vector3.Scale(e,new Vector3(x,y,z))));
+            return world;
+        }
+
         static SkinnedMeshRenderer Attach(GameObject prefab,string slot,Transform parent,Transform targetRoot,Dictionary<string,Transform> map,Transform hips)
         {
             var temp=UnityEngine.Object.Instantiate(prefab);temp.SetActive(false);
@@ -76,14 +115,35 @@ namespace Wasteland.Wardrobe
             {
                 var source=temp.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(x=>x.enabled&&x.sharedMesh!=null);
                 var go=new GameObject(slot+"_"+source.name);go.transform.SetParent(parent,false);
-                go.transform.position=targetRoot.TransformPoint(temp.transform.InverseTransformPoint(source.transform.position));
-                go.transform.rotation=targetRoot.rotation*(Quaternion.Inverse(temp.transform.rotation)*source.transform.rotation);
-                Vector3 ws=source.transform.lossyScale;go.transform.localScale=new Vector3(ws.x/parent.lossyScale.x,ws.y/parent.lossyScale.y,ws.z/parent.lossyScale.z);
+                Transform sourceHips=source.bones.FirstOrDefault(x=>x!=null&&WardrobeController.NormalizeBoneName(x.name)=="hips");
+                if(sourceHips==null)throw new InvalidOperationException(prefab.name+" 缺少来源Hips。");
+                float skeletonScale=SkeletonScaleRatio(source.bones,map,sourceHips,hips);
+                Matrix4x4 skeletonAlignment=hips.localToWorldMatrix*Matrix4x4.Scale(Vector3.one*skeletonScale)*sourceHips.worldToLocalMatrix;
+                Matrix4x4 localMatrix=parent.worldToLocalMatrix*skeletonAlignment*source.transform.localToWorldMatrix;
+                go.transform.localPosition=localMatrix.GetColumn(3);
+                go.transform.localRotation=localMatrix.rotation;
+                go.transform.localScale=localMatrix.lossyScale;
                 var r=go.AddComponent<SkinnedMeshRenderer>();r.sharedMesh=source.sharedMesh;r.sharedMaterials=source.sharedMaterials;r.rootBone=hips;r.localBounds=source.localBounds;r.updateWhenOffscreen=true;
                 r.bones=source.bones.Select(b=>map.TryGetValue(WardrobeController.NormalizeBoneName(b?.name),out var value)?value:throw new InvalidOperationException("主体缺少骨骼："+b?.name)).ToArray();
                 return r;
             }
             finally{UnityEngine.Object.Destroy(temp);}
+        }
+
+        static float SkeletonScaleRatio(Transform[] sourceBones,Dictionary<string,Transform> targetMap,Transform sourceHips,Transform targetHips)
+        {
+            string[] landmarks={"head","lefthand","righthand","leftfoot","rightfoot"};var ratios=new List<float>();
+            foreach(string name in landmarks)
+            {
+                Transform source=sourceBones.FirstOrDefault(x=>x!=null&&WardrobeController.NormalizeBoneName(x.name)==name);
+                if(source==null||!targetMap.TryGetValue(name,out Transform target)||target==null)continue;
+                float a=Vector3.Distance(sourceHips.position,source.position),b=Vector3.Distance(targetHips.position,target.position);
+                if(a>1e-5f&&b>1e-5f)ratios.Add(b/a);
+            }
+            if(ratios.Count==0)return 1f;
+            ratios.Sort();float ratio=ratios[ratios.Count/2];
+            if(ratio<.5f||ratio>2f)throw new InvalidOperationException($"来源骨架与主体骨架比例异常：{ratio:F4}。");
+            return ratio;
         }
 
 
@@ -145,5 +205,15 @@ namespace Wasteland.Wardrobe
         static BoneWeight RemapWeight(BoneWeight w,Transform[] source,Dictionary<Transform,int> dest)=>new BoneWeight{boneIndex0=dest[source[w.boneIndex0]],weight0=w.weight0,boneIndex1=dest[source[w.boneIndex1]],weight1=w.weight1,boneIndex2=dest[source[w.boneIndex2]],weight2=w.weight2,boneIndex3=dest[source[w.boneIndex3]],weight3=w.weight3};
         static int Map(int i,Transform[] source,Transform[] dest){if(i<0||i>=source.Length)return 0;int x=Array.IndexOf(dest,source[i]);if(x<0)throw new InvalidOperationException("接缝权重骨骼无法映射："+source[i]?.name);return x;}
         static Dictionary<string,Transform> BoneMap(Transform root){var d=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);foreach(var t in root.GetComponentsInChildren<Transform>(true)){string k=WardrobeController.NormalizeBoneName(t.name);if(!string.IsNullOrEmpty(k)&&!d.ContainsKey(k))d[k]=t;}return d;}
+        static void ValidatePrefabRootScales(params GameObject[] prefabs)
+        {
+            foreach(var prefab in prefabs)
+            {
+                Vector3 scale=prefab.transform.localScale;
+                if((scale-Vector3.one).sqrMagnitude>1e-6f)
+                    throw new InvalidOperationException($"{prefab.name} 的Prefab根节点缩放为 {scale}。1.85必须设置在FBX Import Settings的Scale Factor中，Prefab根节点必须保持(1,1,1)，否则会造成二次缩放和四肢拉长。");
+            }
+        }
+        static void DisableOptionalBehaviours(GameObject root,string typeName){foreach(var b in root.GetComponentsInChildren<MonoBehaviour>(true))if(b!=null&&string.Equals(b.GetType().Name,typeName,StringComparison.Ordinal))b.enabled=false;}
     }
 }

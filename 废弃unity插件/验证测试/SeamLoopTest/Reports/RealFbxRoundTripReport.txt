@@ -1,0 +1,16 @@
+RESULT: PASS
+Model: Assets/h换装系统/SeamLoopTest/RealFbx/GP_Waist72_RoundTrip.fbx
+Renderer: WORK_固定Waist72模板套用
+Vertices: 32008
+SubMeshes: 1
+MaterialSlots: 1
+UV2 count: 32008
+Role 3 unique IDs: 72/72; missing: none
+Role 4 unique IDs: 72/72; missing: none
+Renderer bones: 65/65
+Bindposes: 65/65
+Invalid normalized weights: 0
+Invalid bone indices: 0
+Pose stress: PASS; pose1=(0.567,1.061,0.575); pose2=(0.981,0.924,0.879); pose3=(0.860,1.054,0.516)
+Policy: UV2 stores seam role in X and stable 1-based ring order in Y.
+Policy: visual weld preserves UV-split vertices; runtime uses multiple SMRs on one skeleton.

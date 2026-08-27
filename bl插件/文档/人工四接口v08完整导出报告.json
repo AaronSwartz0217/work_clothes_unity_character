@@ -1,0 +1,197 @@
+{
+  "source": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\01_备份与副本\\gp用来测试了_下肢Waist72成功_上肢手动合并.blend",
+  "source_modified": false,
+  "templates": [
+    "Neck24_v1",
+    "Waist72_v1"
+  ],
+  "characters": {
+    "人": {
+      "source_counts": {
+        "上中_上": 21,
+        "上中_中": 21,
+        "中下_中": 53,
+        "中下_下": 53
+      },
+      "neck_head": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 21,
+        "target_count": 24,
+        "added_vertices": 3,
+        "added_faces": 3,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 24,
+          "maximum_before_weld": 1.862645149230957e-09,
+          "average_before_weld": 1.64921705921491e-10
+        }
+      },
+      "neck_upper": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 21,
+        "target_count": 24,
+        "added_vertices": 3,
+        "added_faces": 3,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 24,
+          "maximum_before_weld": 1.862645149230957e-09,
+          "average_before_weld": 1.64921705921491e-10
+        }
+      },
+      "waist_middle": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 53,
+        "target_count": 72,
+        "added_vertices": 19,
+        "added_faces": 19,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 72,
+          "maximum": 0.0,
+          "average": 0.0
+        }
+      },
+      "waist_lower": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 53,
+        "target_count": 72,
+        "added_vertices": 19,
+        "added_faces": 19,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 72,
+          "maximum": 0.0,
+          "average": 0.0
+        }
+      },
+      "parts": [
+        {
+          "name": "人上",
+          "vertices": 1246,
+          "role1": 24,
+          "role2": 0,
+          "role3": 0,
+          "role4": 0
+        },
+        {
+          "name": "人中",
+          "vertices": 4945,
+          "role1": 0,
+          "role2": 24,
+          "role3": 72,
+          "role4": 0
+        },
+        {
+          "name": "人下",
+          "vertices": 5018,
+          "role1": 0,
+          "role2": 0,
+          "role3": 0,
+          "role4": 72
+        }
+      ],
+      "fbx": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\人_Neck24_Waist72三段.fbx",
+      "manifests": [
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\人上.seamgroups",
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\人中.seamgroups",
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\人下.seamgroups"
+      ],
+      "source_unchanged": true
+    },
+    "久经沙场": {
+      "source_counts": {
+        "上中_上": 24,
+        "上中_中": 24,
+        "中下_中": 39,
+        "中下_下": 62
+      },
+      "neck_head": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 24,
+        "target_count": 24,
+        "added_vertices": 0,
+        "added_faces": 0,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 24,
+          "maximum_before_weld": 0.010313534958169491,
+          "average_before_weld": 0.002894365682696128
+        }
+      },
+      "neck_upper": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 24,
+        "target_count": 24,
+        "added_vertices": 0,
+        "added_faces": 0,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 24,
+          "maximum_before_weld": 0.010313534958169491,
+          "average_before_weld": 0.002894365682696128
+        }
+      },
+      "waist_middle": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 39,
+        "target_count": 72,
+        "added_vertices": 33,
+        "added_faces": 33,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 72,
+          "maximum": 0.03261979953426704,
+          "average": 0.017026011056662203
+        }
+      },
+      "waist_lower": {
+        "method": "longest_edge_local_face_cut_v08",
+        "source_count": 62,
+        "target_count": 72,
+        "added_vertices": 10,
+        "added_faces": 10,
+        "propagation": false,
+        "pair_alignment": {
+          "count": 72,
+          "maximum": 0.03261979953426704,
+          "average": 0.017026011056662203
+        }
+      },
+      "parts": [
+        {
+          "name": "久经沙场上",
+          "vertices": 1252,
+          "role1": 24,
+          "role2": 0,
+          "role3": 0,
+          "role4": 0
+        },
+        {
+          "name": "久经沙场中",
+          "vertices": 4882,
+          "role1": 0,
+          "role2": 24,
+          "role3": 72,
+          "role4": 0
+        },
+        {
+          "name": "久经沙场下",
+          "vertices": 6551,
+          "role1": 0,
+          "role2": 0,
+          "role3": 0,
+          "role4": 72
+        }
+      ],
+      "fbx": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\久经沙场_Neck24_Waist72三段.fbx",
+      "manifests": [
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\久经沙场上.seamgroups",
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\久经沙场中.seamgroups",
+        "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\02_导出\\人工四接口v08完整角色\\久经沙场下.seamgroups"
+      ],
+      "source_unchanged": true
+    }
+  },
+  "work_blend": "C:\\Users\\Administrator\\Desktop\\人物\\gp用来测试了\\01_备份与副本\\gp用来测试了_人工四接口v08完整工作副本.blend"
+}

@@ -1,0 +1,10 @@
+PREFAB: Assets/h换装系统/StrictSourceRebuild/Prefabs/人_三段主体.prefab
+Avatar: 人_合并后切分Avatar, human=True
+  人上: part=Head, v=2635, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0
+  人下: part=LowerBody, v=12199, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0
+  人中: part=UpperBody, v=11115, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0
+PREFAB: Assets/h换装系统/StrictSourceRebuild/Prefabs/久经沙场_三段来源.prefab
+Avatar: 久经沙场_合并后切分Avatar, human=True
+  久经沙场上: part=Head, v=3024, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0
+  久经沙场下: part=LowerBody, v=16713, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0
+  久经沙场中: part=UpperBody, v=11789, sub=1, mats=1, bones=65, bind=65, uv2=0, R1=0,R2=0,R3=0,R4=0

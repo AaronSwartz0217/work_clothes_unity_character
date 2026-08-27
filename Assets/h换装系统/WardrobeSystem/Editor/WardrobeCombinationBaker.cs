@@ -57,7 +57,7 @@ namespace Wasteland.Wardrobe.Editor
                     var settings = new SeamWeldSettings
                     {
                         enabled = true, weldNeck = true, weldWaist = true,
-                        maximumSnapDistance = .05f,
+                        maximumSnapDistance = .0925f,
                         requireComplete24PointNeck = true,
                         requireComplete72PointWaist = true
                     };

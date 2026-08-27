@@ -1,0 +1,12 @@
+RESULT: PASS
+单网格烘焙：Renderer 2→1，顶点=64016，SubMesh=2，骨骼=65，BlendShape=0
+Output renderers: 1
+Vertices: 64016
+SubMeshes/materials: 2/2
+Bones/bindposes: 65/65
+UV2: 64016
+Posed local bounds: (0.783,1.063,0.798)
+Posed world bounds: (0.783,1.063,0.798)
+Finite posed vertices: true
+Saved prefab: Assets/h换装系统/test/SingleMeshBakeIntegration/CombinedCharacter_Test.prefab
+Prefab复检：Renderer=1，二次绑定=0，错误=0，无 Avatar（Generic 可用；Humanoid 动作需手动指定主体 Avatar）

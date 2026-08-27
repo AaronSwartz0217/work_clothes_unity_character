@@ -1,0 +1,9 @@
+RESULT: PASS
+PASS valid weld: rest max=0.00000393m, posed max=0.00000009m
+接缝焊接：通过，接口=1，顶点副本=190
+上中（中连上）：未提供接缝 ID，跳过。
+中下（下连中）：72 个 ID 已吸附，焊接前最大错位=0.000000m。
+PASS failure guard: 10cm mismatch rejected without snapping.
+接缝焊接：失败，接口=0，顶点副本=0
+上中（中连上）：未提供接缝 ID，跳过。
+中下（下连中）：最大错位 0.100000m 超过阈值 0.030000m，可能选错圈或体型未对齐，已拒绝焊接。

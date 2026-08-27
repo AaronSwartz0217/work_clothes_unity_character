@@ -1,0 +1,6 @@
+System.InvalidOperationException: 接缝焊接：失败，接口=0，顶点副本=0
+上中：已关闭颈部焊接。
+中下（下连中）：最大错位 0.137432m 超过阈值 0.050000m，可能选错圈或体型未对齐，已拒绝焊接。
+  at Wasteland.Wardrobe.Editor.ChimeraBuildEngine.BuildComposite (UnityEngine.GameObject subjectPrefab, Wasteland.Wardrobe.Editor.ChimeraPartSelection[] selections, Wasteland.Wardrobe.Editor.ChimeraRetargetMode mode, System.String& report, Wasteland.Wardrobe.Editor.SeamWeldSettings seamSettings, System.Boolean combineToSingleMesh) [0x00316] in C:\Users\Administrator\SHADER\Assets\h换装系统\WardrobeSystem\Editor\ChimeraBuildEngine.cs:99 
+  at GpNamedGroupFinalWeldTest.RunBatch () [0x000b2] in C:\Users\Administrator\SHADER\Assets\h换装系统\SeamLoopTest\Editor\GpNamedGroupFinalWeldTest.cs:28 
+  at GpLongestEdgeV07AutoRunner.TryRun () [0x00025] in C:\Users\Administrator\SHADER\Assets\h换装系统\SeamLoopTest\Editor\GpLongestEdgeV07AutoRunner.cs:23 
