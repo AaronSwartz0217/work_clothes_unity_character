@@ -47,7 +47,9 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
         {
             if (!File.Exists(Absolute(Marker)))
             {
-                EditorApplication.update -= PollMarker;
+                // Keep the lightweight watcher alive. Validation markers are commonly created
+                // after the editor has already finished its domain reload; unsubscribing here
+                // made later PrepareAndTest.once files silently do nothing until another compile.
                 return;
             }
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;

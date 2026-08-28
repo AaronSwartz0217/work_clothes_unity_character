@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Wasteland.Wardrobe.SevenSlotExperiment;
 
 namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
 {
@@ -19,6 +20,8 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             "Assets/CCCCC_SevenSlot_Experiment/Scenes/七组件真实换装循环测试.unity";
         const string MarkerPath =
             "Assets/CCCCC_SevenSlot_Experiment/RunVisibleApply.once";
+        const string FullMarkerPath =
+            "Assets/CCCCC_SevenSlot_Experiment/RunFullVisibleApply.once";
 
         static readonly string StatePath = Path.Combine(
             Directory.GetParent(Application.dataPath).FullName,
@@ -46,9 +49,13 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                     "activeScene=" + EditorSceneManager.GetActiveScene().path);
             }
 
-            string marker = Path.Combine(Directory.GetParent(Application.dataPath).FullName,
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string marker = Path.Combine(projectRoot,
                 MarkerPath.Replace('/', Path.DirectorySeparatorChar));
-            if (!restartAfterStop && !File.Exists(marker)) return;
+            string fullMarker = Path.Combine(projectRoot,
+                FullMarkerPath.Replace('/', Path.DirectorySeparatorChar));
+            bool fullSweep = File.Exists(fullMarker);
+            if (!restartAfterStop && !fullSweep && !File.Exists(marker)) return;
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
 
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -59,12 +66,23 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             }
 
             restartAfterStop = false;
-            if (!AssetDatabase.DeleteAsset(MarkerPath))
+            string selectedMarkerPath = fullSweep ? FullMarkerPath : MarkerPath;
+            string selectedMarker = fullSweep ? fullMarker : marker;
+            int passes = 2;
+            if (fullSweep && File.Exists(selectedMarker))
             {
-                if (File.Exists(marker)) File.Delete(marker);
-                if (File.Exists(marker + ".meta")) File.Delete(marker + ".meta");
+                string value = File.ReadAllText(selectedMarker).Trim();
+                if (int.TryParse(value, out int parsed)) passes = Mathf.Max(1, parsed);
+            }
+            if (!AssetDatabase.DeleteAsset(selectedMarkerPath))
+            {
+                if (File.Exists(selectedMarker)) File.Delete(selectedMarker);
+                if (File.Exists(selectedMarker + ".meta")) File.Delete(selectedMarker + ".meta");
             }
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var test = UnityEngine.Object.FindObjectOfType<SevenSlotWardrobeVisibleApplyTest>();
+            if (test != null && fullSweep)
+                test.ConfigureValidationMode(true, passes, false, 0.01f);
             EditorApplication.isPlaying = true;
         }
     }

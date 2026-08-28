@@ -84,6 +84,25 @@ namespace Wasteland.Wardrobe.FiveSlot
             public VertexReference(Part part, int index) { this.part = part; this.index = index; }
         }
 
+        readonly struct BoundaryEdit
+        {
+            public readonly int index;
+            public readonly Vector3 worldPosition;
+            public readonly Vector3 worldNormal;
+            public readonly Vector4 sourceTangent;
+            public readonly VertexReference weightSource;
+
+            public BoundaryEdit(int index, Vector3 worldPosition, Vector3 worldNormal,
+                Vector4 sourceTangent, VertexReference weightSource)
+            {
+                this.index = index;
+                this.worldPosition = worldPosition;
+                this.worldNormal = worldNormal;
+                this.sourceTangent = sourceTangent;
+                this.weightSource = weightSource;
+            }
+        }
+
         static readonly (int anchor, int moving, int count, string label)[] SeamPairs =
         {
             (1, 2, 24, "颈部 Neck24"),
@@ -431,24 +450,41 @@ namespace Wasteland.Wardrobe.FiveSlot
             bool trackLimbPosition, Action<float, float, float> completed)
         {
             var lookup = new Dictionary<(int role, int id), List<VertexReference>>();
-            foreach (var renderer in renderers)
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
             {
-                RegisterWeldRenderer(renderer, lookup);
+                LastRuntimeProgress = $"WELD_REGISTER_BEGIN:{rendererIndex + 1}/{renderers.Length}";
+                RegisterWeldRenderer(renderers[rendererIndex], lookup);
+                LastRuntimeProgress = $"WELD_REGISTER_DONE:{rendererIndex + 1}/{renderers.Length}";
                 yield return null;
             }
             float maximumError = 0f;
             float maximumSmoothingDisplacement = 0f;
             float maximumLimbTrackingCorrection = 0f;
-            foreach (var pair in SeamPairs)
+            for (int pairIndex = 0; pairIndex < SeamPairs.Length; pairIndex++)
             {
-                maximumError = Mathf.Max(maximumError, WeldPair(lookup, pair.anchor, pair.moving,
+                var pair = SeamPairs[pairIndex];
+                LastRuntimeProgress = $"WELD_PAIR_BEGIN:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
+                float pairError = 0f;
+                float smoothing = 0f;
+                float tracking = 0f;
+                IEnumerator pairRoutine = WeldPairOverFrames(lookup, pair.anchor, pair.moving,
                     pair.count, pair.label, maximumDistance, trackLimbPosition,
-                    out float smoothing, out float tracking));
+                    (error, smooth, tracked) =>
+                    {
+                        pairError = error;
+                        smoothing = smooth;
+                        tracking = tracked;
+                    });
+                while (pairRoutine.MoveNext()) yield return pairRoutine.Current;
+                maximumError = Mathf.Max(maximumError, pairError);
                 maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
                 maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
+                LastRuntimeProgress = $"WELD_PAIR_DONE:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
                 yield return null;
             }
+            LastRuntimeProgress = "WELD_FINALIZE_BEGIN";
             FinalizeWeldMeshes(lookup);
+            LastRuntimeProgress = "WELD_FINALIZE_DONE";
             yield return null;
             completed?.Invoke(maximumError, maximumSmoothingDisplacement, maximumLimbTrackingCorrection);
         }
@@ -848,6 +884,55 @@ namespace Wasteland.Wardrobe.FiveSlot
             bool trackLimbPosition, out float maximumSmoothingDisplacement,
             out float maximumLimbTrackingCorrection)
         {
+            float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
+                maximumDistance, trackLimbPosition, out maximumLimbTrackingCorrection);
+            maximumSmoothingDisplacement = 0f;
+
+            if (movingRole >= 6)
+            {
+                float band = movingRole <= 8 ? 0.045f : 0.060f;
+                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
+                    lookup, movingRole, count, SeamSmoothingRings);
+            }
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            return maximumError;
+        }
+
+        static IEnumerator WeldPairOverFrames(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label, float maximumDistance,
+            bool trackLimbPosition, Action<float, float, float> completed)
+        {
+            float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
+                maximumDistance, trackLimbPosition, out float tracking);
+            LastRuntimeProgress = "WELD_PAIR_TRACK_DONE:" + label;
+            yield return null;
+
+            float smoothing = 0f;
+            if (movingRole >= 6)
+            {
+                float band = movingRole <= 8 ? 0.045f : 0.060f;
+                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                LastRuntimeProgress = "WELD_PAIR_TRANSITION_DONE:" + label;
+                yield return null;
+
+                smoothing = SmoothSeamTopologyBand(
+                    lookup, movingRole, count, SeamSmoothingRings);
+                LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
+                yield return null;
+            }
+
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            LastRuntimeProgress = "WELD_PAIR_SNAP_DONE:" + label;
+            yield return null;
+            completed?.Invoke(maximumError, smoothing, tracking);
+        }
+
+        static float PrepareWeldPair(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label, float maximumDistance,
+            bool trackLimbPosition, out float maximumLimbTrackingCorrection)
+        {
             for (int id = 1; id <= count; id++)
                 if (!lookup.ContainsKey((anchorRole, id)) || !lookup.ContainsKey((movingRole, id)))
                     throw new InvalidOperationException($"{label} 缺少接缝 ID {id}（Role {anchorRole}/{movingRole}）。");
@@ -864,22 +949,13 @@ namespace Wasteland.Wardrobe.FiveSlot
             }
             if (maximumError > maximumDistance)
                 throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {maximumDistance:F7}m。");
+            return maximumError;
+        }
 
-            maximumSmoothingDisplacement = 0f;
-
-            // Snapping only the open boundary creates a hard deformation step on the next ring.
-            // Spread the deterministic correction and the anchor-side skin weights over a short
-            // band.  No topology or UV is changed; wrist/ankle get roughly two to three edge rings.
-            if (movingRole >= 6)
-            {
-                float band = movingRole <= 8 ? 0.045f : 0.060f;
-                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
-            }
-
-            if (movingRole >= 6)
-                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, SeamSmoothingRings);
-
+        static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            var editsByPart = new Dictionary<Part, List<BoundaryEdit>>();
             for (int id = 1; id <= count; id++)
             {
                 var anchors = lookup[(anchorRole, id)];
@@ -892,38 +968,58 @@ namespace Wasteland.Wardrobe.FiveSlot
                 Vector4[] sourceTangents = source.part.mesh.tangents;
                 Vector4 tangent = sourceTangents.Length == source.part.mesh.vertexCount
                     ? sourceTangents[source.index] : new Vector4(1f, 0f, 0f, 1f);
-                BoneWeight[] sourceWeights = source.part.mesh.boneWeights;
 
                 foreach (var moving in movers)
                 {
-                    Mesh mesh = moving.part.mesh;
-                    Vector3[] vertices = mesh.vertices;
-                    vertices[moving.index] = moving.part.renderer.transform.InverseTransformPoint(position);
-                    mesh.vertices = vertices;
-                    Vector3[] normals = mesh.normals;
-                    if (normals.Length == vertices.Length)
-                    {
-                        normals[moving.index] = moving.part.renderer.transform.InverseTransformDirection(normal).normalized;
-                        mesh.normals = normals;
-                    }
-                    Vector4[] tangents = mesh.tangents;
-                    if (tangents.Length == vertices.Length)
-                    {
-                        Vector3 localTangent = moving.part.renderer.transform.InverseTransformDirection(
-                            new Vector3(tangent.x, tangent.y, tangent.z)).normalized;
-                        tangents[moving.index] = new Vector4(localTangent.x, localTangent.y, localTangent.z, tangent.w);
-                        mesh.tangents = tangents;
-                    }
-                    BoneWeight[] weights = mesh.boneWeights;
-                    if (sourceWeights.Length == source.part.mesh.vertexCount && weights.Length == vertices.Length)
-                    {
-                        weights[moving.index] = RemapWeight(sourceWeights[source.index], source.part.renderer.bones, moving.part.renderer.bones);
-                        mesh.boneWeights = weights;
-                    }
-                    mesh.RecalculateBounds();
+                    if (!editsByPart.TryGetValue(moving.part, out List<BoundaryEdit> edits))
+                        editsByPart[moving.part] = edits = new List<BoundaryEdit>();
+                    edits.Add(new BoundaryEdit(moving.index, position, normal, tangent, source));
                 }
             }
-            return maximumError;
+
+            // Upload each mesh channel once per part. The previous implementation read and
+            // reassigned the complete vertex/normal/tangent/weight arrays for every boundary
+            // vertex, making a single wrist or ankle seam block the main thread for hundreds
+            // of milliseconds even though only 40/64 vertices changed.
+            foreach (var value in editsByPart)
+            {
+                Part part = value.Key;
+                Mesh mesh = part.mesh;
+                Vector3[] vertices = mesh.vertices;
+                Vector3[] normals = mesh.normals;
+                Vector4[] tangents = mesh.tangents;
+                BoneWeight[] weights = mesh.boneWeights;
+                bool writeNormals = normals.Length == vertices.Length;
+                bool writeTangents = tangents.Length == vertices.Length;
+                bool writeWeights = weights.Length == vertices.Length;
+                foreach (BoundaryEdit edit in value.Value)
+                {
+                    vertices[edit.index] = part.renderer.transform.InverseTransformPoint(edit.worldPosition);
+                    if (writeNormals)
+                        normals[edit.index] = part.renderer.transform
+                            .InverseTransformDirection(edit.worldNormal).normalized;
+                    if (writeTangents)
+                    {
+                        Vector3 localTangent = part.renderer.transform.InverseTransformDirection(
+                            new Vector3(edit.sourceTangent.x, edit.sourceTangent.y,
+                                edit.sourceTangent.z)).normalized;
+                        tangents[edit.index] = new Vector4(localTangent.x, localTangent.y,
+                            localTangent.z, edit.sourceTangent.w);
+                    }
+                    if (writeWeights)
+                    {
+                        BoneWeight[] sourceWeights = edit.weightSource.part.mesh.boneWeights;
+                        if (sourceWeights.Length == edit.weightSource.part.mesh.vertexCount)
+                            weights[edit.index] = RemapWeight(sourceWeights[edit.weightSource.index],
+                                edit.weightSource.part.renderer.bones, part.renderer.bones);
+                    }
+                }
+                mesh.vertices = vertices;
+                if (writeNormals) mesh.normals = normals;
+                if (writeTangents) mesh.tangents = tangents;
+                if (writeWeights) mesh.boneWeights = weights;
+                mesh.RecalculateBounds();
+            }
         }
 
         static float SmoothSeamTopologyBand(Dictionary<(int role, int id), List<VertexReference>> lookup,

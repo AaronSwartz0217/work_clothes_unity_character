@@ -27,14 +27,19 @@ namespace Wasteland.Wardrobe.FiveSlot
         {
             public GameObject template;
             public FiveSlotBuildReport report;
+            public LinkedListNode<string> lruNode;
         }
 
         readonly Dictionary<string, CacheEntry> cache = new Dictionary<string, CacheEntry>();
+        readonly LinkedList<string> cacheLru = new LinkedList<string>();
+        [SerializeField, Min(1)] int maximumCachedCombinations = 8;
         Transform cacheRoot;
 
         public GameObject SubjectSkeletonPrefab => subjectSkeletonPrefab;
         public GameObject CurrentCharacter => currentCharacter;
         public bool IsProcessing { get; private set; }
+        public int CacheCount => cache.Count;
+        public int CacheCapacity => Mathf.Max(1, maximumCachedCombinations);
         public event Action<GameObject> CharacterReplaced;
 
         public void Configure(GameObject skeleton, Transform parent, GameObject initial,
@@ -133,6 +138,7 @@ namespace Wasteland.Wardrobe.FiveSlot
 
             if (cache.TryGetValue(combination, out CacheEntry cached) && cached.template != null)
             {
+                TouchCacheEntry(cached);
                 yield return null;
                 var clone = Instantiate(cached.template);
                 clone.hideFlags = HideFlags.None;
@@ -181,10 +187,13 @@ namespace Wasteland.Wardrobe.FiveSlot
                 built.transform.localScale = Vector3.one;
                 built.hideFlags = HideFlags.HideInHierarchy;
                 built.SetActive(false);
-                cache[combination] = new CacheEntry { template = built, report = report };
+                var entry = new CacheEntry { template = built, report = report };
+                entry.lruNode = cacheLru.AddLast(combination);
+                cache[combination] = entry;
                 result = Instantiate(built);
                 result.hideFlags = HideFlags.None;
                 result.SetActive(false);
+                TrimCache();
             }
             catch (Exception exception)
             {
@@ -202,8 +211,29 @@ namespace Wasteland.Wardrobe.FiveSlot
             foreach (CacheEntry entry in cache.Values)
                 if (entry.template != null) SafeDestroy(entry.template);
             cache.Clear();
+            cacheLru.Clear();
             if (cacheRoot != null) SafeDestroy(cacheRoot.gameObject);
             cacheRoot = null;
+        }
+
+        void TouchCacheEntry(CacheEntry entry)
+        {
+            if (entry.lruNode == null) return;
+            cacheLru.Remove(entry.lruNode);
+            cacheLru.AddLast(entry.lruNode);
+        }
+
+        void TrimCache()
+        {
+            int capacity = CacheCapacity;
+            while (cache.Count > capacity && cacheLru.First != null)
+            {
+                string key = cacheLru.First.Value;
+                cacheLru.RemoveFirst();
+                if (!cache.TryGetValue(key, out CacheEntry entry)) continue;
+                cache.Remove(key);
+                if (entry.template != null) SafeDestroy(entry.template);
+            }
         }
 
         void EnsureCacheRoot()

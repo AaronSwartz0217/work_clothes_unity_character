@@ -20,11 +20,16 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
         [SerializeField] bool runOnStart = true;
         [SerializeField] float displaySeconds = 1.5f;
 
-        static readonly string[] Combinations = { "11111", "22222", "12121", "21212" };
+        static readonly string[] SmokeCombinations = { "11111", "22222", "12121", "21212" };
         readonly Dictionary<string, string> fingerprints = new Dictionary<string, string>();
+        [SerializeField] bool fullCombinationSweep;
+        [SerializeField, Min(1)] int repeatPasses = 1;
+        [SerializeField] bool captureScreenshots = true;
         string currentCombination = "等待开始";
         string status = "真实换装循环尚未运行";
         bool running;
+        long maximumFrameGapMilliseconds;
+        string maximumFrameGapStage;
 
         static string ReportPath => Path.Combine(Application.dataPath,
             "CCCCC_SevenSlot_Experiment", "Validation", "真实运行时换装循环报告.txt");
@@ -35,6 +40,15 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
             processor = value;
             runOnStart = startAutomatically;
             displaySeconds = Mathf.Max(0.25f, secondsPerOutfit);
+        }
+
+        public void ConfigureValidationMode(bool fullSweep, int passes, bool screenshots,
+            float secondsPerOutfit = 0.05f)
+        {
+            fullCombinationSweep = fullSweep;
+            repeatPasses = Mathf.Max(1, passes);
+            captureScreenshots = screenshots;
+            displaySeconds = Mathf.Max(0.01f, secondsPerOutfit);
         }
 
         IEnumerator Start()
@@ -51,8 +65,11 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
             if (running) yield break;
             running = true;
             fingerprints.Clear();
+            maximumFrameGapMilliseconds = 0;
+            maximumFrameGapStage = "NONE";
+            string[] combinations = fullCombinationSweep ? BuildAllCombinations() : SmokeCombinations;
             status = "开始调用真实 ApplyOverFrames";
-            WriteProgress("START\n" + status);
+            WriteProgress($"START combinations={combinations.Length} passes={repeatPasses}\n" + status);
 
             if (processor == null)
             {
@@ -63,16 +80,21 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                 yield break;
             }
 
-            foreach (string combination in Combinations)
+            for (int pass = 1; pass <= repeatPasses; pass++)
+            foreach (string combination in pass % 2 == 0 ? combinations.Reverse() : combinations)
             {
                 currentCombination = combination;
-                status = "正在应用 " + combination;
-                WriteProgress("APPLYING " + combination + "\n" + status + "\n" +
+                status = $"第 {pass}/{repeatPasses} 轮，正在应用 {combination}";
+                WriteProgress($"APPLYING pass={pass} code={combination}\n" + status + "\n" +
                               string.Join("\n", fingerprints.Select(value => value.Key + "=" + value.Value)));
                 GameObject applied = null;
                 FiveSlotBuildReport report = null;
                 Exception failure = null;
                 bool finished = false;
+                var frameClock = System.Diagnostics.Stopwatch.StartNew();
+                long previousFrameMilliseconds = frameClock.ElapsedMilliseconds;
+                long combinationMaximumFrameGap = 0;
+                string combinationMaximumFrameGapStage = "START";
                 processor.ApplyOverFrames(combination,
                     (character, value) =>
                     {
@@ -89,6 +111,14 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                 string lastBuildProgress = null;
                 while (!finished)
                 {
+                    long currentFrameMilliseconds = frameClock.ElapsedMilliseconds;
+                    long frameGap = currentFrameMilliseconds - previousFrameMilliseconds;
+                    if (frameGap > combinationMaximumFrameGap)
+                    {
+                        combinationMaximumFrameGap = frameGap;
+                        combinationMaximumFrameGapStage = FiveSlotRuntimeAssembler.LastRuntimeProgress;
+                    }
+                    previousFrameMilliseconds = currentFrameMilliseconds;
                     string buildProgress = FiveSlotRuntimeAssembler.LastRuntimeProgress;
                     if (!string.Equals(lastBuildProgress, buildProgress, StringComparison.Ordinal))
                     {
@@ -97,6 +127,17 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                                       string.Join("\n", fingerprints.Select(value => value.Key + "=" + value.Value)));
                     }
                     yield return null;
+                }
+                long finalFrameGap = frameClock.ElapsedMilliseconds - previousFrameMilliseconds;
+                if (finalFrameGap > combinationMaximumFrameGap)
+                {
+                    combinationMaximumFrameGap = finalFrameGap;
+                    combinationMaximumFrameGapStage = FiveSlotRuntimeAssembler.LastRuntimeProgress;
+                }
+                if (combinationMaximumFrameGap > maximumFrameGapMilliseconds)
+                {
+                    maximumFrameGapMilliseconds = combinationMaximumFrameGap;
+                    maximumFrameGapStage = $"pass={pass} code={combination} stage={combinationMaximumFrameGapStage}";
                 }
                 if (failure != null)
                 {
@@ -126,12 +167,31 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                     yield break;
                 }
 
+                string validationFailure = ValidateRuntimeCharacter(applied, renderer);
+                if (!string.IsNullOrEmpty(validationFailure))
+                {
+                    status = combination + " 运行时结构检查失败：" + validationFailure;
+                    WriteProgress("FAIL VALIDATION " + combination + "\n" + status);
+                    Debug.LogError("WARDROBE_VISIBLE_APPLY_FAIL " + status);
+                    running = false;
+                    yield break;
+                }
+
                 string fingerprint = Fingerprint(renderer);
+                if (fingerprints.TryGetValue(combination, out string previousFingerprint) &&
+                    !string.Equals(previousFingerprint, fingerprint, StringComparison.Ordinal))
+                {
+                    status = combination + " 重复构建不稳定：" + previousFingerprint + " -> " + fingerprint;
+                    WriteProgress("FAIL NONDETERMINISTIC " + combination + "\n" + status);
+                    Debug.LogError("WARDROBE_VISIBLE_APPLY_FAIL " + status);
+                    running = false;
+                    yield break;
+                }
                 fingerprints[combination] = fingerprint;
                 string materials = string.Join(",", renderer.sharedMaterials.Select(value =>
                     value == null ? "<null>" : value.name));
-                string captureResult = "无图形设备，跳过截图";
-                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                string captureResult = captureScreenshots ? "无图形设备，跳过截图" : "压力模式不截图";
+                if (captureScreenshots && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     yield return new WaitForEndOfFrame();
                     string capturePath = Path.Combine(Application.dataPath, "CCCCC_SevenSlot_Experiment",
@@ -155,18 +215,22 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                 }
 
                 status = $"{combination} 已真实应用，顶点 {renderer.sharedMesh.vertexCount}，材质 {materials}，截图 {captureResult}";
-                WriteProgress("PASS " + combination + "\n" + status + "\n" +
+                WriteProgress($"PASS pass={pass} code={combination} frameGapMs={combinationMaximumFrameGap} " +
+                              $"stage={combinationMaximumFrameGapStage} cache={processor.CacheCount}/{processor.CacheCapacity}\n" +
+                              status + "\n" +
                               string.Join("\n", fingerprints.Select(value => value.Key + "=" + value.Value)));
                 Debug.Log($"WARDROBE_VISIBLE_APPLY_PASS code={combination} " +
                           $"vertices={renderer.sharedMesh.vertexCount} subMeshes={renderer.sharedMesh.subMeshCount} " +
-                          $"fingerprint={fingerprint} materials={materials} report=[{report}]");
+                          $"fingerprint={fingerprint} frameGapMs={combinationMaximumFrameGap} " +
+                          $"stage={combinationMaximumFrameGapStage} cache={processor.CacheCount}/{processor.CacheCapacity} " +
+                          $"materials={materials} report=[{report}]");
                 yield return new WaitForSecondsRealtime(displaySeconds);
             }
 
             int distinct = fingerprints.Values.Distinct().Count();
-            if (distinct != Combinations.Length)
+            if (distinct != combinations.Length)
             {
-                status = $"外观指纹重复：只有 {distinct}/{Combinations.Length} 个不同结果";
+                status = $"外观指纹重复：只有 {distinct}/{combinations.Length} 个不同结果";
                 WriteProgress("FAIL DISTINCTNESS\n" + status + "\n" +
                               string.Join("\n", fingerprints.Select(value => value.Key + "=" + value.Value)));
                 Debug.LogError("WARDROBE_VISIBLE_APPLY_FAIL " + status + " " +
@@ -174,14 +238,62 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
             }
             else
             {
-                status = "四种组合全部真实应用，且网格/材质指纹互不相同";
-                WriteProgress("ALL_PASS\n" + status + "\n" +
+                status = $"{combinations.Length} 种组合 × {repeatPasses} 轮全部真实应用，结果稳定且外观互不相同";
+                WriteProgress($"ALL_PASS combinations={combinations.Length} passes={repeatPasses} " +
+                              $"maxFrameGapMs={maximumFrameGapMilliseconds} maxStage={maximumFrameGapStage} " +
+                              $"cache={processor.CacheCount}/{processor.CacheCapacity}\n" + status + "\n" +
                               string.Join("\n", fingerprints.Select(value => value.Key + "=" + value.Value)));
-                Debug.Log("WARDROBE_VISIBLE_APPLY_ALL_PASS distinct=4 " +
+                Debug.Log($"WARDROBE_VISIBLE_APPLY_ALL_PASS distinct={distinct} passes={repeatPasses} " +
+                          $"maxFrameGapMs={maximumFrameGapMilliseconds} maxStage={maximumFrameGapStage} " +
+                          $"cache={processor.CacheCount}/{processor.CacheCapacity} " +
                           string.Join("; ", fingerprints.Select(value => value.Key + "=" + value.Value)));
             }
             running = false;
         }
+
+        static string[] BuildAllCombinations()
+        {
+            var result = new string[32];
+            for (int mask = 0; mask < result.Length; mask++)
+            {
+                var code = new char[5];
+                for (int slot = 0; slot < code.Length; slot++)
+                    code[slot] = (mask & (1 << slot)) == 0 ? '1' : '2';
+                result[mask] = new string(code);
+            }
+            return result;
+        }
+
+        static string ValidateRuntimeCharacter(GameObject root, SkinnedMeshRenderer renderer)
+        {
+            Mesh mesh = renderer.sharedMesh;
+            if (mesh.vertexCount <= 0) return "合并网格没有顶点";
+            if (mesh.subMeshCount != 7) return "SubMesh 数量不是 7，而是 " + mesh.subMeshCount;
+            if (renderer.sharedMaterials.Length != mesh.subMeshCount)
+                return $"材质/SubMesh 数量不一致：{renderer.sharedMaterials.Length}/{mesh.subMeshCount}";
+            if (renderer.sharedMaterials.Any(value => value == null)) return "存在空材质";
+            if (renderer.bones.Length != mesh.bindposes.Length)
+                return $"骨骼/BindPose 不一致：{renderer.bones.Length}/{mesh.bindposes.Length}";
+            if (renderer.bones.Length != 65) return "骨骼数量不是标准 65，而是 " + renderer.bones.Length;
+            if (renderer.bones.Any(value => value == null)) return "存在空骨骼引用";
+            var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
+            if (renderer.bones.Any(value => !hierarchy.Contains(value))) return "存在外部骨骼引用";
+            var animator = root.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman)
+                return "Humanoid Avatar 无效";
+            if (animator.runtimeAnimatorController == null) return "缺少 Runtime Animator Controller";
+            Bounds bounds = mesh.bounds;
+            if (!Finite(bounds.center) || !Finite(bounds.extents) || bounds.size.y < 0.5f || bounds.size.y > 5f)
+                return "网格 Bounds 异常：" + bounds;
+            foreach (Vector3 vertex in mesh.vertices)
+                if (!Finite(vertex)) return "网格包含 NaN/Infinity 顶点";
+            return null;
+        }
+
+        static bool Finite(Vector3 value) =>
+            !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
 
         static void WriteProgress(string value)
         {
@@ -234,7 +346,9 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment
                 "真实换装自动测试", GUI.skin.window);
             GUILayout.Label("当前组合：" + currentCombination);
             GUILayout.Label(status);
-            GUILayout.Label("顺序：11111 → 22222 → 12121 → 21212");
+            GUILayout.Label(fullCombinationSweep
+                ? $"全组合压力模式：32 种 × {repeatPasses} 轮"
+                : "顺序：11111 → 22222 → 12121 → 21212");
             GUILayout.EndArea();
         }
     }
