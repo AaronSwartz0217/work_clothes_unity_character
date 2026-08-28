@@ -33,6 +33,16 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
         [InitializeOnLoadMethod]
         static void Schedule() => EditorApplication.delayCall += TryRun;
 
+        public static void RunBatch()
+        {
+            string marker = Absolute(Marker);
+            if (!File.Exists(marker)) File.WriteAllText(marker, "batch");
+            TryRun();
+            string problem = Absolute(ValidationRoot + "/七部件实验问题_自动生成.txt");
+            if (File.Exists(problem))
+                throw new InvalidOperationException(File.ReadAllText(problem));
+        }
+
         static void TryRun()
         {
             string marker = Absolute(Marker);
@@ -48,7 +58,14 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 EditorApplication.delayCall += TryRun;
                 return;
             }
-            File.Delete(marker);
+            // Delete through Unity first so the marker's generated .meta file is removed as well.
+            // The filesystem fallback covers the first batch run before AssetDatabase imported it.
+            if (!AssetDatabase.DeleteAsset(Marker))
+            {
+                File.Delete(marker);
+                string markerMeta = marker + ".meta";
+                if (File.Exists(markerMeta)) File.Delete(markerMeta);
+            }
             AssetDatabase.Refresh();
             string problem = Absolute(ValidationRoot + "/七部件实验问题_自动生成.txt");
             try
@@ -230,10 +247,14 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             FiveSlotParts shiftedParts = Resolve(catalog, "12121");
             // Imported FBX mesh-local coordinates are centimetres behind a 0.01 renderer matrix.
             // These values therefore produce approximately 2–3cm offsets in Unity world space.
-            shiftedParts.gloveLeft = ShiftedPart(shiftedParts.gloveLeft, new Vector3(2.5f, 1.2f, -0.8f), temporary);
-            shiftedParts.gloveRight = ShiftedPart(shiftedParts.gloveRight, new Vector3(-1.8f, 1.0f, 0.7f), temporary);
-            shiftedParts.shoeLeft = ShiftedPart(shiftedParts.shoeLeft, new Vector3(1.2f, 1.8f, 0.5f), temporary);
-            shiftedParts.shoeRight = ShiftedPart(shiftedParts.shoeRight, new Vector3(-1.4f, 1.6f, -0.6f), temporary);
+            shiftedParts.gloveLeft = ShiftedPart(shiftedParts.gloveLeft,
+                new Vector3(2.5f, 1.2f, -0.8f), Quaternion.Euler(7f, -9f, 5f), temporary);
+            shiftedParts.gloveRight = ShiftedPart(shiftedParts.gloveRight,
+                new Vector3(-1.8f, 1.0f, 0.7f), Quaternion.Euler(-6f, 8f, -4f), temporary);
+            shiftedParts.shoeLeft = ShiftedPart(shiftedParts.shoeLeft,
+                new Vector3(1.2f, 1.8f, 0.5f), Quaternion.identity, temporary);
+            shiftedParts.shoeRight = ShiftedPart(shiftedParts.shoeRight,
+                new Vector3(-1.4f, 1.6f, -0.6f), Quaternion.identity, temporary);
             GameObject baseline = null;
             GameObject tracked = null;
             GameObject untracked = null;
@@ -279,8 +300,9 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 {
                     "# 七组件手脚位置追踪压力测试", "",
                     "- 测试组合：12121",
-                    "- 对 GL/GR/SL/SR 分别注入 2～3cm 的独立网格偏移。",
-                    "- 追踪方式：各自的 Wrist40 / Ankle64 接缝坐标架刚性平移与限幅旋转。",
+                    "- 对 GL/GR 分别注入 2～3cm 位移和独立三轴旋转，对 SL/SR 注入独立位置偏移。",
+                    "- 手腕追踪：ForeArm→Hand 骨骼轴 + PCA 扭转 + 固定80%内点的 Horn/Kabsch 刚体拟合。",
+                    "- 脚踝追踪：Ankle64 接缝坐标架刚性平移与限幅旋转。",
                     $"- 开启追踪后相对基准最大顶点误差：{trackedDifference:F8}m",
                     $"- 关闭追踪后最终相对基准最大顶点误差：{untrackedDifference:F8}m（局部过渡带也会参与修正）",
                     $"- 系统记录的最大整体追踪位移：{trackedReport.maximumLimbTrackingCorrection:F8}m",
@@ -301,7 +323,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             }
         }
 
-        static GameObject ShiftedPart(GameObject source, Vector3 localOffset,
+        static GameObject ShiftedPart(GameObject source, Vector3 localOffset, Quaternion localRotation,
             List<(GameObject root, Mesh mesh)> temporary)
         {
             GameObject clone = UnityEngine.Object.Instantiate(source);
@@ -313,7 +335,9 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             Mesh mesh = UnityEngine.Object.Instantiate(renderer.sharedMesh);
             mesh.name = renderer.sharedMesh.name + "_InjectedOffset";
             Vector3[] vertices = mesh.vertices;
-            for (int index = 0; index < vertices.Length; index++) vertices[index] += localOffset;
+            Vector3 pivot = mesh.bounds.center;
+            for (int index = 0; index < vertices.Length; index++)
+                vertices[index] = pivot + localRotation * (vertices[index] - pivot) + localOffset;
             mesh.vertices = vertices;
             mesh.RecalculateBounds();
             renderer.sharedMesh = mesh;
@@ -369,9 +393,10 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             var lightObject = new GameObject("SevenSlotLight") { hideFlags = HideFlags.HideAndDontSave, layer = layer };
             var renderTexture = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32);
             var texture = new Texture2D(1024, 1024, TextureFormat.RGB24, false);
+            Camera camera = null;
             try
             {
-                var camera = cameraObject.AddComponent<Camera>();
+                camera = cameraObject.AddComponent<Camera>();
                 camera.cullingMask = 1 << layer;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = new Color(0.04f, 0.04f, 0.05f, 1f);
@@ -395,6 +420,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             }
             finally
             {
+                if (camera != null) camera.targetTexture = null;
                 UnityEngine.Object.DestroyImmediate(texture);
                 renderTexture.Release();
                 UnityEngine.Object.DestroyImmediate(renderTexture);

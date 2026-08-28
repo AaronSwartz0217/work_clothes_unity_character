@@ -63,6 +63,10 @@ namespace Wasteland.Wardrobe.FiveSlot
         const float SeamSmoothingLambda = 0.32f;
         const float SeamSmoothingMu = -0.34f;
         const float SeamSmoothingMaximumEdgeRatio = 0.25f;
+        const float LimbTrackingMaximumCorrection = 0.25f;
+        const float LimbTrackingMaximumRotation = 25f;
+        const float RobustFitKeepRatio = 0.80f;
+        const float HandPcaMinimumAnisotropy = 0.015f;
 
         sealed class Part
         {
@@ -479,8 +483,23 @@ namespace Wasteland.Wardrobe.FiveSlot
                 Vector3 sourceCenter = sourcePoints.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
                 Vector3 targetCenter = targetPoints.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
                 float originalRms = RingRms(sourcePoints, targetPoints);
-                Quaternion frameRotation = RingFrame(targetPoints) * Quaternion.Inverse(RingFrame(sourcePoints));
-                frameRotation = Quaternion.RotateTowards(Quaternion.identity, frameRotation, 20f);
+                bool isHand = movingRole == 6 || movingRole == 8;
+                Quaternion frameRotation = Quaternion.identity;
+                Vector3 sourceNormal = Vector3.zero;
+                Vector3 targetNormal = Vector3.zero;
+                bool boneGuided = isHand && TryBoneGuidedPcaRotation(lookup, anchorRole, movingRole,
+                    sourcePoints, targetPoints, out frameRotation, out sourceNormal, out targetNormal);
+                if (!boneGuided)
+                {
+                    frameRotation = RingFrame(targetPoints) * Quaternion.Inverse(RingFrame(sourcePoints));
+                    sourceNormal = RingPlaneNormal(sourcePoints);
+                    targetNormal = RingPlaneNormal(targetPoints);
+                    if (sourceNormal.sqrMagnitude > 1e-10f && targetNormal.sqrMagnitude > 1e-10f &&
+                        Vector3.Dot(sourceNormal, targetNormal) < 0f)
+                        sourceNormal = -sourceNormal;
+                }
+                frameRotation = Quaternion.RotateTowards(Quaternion.identity, frameRotation,
+                    isHand ? LimbTrackingMaximumRotation : 20f);
                 float translatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, Quaternion.identity);
                 float rotatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, frameRotation);
 
@@ -492,6 +511,20 @@ namespace Wasteland.Wardrobe.FiveSlot
                     rotation = frameRotation;
                     selectedRms = rotatedRms;
                     useTransform = true;
+                }
+                if (isHand && TryDeterministicRobustRotation(sourcePoints, targetPoints,
+                    sourceCenter, targetCenter, sourceNormal, targetNormal, out Quaternion robustRotation))
+                {
+                    robustRotation = Quaternion.RotateTowards(Quaternion.identity, robustRotation,
+                        LimbTrackingMaximumRotation);
+                    float robustRms = RingRms(sourcePoints, targetPoints,
+                        sourceCenter, targetCenter, robustRotation);
+                    if (robustRms + 1e-8f < selectedRms)
+                    {
+                        rotation = robustRotation;
+                        selectedRms = robustRms;
+                        useTransform = true;
+                    }
                 }
                 if (!useTransform) continue;
 
@@ -519,7 +552,7 @@ namespace Wasteland.Wardrobe.FiveSlot
                         tangents[index] = new Vector4(localTangent.x, localTangent.y, localTangent.z, tangents[index].w);
                     }
                 }
-                if (maximumCorrection > 0.25f)
+                if (maximumCorrection > LimbTrackingMaximumCorrection)
                     throw new InvalidOperationException($"{label} 接缝坐标架追踪位移异常：{maximumCorrection:F6}m。");
                 mesh.vertices = vertices;
                 if (normals.Length == vertices.Length) mesh.normals = normals;
@@ -527,6 +560,238 @@ namespace Wasteland.Wardrobe.FiveSlot
                 mesh.RecalculateBounds();
             }
             return maximumCorrection;
+        }
+
+        static bool TryBoneGuidedPcaRotation(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, out Quaternion rotation,
+            out Vector3 sourceNormal, out Vector3 targetNormal)
+        {
+            rotation = Quaternion.identity;
+            sourceNormal = RingPlaneNormal(source);
+            targetNormal = RingPlaneNormal(target);
+            string forearmName = movingRole == 6 ? "leftforearm" : "rightforearm";
+            string handName = movingRole == 6 ? "lefthand" : "righthand";
+            Part[] parts = lookup[(anchorRole, 1)].Select(value => value.part)
+                .Concat(lookup[(movingRole, 1)].Select(value => value.part)).Distinct().ToArray();
+            Transform forearm = FindMappedBone(parts, forearmName);
+            Transform hand = FindMappedBone(parts, handName);
+            if (forearm == null || hand == null) return false;
+            Vector3 boneAxis = hand.position - forearm.position;
+            if (boneAxis.sqrMagnitude < 1e-10f || sourceNormal.sqrMagnitude < 1e-10f ||
+                targetNormal.sqrMagnitude < 1e-10f)
+                return false;
+            boneAxis.Normalize();
+            if (Vector3.Dot(targetNormal, boneAxis) < 0f) targetNormal = -targetNormal;
+            if (Vector3.Dot(sourceNormal, boneAxis) < 0f) sourceNormal = -sourceNormal;
+
+            // The skeleton supplies the stable cut-plane normal.  Ring geometry contributes a
+            // small correction without being allowed to turn a nearly circular wrist sideways.
+            targetNormal = (boneAxis * 0.80f + targetNormal * 0.20f).normalized;
+            Quaternion normalRotation = Quaternion.FromToRotation(sourceNormal, targetNormal);
+            Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
+            Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
+            Vector3 sourceTangent = PrincipalRingTangent(source, sourceCenter, sourceNormal, out _);
+            Vector3 targetTangent = PrincipalRingTangent(target, targetCenter, targetNormal, out _);
+            Vector3 rotatedSourceTangent = Vector3.ProjectOnPlane(
+                normalRotation * sourceTangent, targetNormal);
+            if (rotatedSourceTangent.sqrMagnitude < 1e-10f || targetTangent.sqrMagnitude < 1e-10f)
+            {
+                rotation = Quaternion.RotateTowards(Quaternion.identity, normalRotation,
+                    LimbTrackingMaximumRotation);
+                return true;
+            }
+            rotatedSourceTangent.Normalize();
+            targetTangent.Normalize();
+            float twist = Vector3.SignedAngle(rotatedSourceTangent, targetTangent, targetNormal);
+            rotation = Quaternion.AngleAxis(twist, targetNormal) * normalRotation;
+            rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
+                LimbTrackingMaximumRotation);
+            return Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
+        }
+
+        static Transform FindMappedBone(IEnumerable<Part> parts, string normalizedName)
+        {
+            foreach (Part part in parts)
+            {
+                Transform found = part.renderer.bones.FirstOrDefault(value => value != null &&
+                    NormalizeBoneName(value.name) == normalizedName);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        static Vector3 RingPlaneNormal(IReadOnlyList<Vector3> points)
+        {
+            Vector3 center = points.Aggregate(Vector3.zero, (sum, value) => sum + value) / points.Count;
+            Vector3 normal = Vector3.zero;
+            for (int index = 0; index < points.Count; index++)
+                normal += Vector3.Cross(points[index] - center,
+                    points[(index + 1) % points.Count] - center);
+            return normal.sqrMagnitude < 1e-10f ? Vector3.zero : normal.normalized;
+        }
+
+        static Vector3 PrincipalRingTangent(IReadOnlyList<Vector3> points,
+            Vector3 center, Vector3 normal, out float anisotropy)
+        {
+            Vector3 fallback = Vector3.ProjectOnPlane(points[0] - center, normal);
+            if (fallback.sqrMagnitude < 1e-10f)
+                fallback = points.Select(value => Vector3.ProjectOnPlane(value - center, normal))
+                    .OrderByDescending(value => value.sqrMagnitude).FirstOrDefault();
+            if (fallback.sqrMagnitude < 1e-10f)
+            {
+                anisotropy = 0f;
+                return Vector3.right;
+            }
+            Vector3 axisX = fallback.normalized;
+            Vector3 axisY = Vector3.Cross(normal, axisX).normalized;
+            double xx = 0.0;
+            double xy = 0.0;
+            double yy = 0.0;
+            foreach (Vector3 point in points)
+            {
+                Vector3 value = point - center;
+                double x = Vector3.Dot(value, axisX);
+                double y = Vector3.Dot(value, axisY);
+                xx += x * x;
+                xy += x * y;
+                yy += y * y;
+            }
+            double trace = xx + yy;
+            double spread = Math.Sqrt(Math.Max(0.0, (xx - yy) * (xx - yy) + 4.0 * xy * xy));
+            anisotropy = trace <= 1e-12 ? 0f : (float)(spread / trace);
+            if (anisotropy < HandPcaMinimumAnisotropy) return axisX;
+            double angle = 0.5 * Math.Atan2(2.0 * xy, xx - yy);
+            Vector3 result = axisX * (float)Math.Cos(angle) + axisY * (float)Math.Sin(angle);
+            if (Vector3.Dot(result, fallback) < 0f) result = -result;
+            return result.normalized;
+        }
+
+        static bool TryDeterministicRobustRotation(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, Vector3 sourceCenter, Vector3 targetCenter,
+            Vector3 sourceNormal, Vector3 targetNormal, out Quaternion rotation)
+        {
+            rotation = Quaternion.identity;
+            if (source.Count != target.Count || source.Count < 3) return false;
+            int[] all = Enumerable.Range(0, source.Count).ToArray();
+            Quaternion first = SolveBestFitRotation(source, target, sourceCenter, targetCenter, all);
+            if (!ValidNormalAlignment(first, sourceNormal, targetNormal)) return false;
+            int keep = Mathf.Clamp(Mathf.CeilToInt(source.Count * RobustFitKeepRatio), 3, source.Count);
+            int[] inliers = all.OrderBy(index =>
+                (first * (source[index] - sourceCenter) - (target[index] - targetCenter)).sqrMagnitude)
+                .Take(keep).ToArray();
+            Quaternion refined = SolveBestFitRotation(source, target,
+                sourceCenter, targetCenter, inliers);
+            if (!ValidNormalAlignment(refined, sourceNormal, targetNormal)) refined = first;
+            float firstRms = RingRms(source, target, sourceCenter, targetCenter, first);
+            float refinedRms = RingRms(source, target, sourceCenter, targetCenter, refined);
+            rotation = refinedRms <= firstRms ? refined : first;
+            return Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
+        }
+
+        static bool ValidNormalAlignment(Quaternion rotation, Vector3 sourceNormal, Vector3 targetNormal)
+        {
+            if (sourceNormal.sqrMagnitude < 1e-10f || targetNormal.sqrMagnitude < 1e-10f) return true;
+            if (Vector3.Dot(sourceNormal, targetNormal) < 0f) sourceNormal = -sourceNormal;
+            return Vector3.Angle(rotation * sourceNormal, targetNormal) <= 12f;
+        }
+
+        // Horn's quaternion form is mathematically equivalent to the rotational part of Kabsch/SVD.
+        // A fixed Jacobi eigensolver keeps the result deterministic and allocation-free for Wrist40.
+        static Quaternion SolveBestFitRotation(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, Vector3 sourceCenter, Vector3 targetCenter,
+            IReadOnlyList<int> indices)
+        {
+            double sxx = 0.0, sxy = 0.0, sxz = 0.0;
+            double syx = 0.0, syy = 0.0, syz = 0.0;
+            double szx = 0.0, szy = 0.0, szz = 0.0;
+            foreach (int index in indices)
+            {
+                Vector3 p = source[index] - sourceCenter;
+                Vector3 q = target[index] - targetCenter;
+                sxx += p.x * q.x; sxy += p.x * q.y; sxz += p.x * q.z;
+                syx += p.y * q.x; syy += p.y * q.y; syz += p.y * q.z;
+                szx += p.z * q.x; szy += p.z * q.y; szz += p.z * q.z;
+            }
+            var matrix = new double[4, 4];
+            matrix[0, 0] = sxx + syy + szz;
+            matrix[0, 1] = matrix[1, 0] = syz - szy;
+            matrix[0, 2] = matrix[2, 0] = szx - sxz;
+            matrix[0, 3] = matrix[3, 0] = sxy - syx;
+            matrix[1, 1] = sxx - syy - szz;
+            matrix[1, 2] = matrix[2, 1] = sxy + syx;
+            matrix[1, 3] = matrix[3, 1] = szx + sxz;
+            matrix[2, 2] = -sxx + syy - szz;
+            matrix[2, 3] = matrix[3, 2] = syz + szy;
+            matrix[3, 3] = -sxx - syy + szz;
+            double[] eigen = LargestSymmetricEigenvector(matrix);
+            var result = new Quaternion((float)eigen[1], (float)eigen[2],
+                (float)eigen[3], (float)eigen[0]);
+            float lengthSquared = result.x * result.x + result.y * result.y +
+                                  result.z * result.z + result.w * result.w;
+            return lengthSquared < 1e-12f ? Quaternion.identity : result.normalized;
+        }
+
+        static double[] LargestSymmetricEigenvector(double[,] matrix)
+        {
+            var vectors = new double[4, 4];
+            for (int index = 0; index < 4; index++) vectors[index, index] = 1.0;
+            for (int sweep = 0; sweep < 32; sweep++)
+            {
+                int p = 0;
+                int q = 1;
+                double largest = Math.Abs(matrix[p, q]);
+                for (int row = 0; row < 4; row++)
+                    for (int column = row + 1; column < 4; column++)
+                    {
+                        double value = Math.Abs(matrix[row, column]);
+                        if (value <= largest) continue;
+                        largest = value;
+                        p = row;
+                        q = column;
+                    }
+                if (largest < 1e-14) break;
+                double angle = 0.5 * Math.Atan2(2.0 * matrix[p, q],
+                    matrix[q, q] - matrix[p, p]);
+                double cosine = Math.Cos(angle);
+                double sine = Math.Sin(angle);
+                double app = matrix[p, p];
+                double aqq = matrix[q, q];
+                double apq = matrix[p, q];
+                for (int index = 0; index < 4; index++)
+                {
+                    if (index == p || index == q) continue;
+                    double aip = matrix[index, p];
+                    double aiq = matrix[index, q];
+                    matrix[index, p] = matrix[p, index] = cosine * aip - sine * aiq;
+                    matrix[index, q] = matrix[q, index] = sine * aip + cosine * aiq;
+                }
+                matrix[p, p] = cosine * cosine * app - 2.0 * sine * cosine * apq + sine * sine * aqq;
+                matrix[q, q] = sine * sine * app + 2.0 * sine * cosine * apq + cosine * cosine * aqq;
+                matrix[p, q] = matrix[q, p] = 0.0;
+                for (int index = 0; index < 4; index++)
+                {
+                    double vip = vectors[index, p];
+                    double viq = vectors[index, q];
+                    vectors[index, p] = cosine * vip - sine * viq;
+                    vectors[index, q] = sine * vip + cosine * viq;
+                }
+            }
+            int largestIndex = 0;
+            for (int index = 1; index < 4; index++)
+                if (matrix[index, index] > matrix[largestIndex, largestIndex]) largestIndex = index;
+            var result = new double[4];
+            double length = 0.0;
+            for (int index = 0; index < 4; index++)
+            {
+                result[index] = vectors[index, largestIndex];
+                length += result[index] * result[index];
+            }
+            length = Math.Sqrt(length);
+            if (length < 1e-14) return new[] { 1.0, 0.0, 0.0, 0.0 };
+            for (int index = 0; index < 4; index++) result[index] /= length;
+            return result;
         }
 
         static float RingRms(IReadOnlyList<Vector3> source, IReadOnlyList<Vector3> target)
@@ -555,12 +820,9 @@ namespace Wasteland.Wardrobe.FiveSlot
             Vector3 radial = points[0] - center;
             if (radial.sqrMagnitude < 1e-10f)
                 radial = points.OrderByDescending(value => (value - center).sqrMagnitude).First() - center;
-            Vector3 normal = Vector3.zero;
-            for (int index = 0; index < points.Count; index++)
-                normal += Vector3.Cross(points[index] - center, points[(index + 1) % points.Count] - center);
+            Vector3 normal = RingPlaneNormal(points);
             if (normal.sqrMagnitude < 1e-10f)
                 return Quaternion.identity;
-            normal.Normalize();
             radial = Vector3.ProjectOnPlane(radial, normal);
             if (radial.sqrMagnitude < 1e-10f) return Quaternion.identity;
             return Quaternion.LookRotation(normal, radial.normalized);
