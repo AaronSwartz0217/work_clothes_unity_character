@@ -57,6 +57,8 @@ namespace Wasteland.Wardrobe.FiveSlot
     /// <summary>五槽位唯一构建核心。T-Pose 预览和正式应用必须同时调用这里。</summary>
     public static class FiveSlotRuntimeAssembler
     {
+        public static string LastRuntimeProgress { get; private set; } = "IDLE";
+
         public const float MaximumSeamSnapDistance = 0.12f;
         const int SeamSmoothingRings = 2;
         const int SeamSmoothingIterations = 1;
@@ -99,9 +101,12 @@ namespace Wasteland.Wardrobe.FiveSlot
             ValidateInputs(subjectSkeletonPrefab, parts);
             var stopwatch = Stopwatch.StartNew();
             var report = new FiveSlotBuildReport { combination = combination };
+            LastRuntimeProgress = combination + ":INSTANTIATE_SUBJECT:0ms";
             var root = InstantiateSubject(subjectSkeletonPrefab);
+            LastRuntimeProgress = combination + ":SUBJECT_READY:" + stopwatch.ElapsedMilliseconds + "ms";
             yield return null;
 
+            LastRuntimeProgress = combination + ":BUILD_BONE_MAP:" + stopwatch.ElapsedMilliseconds + "ms";
             var boneMap = BuildBoneMap(root.transform);
             if (!boneMap.TryGetValue("hips", out Transform hips))
                 throw new InvalidOperationException("五槽位主体骨架缺少 Hips。");
@@ -114,8 +119,12 @@ namespace Wasteland.Wardrobe.FiveSlot
             var renderers = new SkinnedMeshRenderer[sources.Length];
             for (int index = 0; index < renderers.Length; index++)
             {
+                LastRuntimeProgress = combination + ":ATTACH_BEGIN:" + labels[index] + ":" +
+                                      stopwatch.ElapsedMilliseconds + "ms";
                 renderers[index] = Attach(sources[index], labels[index], container.transform, boneMap, hips,
                     !parts.alreadyCanonicalHumanRig, out float skeletonScale, out float restCorrection);
+                LastRuntimeProgress = combination + ":ATTACH_DONE:" + labels[index] + ":" +
+                                      stopwatch.ElapsedMilliseconds + "ms";
                 report.maximumSkeletonScaleDelta = Mathf.Max(report.maximumSkeletonScaleDelta, Mathf.Abs(1f - skeletonScale));
                 report.maximumRestPoseCorrection = Mathf.Max(report.maximumRestPoseCorrection, restCorrection);
                 yield return null;
@@ -124,19 +133,25 @@ namespace Wasteland.Wardrobe.FiveSlot
             float seamError = 0f;
             float smoothingDisplacement = 0f;
             float limbTrackingCorrection = 0f;
+            LastRuntimeProgress = combination + ":WELD_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
             IEnumerator weld = WeldAllOverFrames(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
                 (error, smoothing, tracking) => { seamError = error; smoothingDisplacement = smoothing;
                     limbTrackingCorrection = tracking; });
             while (weld.MoveNext()) yield return weld.Current;
+            LastRuntimeProgress = combination + ":WELD_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
             report.maximumSeamError = seamError;
             report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
             report.maximumLimbTrackingCorrection = limbTrackingCorrection;
+            LastRuntimeProgress = combination + ":COMBINE_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
             var combined = Combine(root, renderers, hips);
+            LastRuntimeProgress = combination + ":COMBINE_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
             yield return null;
+            LastRuntimeProgress = combination + ":FINALIZE:" + stopwatch.ElapsedMilliseconds + "ms";
             FinishAnimator(root, subjectSkeletonPrefab, controller);
             ValidateResult(root, combined);
             stopwatch.Stop();
             PopulateReport(report, combined, stopwatch.ElapsedMilliseconds);
+            LastRuntimeProgress = combination + ":COMPLETE";
             completed?.Invoke(root, report);
         }
 

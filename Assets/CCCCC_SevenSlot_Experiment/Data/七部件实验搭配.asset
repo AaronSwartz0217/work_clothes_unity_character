@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 050f976dc19b0c64199b44a3891e4009, type: 3}
   m_Name: "\u4E03\u90E8\u4EF6\u5B9E\u9A8C\u642D\u914D"
   m_EditorClassIdentifier: 
-  subjectSkeletonPrefab: {fileID: 1095344589754294257, guid: 350034a7317343d4d98332081f49b905,
+  subjectSkeletonPrefab: {fileID: 2864041872473149942, guid: 0331f1983bd57f84c99dba944d38d00e,
     type: 3}
   outfit1:
     displayName: "11111 \u7B2C\u4E00\u5957\uFF08\u4E03\u7269\u7406\u90E8\u4EF6\uFF09"

@@ -6,13 +6,15 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Wasteland.Wardrobe.FiveSlot;
+using Wasteland.Wardrobe.SevenSlotExperiment;
 
 namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
 {
     public static class SevenSlotExperimentPipeline
     {
-        // v2 regression includes bind-pose position tracking for split hands and feet.
+        // v3 regression also rebuilds a clean wardrobe-only subject before runtime apply tests.
         const string Root = "Assets/CCCCC_SevenSlot_Experiment";
         const string SourceRoot = Root + "/SourceModels";
         const string PartsRoot = Root + "/Parts";
@@ -21,8 +23,10 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
         const string SceneRoot = Root + "/Scenes";
         const string CatalogPath = DataRoot + "/七部件实验搭配.asset";
         const string ScenePath = SceneRoot + "/七物理部件换装实验.unity";
+        const string VisibleApplyScenePath = SceneRoot + "/七组件真实换装循环测试.unity";
         const string Marker = Root + "/PrepareAndTest.once";
         const string SubjectPath = "Assets/CCCCC/BONE/Human.prefab";
+        const string CleanSubjectPath = DataRoot + "/Human_换装专用干净骨架.prefab";
 
         static readonly (string slot, string label)[] Slots =
         {
@@ -31,7 +35,30 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
         };
 
         [InitializeOnLoadMethod]
-        static void Schedule() => EditorApplication.delayCall += TryRun;
+        static void Schedule()
+        {
+            // Use the editor update loop instead of delayCall. Another project editor callback
+            // currently throws while creating its quality profile, which can abort later delay calls.
+            EditorApplication.update -= PollMarker;
+            EditorApplication.update += PollMarker;
+        }
+
+        static void PollMarker()
+        {
+            if (!File.Exists(Absolute(Marker)))
+            {
+                EditorApplication.update -= PollMarker;
+                return;
+            }
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            if (EditorApplication.isPlaying)
+            {
+                EditorApplication.isPlaying = false;
+                return;
+            }
+            EditorApplication.update -= PollMarker;
+            TryRun();
+        }
 
         public static void RunBatch()
         {
@@ -49,13 +76,13 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             if (!File.Exists(marker)) return;
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
             {
-                EditorApplication.delayCall += TryRun;
+                Schedule();
                 return;
             }
             if (EditorApplication.isPlaying)
             {
                 EditorApplication.isPlaying = false;
-                EditorApplication.delayCall += TryRun;
+                Schedule();
                 return;
             }
             // Delete through Unity first so the marker's generated .meta file is removed as well.
@@ -94,7 +121,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                     catalog = ScriptableObject.CreateInstance<FiveSlotCatalog>();
                     AssetDatabase.CreateAsset(catalog, CatalogPath);
                 }
-                catalog.subjectSkeletonPrefab = Load<GameObject>(SubjectPath);
+                catalog.subjectSkeletonPrefab = CreateCleanSubjectPrefab(Load<GameObject>(SubjectPath));
                 catalog.outfit1 = MakeSet("11111 第一套（七物理部件）", "人");
                 catalog.outfit2 = MakeSet("22222 第二套（七物理部件）", "久经沙场");
                 EditorUtility.SetDirty(catalog);
@@ -103,6 +130,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 Validate(catalog);
                 ValidatePositionTracking(catalog);
                 CreateScene(catalog);
+                CreateVisibleApplyScene(catalog);
                 if (File.Exists(problem)) File.Delete(problem);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
@@ -115,6 +143,62 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 AssetDatabase.Refresh();
                 Debug.LogException(exception);
             }
+        }
+
+        static GameObject CreateCleanSubjectPrefab(GameObject source)
+        {
+            GameObject instance = PrefabUtility.InstantiatePrefab(source) as GameObject;
+            if (instance == null) throw new InvalidOperationException("无法实例化原始 Human 主体骨架。");
+            int removedMissing = 0;
+            int removedRuntimeControllers = 0;
+            try
+            {
+                instance.name = "Human_换装专用干净骨架";
+                foreach (Transform value in instance.GetComponentsInChildren<Transform>(true))
+                    removedMissing += GameObjectUtility.RemoveMonoBehavioursWithMissingScript(value.gameObject);
+
+                // Strip gameplay behaviours in dependency order. SimpleActionAnimator requires
+                // SimpleWASDController, which in turn requires CharacterController; deleting the
+                // controller first leaves all three on the supposedly clean wardrobe skeleton.
+                foreach (SimpleActionAnimator value in instance.GetComponentsInChildren<SimpleActionAnimator>(true))
+                {
+                    UnityEngine.Object.DestroyImmediate(value);
+                    removedRuntimeControllers++;
+                }
+                foreach (MonoBehaviour value in instance.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (value == null || value is SimpleActionAnimator || value is SimpleWASDController ||
+                        value is TopDownCameraFollow) continue;
+                    UnityEngine.Object.DestroyImmediate(value);
+                    removedRuntimeControllers++;
+                }
+                foreach (TopDownCameraFollow value in instance.GetComponentsInChildren<TopDownCameraFollow>(true))
+                {
+                    UnityEngine.Object.DestroyImmediate(value);
+                    removedRuntimeControllers++;
+                }
+                foreach (SimpleWASDController value in instance.GetComponentsInChildren<SimpleWASDController>(true))
+                {
+                    UnityEngine.Object.DestroyImmediate(value);
+                    removedRuntimeControllers++;
+                }
+                foreach (CharacterController value in instance.GetComponentsInChildren<CharacterController>(true))
+                {
+                    UnityEngine.Object.DestroyImmediate(value);
+                    removedRuntimeControllers++;
+                }
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(instance, CleanSubjectPath);
+                if (saved == null) throw new InvalidOperationException("保存换装专用干净骨架 Prefab 失败。");
+                Debug.Log($"WARDROBE_CLEAN_SUBJECT_READY missingScriptsRemoved={removedMissing} " +
+                          $"runtimeControllersRemoved={removedRuntimeControllers} path={CleanSubjectPath}");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(instance);
+            }
+            AssetDatabase.ImportAsset(CleanSubjectPath, ImportAssetOptions.ForceUpdate);
+            return Load<GameObject>(CleanSubjectPath);
         }
 
         static void ConfigureImporter(string path)
@@ -192,13 +276,20 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
         static void Validate(FiveSlotCatalog catalog)
         {
             var clips = new[] { "Run Forward.fbx", "Jumping.fbx" }.Select(LoadClip).ToArray();
+            bool canRender = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+            var appearanceFingerprints = new Dictionary<string, string>();
+            var renderFingerprints = new Dictionary<string, string>();
             var lines = new List<string>
             {
                 "# 七物理部件 Unity 实验报告", "",
                 "- 内部部件：H/T/GL/GR/P/SL/SR",
-                "- 逻辑界面：头部/上衣/手套/裤子/鞋子", "",
-                "| 组合 | 静态接缝(m) | 动态接缝(m) | 静止位适配(m) | 手脚位置追踪(m) | 初始接缝校正(m) | 平滑最大位移(m) | 骨骼/BindPose |",
-                "|---|---:|---:|---:|---:|---:|---:|---:|",
+                "- 逻辑界面：头部/上衣/手套/裤子/鞋子",
+                "- 外观指纹直接来自最终合并网格、三角面和材质；四个组合必须互不相同。",
+                canRender
+                    ? "- 当前使用真实图形设备，额外要求四张角色截图像素指纹互不相同。"
+                    : "- 当前为 -nographics，明确跳过截图，不再把纯灰空图误判为通过。", "",
+                "| 组合 | 静态接缝(m) | 动态接缝(m) | 静止位适配(m) | 手脚位置追踪(m) | 初始接缝校正(m) | 平滑最大位移(m) | 骨骼/BindPose | 外观指纹 | 渲染指纹 |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
             };
             foreach (string code in new[] { "11111", "22222", "12121", "21212" })
             {
@@ -223,19 +314,38 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                         throw new InvalidOperationException($"{code} 已使用 HumanCanonical FBX，但仍发生过大静止位二次适配：{report.maximumRestPoseCorrection:F7}m");
                     if (report.maximumSeamSmoothingDisplacement > 0.01f)
                         throw new InvalidOperationException($"{code} 接缝平滑位移过大：{report.maximumSeamSmoothingDisplacement:F7}m");
+                    string appearanceFingerprint = AppearanceFingerprint(renderer);
+                    appearanceFingerprints[code] = appearanceFingerprint;
                     clips[0].SampleAnimation(result, clips[0].length * 0.42f);
-                    Capture(result, renderer, ValidationRoot + $"/{code}_Run_Unity.png");
-                    CaptureBoneCloseup(result, renderer, "lefthand", ValidationRoot + $"/{code}_LeftWrist_Closeup.png");
-                    CaptureBoneCloseup(result, renderer, "righthand", ValidationRoot + $"/{code}_RightWrist_Closeup.png");
-                    CaptureBoneCloseup(result, renderer, "leftfoot", ValidationRoot + $"/{code}_LeftAnkle_Closeup.png");
-                    CaptureBoneCloseup(result, renderer, "rightfoot", ValidationRoot + $"/{code}_RightAnkle_Closeup.png");
+                    string renderFingerprint = "SKIPPED_NO_GRAPHICS";
+                    if (canRender)
+                    {
+                        renderFingerprint = Capture(result, renderer,
+                            ValidationRoot + $"/{code}_Run_Unity.png");
+                        renderFingerprints[code] = renderFingerprint;
+                        CaptureBoneCloseup(result, renderer, "lefthand", ValidationRoot + $"/{code}_LeftWrist_Closeup.png");
+                        CaptureBoneCloseup(result, renderer, "righthand", ValidationRoot + $"/{code}_RightWrist_Closeup.png");
+                        CaptureBoneCloseup(result, renderer, "leftfoot", ValidationRoot + $"/{code}_LeftAnkle_Closeup.png");
+                        CaptureBoneCloseup(result, renderer, "rightfoot", ValidationRoot + $"/{code}_RightAnkle_Closeup.png");
+                    }
+                    else DeleteVisualOutputs(code);
                     lines.Add($"| {code} | {staticError:F8} | {dynamicError:F8} | {report.maximumRestPoseCorrection:F8} | " +
                               $"{report.maximumLimbTrackingCorrection:F8} | " +
                               $"{report.maximumSeamError:F8} | {report.maximumSeamSmoothingDisplacement:F8} | " +
-                              $"{renderer.bones.Length}/{renderer.sharedMesh.bindposes.Length} |");
+                              $"{renderer.bones.Length}/{renderer.sharedMesh.bindposes.Length} | " +
+                              $"`{appearanceFingerprint}` | `{renderFingerprint}` |");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(result); }
             }
+            if (appearanceFingerprints.Values.Distinct().Count() != appearanceFingerprints.Count)
+                throw new InvalidOperationException("真实换装失败：四个组合产生了重复的最终网格/材质外观指纹。" +
+                    string.Join("; ", appearanceFingerprints.Select(value => value.Key + "=" + value.Value)));
+            if (canRender && renderFingerprints.Values.Distinct().Count() != renderFingerprints.Count)
+                throw new InvalidOperationException("真实换装截图失败：四个组合的渲染像素没有全部发生变化。" +
+                    string.Join("; ", renderFingerprints.Select(value => value.Key + "=" + value.Value)));
+            lines.Add("");
+            lines.Add("- 外观唯一性：PASS（4/4）。");
+            lines.Add(canRender ? "- 可见渲染唯一性：PASS（4/4）。" : "- 可见渲染唯一性：SKIPPED_NO_GRAPHICS。");
             File.WriteAllLines(Absolute(ValidationRoot + "/七物理部件Unity实验报告.md"), lines);
         }
 
@@ -384,7 +494,73 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             finally { UnityEngine.Object.DestroyImmediate(mesh); }
         }
 
-        static void Capture(GameObject result, SkinnedMeshRenderer renderer, string output)
+        static string AppearanceFingerprint(SkinnedMeshRenderer renderer)
+        {
+            unchecked
+            {
+                const ulong offset = 1469598103934665603UL;
+                const ulong prime = 1099511628211UL;
+                ulong hash = offset;
+                Mesh mesh = renderer.sharedMesh;
+                foreach (Vector3 value in mesh.vertices)
+                {
+                    hash = (hash ^ (uint)Mathf.RoundToInt(value.x * 100000f)) * prime;
+                    hash = (hash ^ (uint)Mathf.RoundToInt(value.y * 100000f)) * prime;
+                    hash = (hash ^ (uint)Mathf.RoundToInt(value.z * 100000f)) * prime;
+                }
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                    foreach (int index in mesh.GetIndices(subMesh))
+                        hash = (hash ^ (uint)index) * prime;
+                foreach (Material material in renderer.sharedMaterials)
+                {
+                    string identity = material == null ? "<null>" :
+                        AssetDatabase.GetAssetPath(material) + "|" + material.name;
+                    foreach (char value in identity) hash = (hash ^ value) * prime;
+                }
+                return hash.ToString("X16");
+            }
+        }
+
+        static string PixelFingerprint(Texture2D texture, string output)
+        {
+            Color32[] pixels = texture.GetPixels32();
+            byte minR = 255, minG = 255, minB = 255;
+            byte maxR = 0, maxG = 0, maxB = 0;
+            unchecked
+            {
+                const ulong offset = 1469598103934665603UL;
+                const ulong prime = 1099511628211UL;
+                ulong hash = offset;
+                foreach (Color32 pixel in pixels)
+                {
+                    minR = Math.Min(minR, pixel.r); minG = Math.Min(minG, pixel.g); minB = Math.Min(minB, pixel.b);
+                    maxR = Math.Max(maxR, pixel.r); maxG = Math.Max(maxG, pixel.g); maxB = Math.Max(maxB, pixel.b);
+                    hash = (hash ^ pixel.r) * prime;
+                    hash = (hash ^ pixel.g) * prime;
+                    hash = (hash ^ pixel.b) * prime;
+                }
+                int range = maxR - minR + maxG - minG + maxB - minB;
+                if (range < 12)
+                    throw new InvalidOperationException($"{output} 是空白/近似纯色截图，颜色范围只有 {range}，不能作为换装验证。" );
+                return hash.ToString("X16");
+            }
+        }
+
+        static void DeleteVisualOutputs(string code)
+        {
+            foreach (string suffix in new[]
+            {
+                "Run_Unity", "LeftWrist_Closeup", "RightWrist_Closeup",
+                "LeftAnkle_Closeup", "RightAnkle_Closeup",
+            })
+            {
+                string path = ValidationRoot + $"/{code}_{suffix}.png";
+                if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) != null || File.Exists(Absolute(path)))
+                    AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        static string Capture(GameObject result, SkinnedMeshRenderer renderer, string output)
         {
             const int layer = 31;
             foreach (Transform value in result.GetComponentsInChildren<Transform>(true)) value.gameObject.layer = layer;
@@ -394,6 +570,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             var renderTexture = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32);
             var texture = new Texture2D(1024, 1024, TextureFormat.RGB24, false);
             Camera camera = null;
+            string fingerprint = null;
             try
             {
                 camera = cameraObject.AddComponent<Camera>();
@@ -416,6 +593,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 texture.ReadPixels(new Rect(0, 0, 1024, 1024), 0, 0);
                 texture.Apply();
                 RenderTexture.active = previous;
+                fingerprint = PixelFingerprint(texture, output);
                 File.WriteAllBytes(Absolute(output), texture.EncodeToPNG());
             }
             finally
@@ -427,6 +605,7 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                 UnityEngine.Object.DestroyImmediate(cameraObject);
                 UnityEngine.Object.DestroyImmediate(lightObject);
             }
+            return fingerprint;
         }
 
         static void CaptureBoneCloseup(GameObject result, SkinnedMeshRenderer renderer,
@@ -482,12 +661,87 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
             }
         }
 
+        static void CreateVisibleApplyScene(FiveSlotCatalog catalog)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+
+            var systems = new GameObject("真实换装循环测试系统");
+            var playerRoot = new GameObject("PlayerRoot");
+            var output = new GameObject("CharacterVisual");
+            output.transform.SetParent(playerRoot.transform, false);
+
+            GameObject initial = PrefabUtility.InstantiatePrefab(catalog.subjectSkeletonPrefab) as GameObject;
+            if (initial == null) throw new InvalidOperationException("真实换装循环测试无法实例化主体 Human。");
+            initial.name = "InitialHuman_等待真实换装";
+            initial.transform.SetParent(output.transform, false);
+            initial.transform.localPosition = Vector3.zero;
+            initial.transform.localRotation = Quaternion.identity;
+            initial.transform.localScale = Vector3.one;
+
+            var processor = systems.AddComponent<FiveSlotWardrobeProcessor>();
+            processor.Configure(catalog.subjectSkeletonPrefab, output.transform, initial,
+                catalog.outfit1, catalog.outfit2);
+            var visibleTest = systems.AddComponent<SevenSlotWardrobeVisibleApplyTest>();
+            visibleTest.Configure(processor, true, 1.5f);
+
+            var capsule = playerRoot.AddComponent<CharacterController>();
+            capsule.height = 1.9f;
+            capsule.radius = 0.25f;
+            capsule.center = new Vector3(0f, 0.95f, 0f);
+            playerRoot.AddComponent<SimpleWASDController>();
+            EnsureTestGround();
+
+            Camera camera = UnityEngine.Object.FindObjectOfType<Camera>();
+            if (camera != null)
+            {
+                camera.transform.position = new Vector3(0f, 1.4f, 3.8f);
+                camera.transform.LookAt(new Vector3(0f, 0.9f, 0f));
+                var follow = camera.gameObject.AddComponent<TopDownCameraFollow>();
+                follow.SetTarget(playerRoot.transform);
+                // Positive Z shows the character's front for the current Human convention.
+                follow.SetViewOffset(new Vector3(0f, 1.4f, 3.8f));
+            }
+
+            Light light = UnityEngine.Object.FindObjectOfType<Light>();
+            if (light != null)
+            {
+                light.intensity = 1.25f;
+                light.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+            }
+            EditorSceneManager.SaveScene(scene, VisibleApplyScenePath);
+        }
+
         static void CreateScene(FiveSlotCatalog catalog)
         {
             var existing = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
             if (existing != null)
             {
                 var preserved = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                var existingProcessor = UnityEngine.Object.FindObjectOfType<FiveSlotWardrobeProcessor>();
+                if (existingProcessor == null)
+                    throw new InvalidOperationException("现有七部件换装场景缺少 FiveSlotWardrobeProcessor。");
+                GameObject previous = existingProcessor.CurrentCharacter;
+                Transform existingOutput = previous == null ? null : previous.transform.parent;
+                if (existingOutput == null)
+                {
+                    GameObject outputObject = GameObject.Find("CharacterVisual");
+                    existingOutput = outputObject == null ? null : outputObject.transform;
+                }
+                if (existingOutput == null)
+                    throw new InvalidOperationException("现有七部件换装场景缺少 CharacterVisual 输出节点。");
+
+                GameObject replacementInitial = PrefabUtility.InstantiatePrefab(catalog.subjectSkeletonPrefab) as GameObject;
+                if (replacementInitial == null)
+                    throw new InvalidOperationException("无法为现有七部件换装场景实例化干净主体骨架。");
+                replacementInitial.name = "InitialHuman_干净换装骨架";
+                replacementInitial.transform.SetParent(existingOutput, false);
+                replacementInitial.transform.localPosition = Vector3.zero;
+                replacementInitial.transform.localRotation = Quaternion.identity;
+                replacementInitial.transform.localScale = Vector3.one;
+                existingProcessor.Configure(catalog.subjectSkeletonPrefab, existingOutput, replacementInitial,
+                    catalog.outfit1, catalog.outfit2);
+                if (previous != null) UnityEngine.Object.DestroyImmediate(previous);
+
                 EnsureTestGround();
                 EditorSceneManager.MarkSceneDirty(preserved);
                 EditorSceneManager.SaveScene(preserved, ScenePath);
