@@ -44,6 +44,8 @@ namespace Wasteland.Wardrobe.FiveSlot
         public float maximumSkeletonScaleDelta;
         public float maximumRestPoseCorrection;
         public float maximumLimbTrackingCorrection;
+        public int seamCorrespondenceRemapCount;
+        public string seamCorrespondenceSummary;
         public long elapsedMilliseconds;
 
         public override string ToString() =>
@@ -51,13 +53,15 @@ namespace Wasteland.Wardrobe.FiveSlot
             $"接缝最大校正量={maximumSeamError:F7}m，骨架比例最大偏差={maximumSkeletonScaleDelta:F6}，" +
             $"接缝平滑最大位移={maximumSeamSmoothingDisplacement:F7}m，" +
             $"静止位最大适配={maximumRestPoseCorrection:F6}m，手脚位置追踪={maximumLimbTrackingCorrection:F6}m，" +
-            $"耗时={elapsedMilliseconds}ms";
+            $"耗时={elapsedMilliseconds}ms，循环重映射={seamCorrespondenceRemapCount}";
     }
 
     /// <summary>五槽位唯一构建核心。T-Pose 预览和正式应用必须同时调用这里。</summary>
     public static class FiveSlotRuntimeAssembler
     {
         public static string LastRuntimeProgress { get; private set; } = "IDLE";
+        public static string LastSeamCorrespondenceSummary { get; private set; } = "";
+        public static int LastSeamCorrespondenceRemapCount { get; private set; }
 
         public const float MaximumSeamSnapDistance = 0.12f;
         const int SeamSmoothingRings = 2;
@@ -119,6 +123,8 @@ namespace Wasteland.Wardrobe.FiveSlot
             Action<GameObject, FiveSlotBuildReport> completed)
         {
             ValidateInputs(subjectSkeletonPrefab, parts);
+            LastSeamCorrespondenceSummary = "";
+            LastSeamCorrespondenceRemapCount = 0;
             var stopwatch = Stopwatch.StartNew();
             var report = new FiveSlotBuildReport { combination = combination };
             LastRuntimeProgress = combination + ":INSTANTIATE_SUBJECT:0ms";
@@ -179,6 +185,8 @@ namespace Wasteland.Wardrobe.FiveSlot
             RuntimeAnimatorController controller, string combination, out FiveSlotBuildReport report)
         {
             ValidateInputs(subjectSkeletonPrefab, parts);
+            LastSeamCorrespondenceSummary = "";
+            LastSeamCorrespondenceRemapCount = 0;
             var stopwatch = Stopwatch.StartNew();
             report = new FiveSlotBuildReport { combination = combination };
             GameObject root = null;
@@ -941,7 +949,8 @@ namespace Wasteland.Wardrobe.FiveSlot
             // Blender guarantees an ordered closed loop, but different meshes may use
             // another start vertex or the opposite traversal direction. Resolve this
             // discrete mapping before any spatial tracking or boundary snapping.
-            ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count);
+            if (movingRole >= 6)
+                ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count);
 
             maximumLimbTrackingCorrection = trackLimbPosition && movingRole >= 6
                 ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label) : 0f;
@@ -1000,8 +1009,11 @@ namespace Wasteland.Wardrobe.FiveSlot
 
             // Circular seams can have several numerically equivalent mappings. Keep the
             // authored IDs unless the alternative improves normalized error by at least 15%.
-            if (bestShift == 0 && !bestReverse) return;
-            if (direct <= 1e-8f || best > direct * SeamCorrespondenceImprovementRatio) return;
+            bool applied = !(bestShift == 0 && !bestReverse) && direct > 1e-8f &&
+                best <= direct * SeamCorrespondenceImprovementRatio;
+            AppendSeamCorrespondence(anchorRole, movingRole, direct, best,
+                bestShift, bestReverse, applied);
+            if (!applied) return;
 
             for (int id = 1; id <= count; id++) lookup.Remove((movingRole, id));
             for (int index = 0; index < count; index++)
@@ -1038,6 +1050,17 @@ namespace Wasteland.Wardrobe.FiveSlot
         {
             int result = value % modulus;
             return result < 0 ? result + modulus : result;
+        }
+
+        static void AppendSeamCorrespondence(int anchorRole, int movingRole,
+            float direct, float best, int shift, bool reverse, bool applied)
+        {
+            string item = $"{anchorRole}/{movingRole}:direct={direct:F4},best={best:F4}," +
+                $"shift={shift},reverse={reverse},applied={applied}";
+            LastSeamCorrespondenceSummary = string.IsNullOrEmpty(LastSeamCorrespondenceSummary)
+                ? item : LastSeamCorrespondenceSummary + "; " + item;
+            if (applied) LastSeamCorrespondenceRemapCount++;
+            UnityEngine.Debug.Log("WARDROBE_SEAM_CORRESPONDENCE " + item);
         }
 
         static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
@@ -1497,6 +1520,8 @@ namespace Wasteland.Wardrobe.FiveSlot
             report.boneCount = renderer.bones.Length;
             report.bindPoseCount = renderer.sharedMesh.bindposes.Length;
             report.elapsedMilliseconds = elapsed;
+            report.seamCorrespondenceRemapCount = LastSeamCorrespondenceRemapCount;
+            report.seamCorrespondenceSummary = LastSeamCorrespondenceSummary;
         }
 
         static void ValidateInputs(GameObject subject, FiveSlotParts parts)
