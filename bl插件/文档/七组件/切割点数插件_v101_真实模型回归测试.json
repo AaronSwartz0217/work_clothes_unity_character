@@ -1,0 +1,29 @@
+{
+  "blender": "3.6.23",
+  "source": "七部件_Wrist340_手动组权威版_v03.blend",
+  "validated_seams": {
+    "久经沙场_上衣_左腕": 40,
+    "久经沙场_左手套": 40,
+    "久经沙场_上衣_右腕": 40,
+    "久经沙场_右手套": 40,
+    "久经沙场_裤子_左踝": 64,
+    "久经沙场_左鞋": 64
+  },
+  "real_refine": {
+    "object": "久经沙场_GL_左手套_7P（内存工作副本）",
+    "source_count": 40,
+    "target_count": 44,
+    "added_vertices": 4,
+    "max_old_vertex_displacement": 0.0
+  },
+  "export": {
+    "schema_version": 2,
+    "alignment_owner": "Unity",
+    "result": "FINISHED"
+  },
+  "synthetic_cut": {
+    "part_count": 2,
+    "all_original_positions_preserved": true
+  },
+  "result": "PASS"
+}

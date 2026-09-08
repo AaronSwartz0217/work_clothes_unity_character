@@ -1,4 +1,4 @@
-# Seam Cut & Count Only 1.0.0
+# Seam Cut & Count Only 1.0.1
 
 Blender 3.6 插件。它只负责：
 
@@ -23,4 +23,3 @@ Blender 3.6 插件。它只负责：
 6. 验证后“写入 UV2 + 导出 JSON”，再导出 FBX。
 
 点数只能增加，不能减少。补点严格位于被拆分边中点；旧顶点坐标保持不变。
-

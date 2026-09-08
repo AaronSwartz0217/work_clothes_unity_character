@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Seam Cut & Count Only",
     "author": "Codex",
-    "version": (1, 0, 0),
+    "version": (1, 0, 1),
     "blender": (3, 6, 0),
     "location": "3D View > Sidebar > Cut Count",
     "description": "Mark/cut component seams and increase seam point counts without alignment",
@@ -152,9 +152,11 @@ def refine_group(obj, name, role, target):
                 raise RuntimeError("找不到只有一个邻面的接缝边；请确认选择的是组件开放边界")
             _, _, edge = max(candidates, key=lambda item: (item[0], item[1]))
             a, b = edge.verts; face = edge.link_faces[0]
-            opposite = [v for v in face.verts if v not in {a, b}]
+            # The destination must be on the next interior row.  Connecting to
+            # another vertex of the seam would create a chord and break Role/Order.
+            opposite = [v for v in face.verts if v not in {a, b} and v not in seam]
             if not opposite:
-                raise RuntimeError("接缝邻面无可连接的内部顶点")
+                raise RuntimeError("接缝邻面没有非接缝内部点，无法安全细分")
             midpoint = (a.co + b.co) * .5
             destination = min(opposite, key=lambda v: ((v.co - midpoint).length, v.index))
             weights = {}
@@ -171,9 +173,19 @@ def refine_group(obj, name, role, target):
                     loop[layer].uv = (loop.link_loop_prev[layer].uv + loop.link_loop_next[layer].uv) * .5
             neighbours = {v for e in new_vertex.link_edges for v in e.verts if v is not new_vertex}
             if destination not in neighbours:
-                result = bmesh.ops.connect_verts(bm, verts=[new_vertex, destination], check_degenerate=True)
-                if not result.get('edges'):
-                    raise RuntimeError("无法在原邻面内连接新点")
+                # Split the exact adjacent face instead of asking the global
+                # connect operator to infer a path across layered garment geometry.
+                candidate_faces = [f for f in new_vertex.link_faces if destination in f.verts]
+                if candidate_faces:
+                    try:
+                        bmesh.utils.face_split(candidate_faces[0], new_vertex, destination)
+                    except ValueError:
+                        result = bmesh.ops.connect_verts(
+                            bm, verts=[new_vertex, destination], check_degenerate=True)
+                        if not result.get('edges'):
+                            raise RuntimeError("无法在原邻面内连接新点")
+                else:
+                    raise RuntimeError("细分后找不到同时包含新点与目标点的原邻面")
             seam.add(new_vertex); inserted += 1
         bm.verts.index_update(); bm.verts.ensure_lookup_table()
         bm.to_mesh(obj.data)
@@ -320,7 +332,7 @@ class CUTCOUNT_OT_export(bpy.types.Operator):
                                           for i, v in enumerate(order)]})
             if not groups: raise RuntimeError("当前对象没有受支持的接缝组")
             data = {'schema': 'SeamGroupManifest', 'schema_version': 2,
-                    'producer': 'Seam Cut & Count Only 1.0.0',
+                    'producer': 'Seam Cut & Count Only 1.0.1',
                     'alignment_owner': 'Unity', 'object': obj.name, 'mesh': mesh.name,
                     'uv_channel': 'MODSEAM_ID', 'groups': groups}
             path = Path(bpy.path.abspath(context.scene.cutcount_export_path)); path.parent.mkdir(parents=True, exist_ok=True)
