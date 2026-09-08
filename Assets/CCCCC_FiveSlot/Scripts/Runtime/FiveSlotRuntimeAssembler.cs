@@ -69,6 +69,7 @@ namespace Wasteland.Wardrobe.FiveSlot
         const float LimbTrackingMaximumRotation = 25f;
         const float RobustFitKeepRatio = 0.80f;
         const float HandPcaMinimumAnisotropy = 0.015f;
+        const float SeamCorrespondenceImprovementRatio = 0.85f;
 
         sealed class Part
         {
@@ -937,6 +938,11 @@ namespace Wasteland.Wardrobe.FiveSlot
                 if (!lookup.ContainsKey((anchorRole, id)) || !lookup.ContainsKey((movingRole, id)))
                     throw new InvalidOperationException($"{label} 缺少接缝 ID {id}（Role {anchorRole}/{movingRole}）。");
 
+            // Blender guarantees an ordered closed loop, but different meshes may use
+            // another start vertex or the opposite traversal direction. Resolve this
+            // discrete mapping before any spatial tracking or boundary snapping.
+            ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count);
+
             maximumLimbTrackingCorrection = trackLimbPosition && movingRole >= 6
                 ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label) : 0f;
 
@@ -950,6 +956,88 @@ namespace Wasteland.Wardrobe.FiveSlot
             if (maximumError > maximumDistance)
                 throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {maximumDistance:F7}m。");
             return maximumError;
+        }
+
+        static void ResolveCyclicSeamCorrespondence(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            if (count < 3) return;
+            var target = new Vector3[count];
+            var sourceById = new Vector3[count];
+            var original = new List<VertexReference>[count];
+            for (int id = 1; id <= count; id++)
+            {
+                target[id - 1] = Average(lookup[(anchorRole, id)]);
+                original[id - 1] = lookup[(movingRole, id)];
+                sourceById[id - 1] = Average(original[id - 1]);
+            }
+
+            float direct = CorrespondenceScore(sourceById, target);
+            float best = direct;
+            int bestShift = 0;
+            bool bestReverse = false;
+            var candidate = new Vector3[count];
+            for (int reverseValue = 0; reverseValue <= 1; reverseValue++)
+            {
+                bool reverse = reverseValue == 1;
+                for (int shift = 0; shift < count; shift++)
+                {
+                    for (int index = 0; index < count; index++)
+                    {
+                        int sourceIndex = reverse
+                            ? PositiveModulo(shift - index, count)
+                            : PositiveModulo(shift + index, count);
+                        candidate[index] = sourceById[sourceIndex];
+                    }
+                    float score = CorrespondenceScore(candidate, target);
+                    if (score + 1e-8f >= best) continue;
+                    best = score;
+                    bestShift = shift;
+                    bestReverse = reverse;
+                }
+            }
+
+            // Circular seams can have several numerically equivalent mappings. Keep the
+            // authored IDs unless the alternative improves normalized error by at least 15%.
+            if (bestShift == 0 && !bestReverse) return;
+            if (direct <= 1e-8f || best > direct * SeamCorrespondenceImprovementRatio) return;
+
+            for (int id = 1; id <= count; id++) lookup.Remove((movingRole, id));
+            for (int index = 0; index < count; index++)
+            {
+                int sourceIndex = bestReverse
+                    ? PositiveModulo(bestShift - index, count)
+                    : PositiveModulo(bestShift + index, count);
+                lookup[(movingRole, index + 1)] = original[sourceIndex];
+            }
+        }
+
+        static float CorrespondenceScore(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target)
+        {
+            Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
+            Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
+            Quaternion rotation = RingFrame(target) * Quaternion.Inverse(RingFrame(source));
+            rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
+                LimbTrackingMaximumRotation);
+            float squared = 0f;
+            float radiusSquared = 0f;
+            for (int index = 0; index < source.Count; index++)
+            {
+                Vector3 aligned = rotation * (source[index] - sourceCenter);
+                Vector3 expected = target[index] - targetCenter;
+                squared += (aligned - expected).sqrMagnitude;
+                radiusSquared += expected.sqrMagnitude;
+            }
+            return Mathf.Sqrt(squared / source.Count) /
+                Mathf.Max(1e-6f, Mathf.Sqrt(radiusSquared / target.Count));
+        }
+
+        static int PositiveModulo(int value, int modulus)
+        {
+            int result = value % modulus;
+            return result < 0 ? result + modulus : result;
         }
 
         static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
