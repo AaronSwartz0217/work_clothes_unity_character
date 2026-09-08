@@ -1,0 +1,17 @@
+{
+  "blender": "3.6.23",
+  "plugin": "1.0.0",
+  "source_count": 8,
+  "target_count": 12,
+  "added_vertices": 4,
+  "final_cycle_count": 12,
+  "max_old_vertex_displacement": 0.0,
+  "role_attribute_ok": true,
+  "order_attribute_ok": true,
+  "pass": true,
+  "cut_operator_result": [
+    "FINISHED"
+  ],
+  "cut_part_count": 2,
+  "cut_preserved_positions": true
+}
