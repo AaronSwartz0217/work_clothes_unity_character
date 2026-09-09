@@ -456,8 +456,9 @@ class CUTCOUNT_OT_export(bpy.types.Operator):
                                            'object_local': list(mesh.vertices[v].co)}
                                           for i, v in enumerate(order)]})
             if not groups: raise RuntimeError("当前对象没有受支持的接缝组")
+            version = '.'.join(str(item) for item in bl_info['version'])
             data = {'schema': 'SeamGroupManifest', 'schema_version': 2,
-                    'producer': 'Seam Cut & Count Only 2.0.0',
+                    'producer': 'Seam Cut & Count Only ' + version,
                     'alignment_owner': 'Unity', 'object': obj.name, 'mesh': mesh.name,
                     'uv_channel': 'MODSEAM_ID', 'uv_channel_index': 1, 'groups': groups}
             path = Path(bpy.path.abspath(context.scene.cutcount_export_path)); path.parent.mkdir(parents=True, exist_ok=True)

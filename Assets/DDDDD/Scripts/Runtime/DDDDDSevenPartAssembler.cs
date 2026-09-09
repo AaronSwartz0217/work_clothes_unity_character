@@ -1,0 +1,1778 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DDDDD.Wardrobe
+{
+    [Serializable]
+    public sealed class DDDDDSevenPartParts
+    {
+        public GameObject head;
+        public GameObject top;
+        public GameObject gloves;
+        public GameObject gloveLeft;
+        public GameObject gloveRight;
+        public GameObject pants;
+        public GameObject shoes;
+        public GameObject shoeLeft;
+        public GameObject shoeRight;
+        [Tooltip("旧版序列化兼容字段。七组件构建现在始终使用来源 BindPose 转换到主体骨架。")]
+        public bool alreadyCanonicalHumanRig;
+        [Tooltip("根据左右手腕和脚踝接缝坐标架，刚性追踪手套与鞋的整体位置和方向。不会修改拓扑或缩放部件。")]
+        public bool trackLimbPosition = true;
+
+        public bool UsesSplitLimbs => gloveLeft != null && gloveRight != null && shoeLeft != null && shoeRight != null;
+        public GameObject[] ToArray() => UsesSplitLimbs
+            ? new[] { head, top, gloveLeft, gloveRight, pants, shoeLeft, shoeRight }
+            : new[] { head, top, gloves, pants, shoes };
+        public bool IsComplete => ToArray().All(value => value != null);
+    }
+
+    public sealed class DDDDDSevenPartBuildReport
+    {
+        public string combination;
+        public int vertexCount;
+        public int subMeshCount;
+        public int boneCount;
+        public int bindPoseCount;
+        public float maximumSeamError;
+        public float maximumSeamSmoothingDisplacement;
+        public float maximumSkeletonScaleDelta;
+        public float maximumRestPoseCorrection;
+        public float maximumLimbTrackingCorrection;
+        public int seamCorrespondenceRemapCount;
+        public string seamCorrespondenceSummary;
+        public long elapsedMilliseconds;
+
+        public override string ToString() =>
+            $"五槽位构建 {combination}：顶点={vertexCount}，SubMesh={subMeshCount}，骨骼/BindPose={boneCount}/{bindPoseCount}，" +
+            $"接缝最大校正量={maximumSeamError:F7}m，骨架比例最大偏差={maximumSkeletonScaleDelta:F6}，" +
+            $"接缝平滑最大位移={maximumSeamSmoothingDisplacement:F7}m，" +
+            $"静止位最大适配={maximumRestPoseCorrection:F6}m，手脚位置追踪={maximumLimbTrackingCorrection:F6}m，" +
+            $"耗时={elapsedMilliseconds}ms，循环重映射={seamCorrespondenceRemapCount}";
+    }
+
+    /// <summary>五槽位唯一构建核心。T-Pose 预览和正式应用必须同时调用这里。</summary>
+    public static class DDDDDSevenPartAssembler
+    {
+        public static string LastRuntimeProgress { get; private set; } = "IDLE";
+        public static string LastSeamCorrespondenceSummary { get; private set; } = "";
+        public static int LastSeamCorrespondenceRemapCount { get; private set; }
+
+        public const float MaximumSeamSnapDistance = 0.12f;
+        const int SeamSmoothingRings = 2;
+        const int SeamSmoothingIterations = 1;
+        const float SeamSmoothingLambda = 0.32f;
+        const float SeamSmoothingMu = -0.34f;
+        const float SeamSmoothingMaximumEdgeRatio = 0.25f;
+        const float LimbTrackingMaximumCorrection = 0.25f;
+        const float LimbTrackingMaximumRotation = 25f;
+        const float RobustFitKeepRatio = 0.80f;
+        const float HandPcaMinimumAnisotropy = 0.015f;
+        const float SeamCorrespondenceImprovementRatio = 0.85f;
+        const float WristFirstRowPlanarizeLimit = 0.006f;
+        const float AnkleFirstRowPlanarizeLimit = 0.012f;
+        const float AnkleAdaptivePlaneMaximumOffset = 0.020f;
+
+        sealed class Part
+        {
+            public SkinnedMeshRenderer renderer;
+            public Mesh mesh;
+            public int offset;
+        }
+
+        readonly struct VertexReference
+        {
+            public readonly Part part;
+            public readonly int index;
+            public VertexReference(Part part, int index) { this.part = part; this.index = index; }
+        }
+
+        readonly struct BoundaryEdit
+        {
+            public readonly int index;
+            public readonly Vector3 worldPosition;
+            public readonly Vector3 worldNormal;
+            public readonly Vector4 sourceTangent;
+            public readonly VertexReference weightSource;
+
+            public BoundaryEdit(int index, Vector3 worldPosition, Vector3 worldNormal,
+                Vector4 sourceTangent, VertexReference weightSource)
+            {
+                this.index = index;
+                this.worldPosition = worldPosition;
+                this.worldNormal = worldNormal;
+                this.sourceTangent = sourceTangent;
+                this.weightSource = weightSource;
+            }
+        }
+
+        static readonly (int anchor, int moving, int count, string label)[] SeamPairs =
+        {
+            (1, 2, 24, "颈部 Neck24"),
+            (3, 4, 72, "腰部 Waist72"),
+            (5, 6, 64, "左手腕 Wrist64"),
+            (7, 8, 64, "右手腕 Wrist64"),
+            (9, 10, 64, "左脚踝 Ankle64"),
+            (11, 12, 64, "右脚踝 Ankle64"),
+        };
+
+        public static IEnumerator BuildOverFrames(GameObject subjectSkeletonPrefab, DDDDDSevenPartParts parts,
+            RuntimeAnimatorController controller, string combination,
+            Action<GameObject, DDDDDSevenPartBuildReport> completed)
+        {
+            ValidateInputs(subjectSkeletonPrefab, parts);
+            LastSeamCorrespondenceSummary = "";
+            LastSeamCorrespondenceRemapCount = 0;
+            var stopwatch = Stopwatch.StartNew();
+            var report = new DDDDDSevenPartBuildReport { combination = combination };
+            LastRuntimeProgress = combination + ":INSTANTIATE_SUBJECT:0ms";
+            var root = InstantiateSubject(subjectSkeletonPrefab);
+            LastRuntimeProgress = combination + ":SUBJECT_READY:" + stopwatch.ElapsedMilliseconds + "ms";
+            yield return null;
+
+            LastRuntimeProgress = combination + ":BUILD_BONE_MAP:" + stopwatch.ElapsedMilliseconds + "ms";
+            var boneMap = BuildBoneMap(root.transform);
+            if (!boneMap.TryGetValue("hips", out Transform hips))
+                throw new InvalidOperationException("五槽位主体骨架缺少 Hips。");
+            var container = new GameObject("FiveSlotRuntimeParts");
+            container.transform.SetParent(root.transform, false);
+            yield return null;
+
+            var sources = parts.ToArray();
+            string[] labels = LabelsFor(parts);
+            var renderers = new SkinnedMeshRenderer[sources.Length];
+            for (int index = 0; index < renderers.Length; index++)
+            {
+                LastRuntimeProgress = combination + ":ATTACH_BEGIN:" + labels[index] + ":" +
+                                      stopwatch.ElapsedMilliseconds + "ms";
+                renderers[index] = Attach(sources[index], labels[index], container.transform, boneMap, hips,
+                    out float skeletonScale, out float restCorrection);
+                LastRuntimeProgress = combination + ":ATTACH_DONE:" + labels[index] + ":" +
+                                      stopwatch.ElapsedMilliseconds + "ms";
+                report.maximumSkeletonScaleDelta = Mathf.Max(report.maximumSkeletonScaleDelta, Mathf.Abs(1f - skeletonScale));
+                report.maximumRestPoseCorrection = Mathf.Max(report.maximumRestPoseCorrection, restCorrection);
+                yield return null;
+            }
+
+            float seamError = 0f;
+            float smoothingDisplacement = 0f;
+            float limbTrackingCorrection = 0f;
+            LastRuntimeProgress = combination + ":WELD_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
+            IEnumerator weld = WeldAllOverFrames(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
+                (error, smoothing, tracking) => { seamError = error; smoothingDisplacement = smoothing;
+                    limbTrackingCorrection = tracking; });
+            while (weld.MoveNext()) yield return weld.Current;
+            LastRuntimeProgress = combination + ":WELD_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
+            report.maximumSeamError = seamError;
+            report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
+            report.maximumLimbTrackingCorrection = limbTrackingCorrection;
+            LastRuntimeProgress = combination + ":COMBINE_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
+            var combined = Combine(root, renderers, hips);
+            LastRuntimeProgress = combination + ":COMBINE_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
+            yield return null;
+            LastRuntimeProgress = combination + ":FINALIZE:" + stopwatch.ElapsedMilliseconds + "ms";
+            FinishAnimator(root, subjectSkeletonPrefab, controller);
+            ValidateResult(root, combined);
+            stopwatch.Stop();
+            PopulateReport(report, combined, stopwatch.ElapsedMilliseconds);
+            LastRuntimeProgress = combination + ":COMPLETE";
+            completed?.Invoke(root, report);
+        }
+
+        public static GameObject Build(GameObject subjectSkeletonPrefab, DDDDDSevenPartParts parts,
+            RuntimeAnimatorController controller, string combination, out DDDDDSevenPartBuildReport report)
+        {
+            ValidateInputs(subjectSkeletonPrefab, parts);
+            LastSeamCorrespondenceSummary = "";
+            LastSeamCorrespondenceRemapCount = 0;
+            var stopwatch = Stopwatch.StartNew();
+            report = new DDDDDSevenPartBuildReport { combination = combination };
+            GameObject root = null;
+            try
+            {
+                root = InstantiateSubject(subjectSkeletonPrefab);
+                var boneMap = BuildBoneMap(root.transform);
+                if (!boneMap.TryGetValue("hips", out Transform hips))
+                    throw new InvalidOperationException("五槽位主体骨架缺少 Hips。");
+                var container = new GameObject("FiveSlotRuntimeParts");
+                container.transform.SetParent(root.transform, false);
+                var sources = parts.ToArray();
+                string[] labels = LabelsFor(parts);
+                var renderers = new SkinnedMeshRenderer[sources.Length];
+                for (int index = 0; index < renderers.Length; index++)
+                {
+                    renderers[index] = Attach(sources[index], labels[index], container.transform, boneMap, hips,
+                        out float skeletonScale, out float restCorrection);
+                    report.maximumSkeletonScaleDelta = Mathf.Max(report.maximumSkeletonScaleDelta, Mathf.Abs(1f - skeletonScale));
+                    report.maximumRestPoseCorrection = Mathf.Max(report.maximumRestPoseCorrection, restCorrection);
+                }
+                report.maximumSeamError = WeldAll(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
+                    out float smoothingDisplacement, out float trackingCorrection);
+                report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
+                report.maximumLimbTrackingCorrection = trackingCorrection;
+                var combined = Combine(root, renderers, hips);
+                FinishAnimator(root, subjectSkeletonPrefab, controller);
+                ValidateResult(root, combined);
+                stopwatch.Stop();
+                PopulateReport(report, combined, stopwatch.ElapsedMilliseconds);
+                return root;
+            }
+            catch
+            {
+                if (root != null) UnityEngine.Object.DestroyImmediate(root);
+                throw;
+            }
+        }
+
+        static string[] LabelsFor(DDDDDSevenPartParts parts) => parts.UsesSplitLimbs
+            ? new[] { "H_头部", "T_上衣", "GL_左手套", "GR_右手套", "P_裤子", "SL_左鞋", "SR_右鞋" }
+            : new[] { "H_头部", "T_上衣", "G_手套", "P_裤子", "S_鞋子" };
+
+        static GameObject InstantiateSubject(GameObject prefab)
+        {
+            var root = UnityEngine.Object.Instantiate(prefab);
+            root.name = "五槽位完整换装角色";
+            root.SetActive(false);
+            root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            root.transform.localScale = Vector3.one;
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) renderer.enabled = false;
+            foreach (var controller in root.GetComponentsInChildren<CharacterController>(true)) controller.enabled = false;
+            foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true))
+                if (behaviour != null && behaviour.GetType().Name == "SimpleWASDController") behaviour.enabled = false;
+            return root;
+        }
+
+        static SkinnedMeshRenderer Attach(GameObject prefab, string slot, Transform parent,
+            Dictionary<string, Transform> targetBones, Transform targetHips,
+            out float skeletonScale,
+            out float maximumRestCorrection)
+        {
+            maximumRestCorrection = 0f;
+            var temporary = UnityEngine.Object.Instantiate(prefab);
+            temporary.SetActive(false);
+            try
+            {
+                var candidates = temporary.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .Where(value => value.enabled && value.sharedMesh != null).ToArray();
+                if (candidates.Length != 1)
+                    throw new InvalidOperationException($"{prefab.name} 必须且只能包含一个启用的蒙皮网格，当前={candidates.Length}。");
+                var source = candidates[0];
+                Transform sourceHips = source.bones.FirstOrDefault(value => value != null && NormalizeBoneName(value.name) == "hips");
+                if (sourceHips == null) throw new InvalidOperationException(prefab.name + " 缺少来源 Hips。");
+                skeletonScale = SkeletonScaleRatio(source.bones, targetBones, sourceHips, targetHips);
+
+                var node = new GameObject(slot + "_" + source.name);
+                node.transform.SetParent(parent, false);
+                // The Blender preparation stage already places both outfits and all six canonical
+                // seams in one shared model space. A second per-FBX Hips alignment would destroy
+                // those exact coordinates because each separately exported FBX can contain a
+                // slightly different armature bind matrix. Retarget weights by bone name, but keep
+                // the authored shared model-space positions unchanged.
+                Matrix4x4 sourceToTargetLocal = parent.worldToLocalMatrix * source.transform.localToWorldMatrix;
+                node.transform.localPosition = Vector3.zero;
+                node.transform.localRotation = Quaternion.identity;
+                node.transform.localScale = Vector3.one;
+
+                // Do not decompose a Blender FBX matrix into position/rotation/lossyScale here.
+                // The imported matrix contains axis conversion/reflection; decomposition amplified
+                // offsets by 100 on some separately exported slots. Bake that exact matrix into a
+                // private mesh copy, then all five renderers share one identity transform.
+                Transform[] mappedBones = source.bones.Select(bone =>
+                {
+                    string key = NormalizeBoneName(bone == null ? null : bone.name);
+                    if (!targetBones.TryGetValue(key, out Transform mapped))
+                        throw new InvalidOperationException($"主体缺少 {prefab.name} 使用的骨骼：{bone?.name}");
+                    return mapped;
+                }).ToArray();
+
+                Mesh bakedMesh = UnityEngine.Object.Instantiate(source.sharedMesh);
+                bakedMesh.name = source.sharedMesh.name + "_TargetSpace";
+                Vector3[] bakedVertices = bakedMesh.vertices;
+                Vector3[] bakedNormals = bakedMesh.normals;
+                Vector4[] bakedTangents = bakedMesh.tangents;
+                Matrix4x4 normalMatrix = sourceToTargetLocal.inverse.transpose;
+                for (int index = 0; index < bakedVertices.Length; index++)
+                {
+                    bakedVertices[index] = sourceToTargetLocal.MultiplyPoint3x4(bakedVertices[index]);
+                    if (bakedNormals.Length == bakedVertices.Length)
+                        bakedNormals[index] = normalMatrix.MultiplyVector(bakedNormals[index]).normalized;
+                    if (bakedTangents.Length == bakedVertices.Length)
+                    {
+                        Vector3 tangent = normalMatrix.MultiplyVector(new Vector3(
+                            bakedTangents[index].x, bakedTangents[index].y, bakedTangents[index].z)).normalized;
+                        bakedTangents[index] = new Vector4(tangent.x, tangent.y, tangent.z, bakedTangents[index].w);
+                    }
+                }
+                bakedMesh.vertices = bakedVertices;
+                if (bakedNormals.Length == bakedVertices.Length) bakedMesh.normals = bakedNormals;
+                if (bakedTangents.Length == bakedVertices.Length) bakedMesh.tangents = bakedTangents;
+
+                // Convert the source mesh from its original FBX bind matrices to
+                // the one stable subject skeleton. Bone names alone are not enough:
+                // the two outfits use different authored bind poses and armature
+                // object matrices even though their hierarchy is identical.
+                maximumRestCorrection = AdaptUsingBindPoses(bakedMesh,
+                    source.sharedMesh.bindposes, sourceToTargetLocal,
+                    node.transform, mappedBones);
+                bakedMesh.RecalculateBounds();
+
+                var renderer = node.AddComponent<SkinnedMeshRenderer>();
+                renderer.sharedMesh = bakedMesh;
+                renderer.sharedMaterials = source.sharedMaterials;
+                renderer.rootBone = targetHips;
+                renderer.localBounds = bakedMesh.bounds;
+                renderer.updateWhenOffscreen = true;
+                renderer.bones = mappedBones;
+                return renderer;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(temporary); }
+        }
+
+        static float AdaptUsingBindPoses(Mesh mesh, Matrix4x4[] sourceBindposes,
+            Matrix4x4 sourceToTarget, Transform meshTransform, Transform[] targetBones)
+        {
+            BoneWeight[] weights = mesh.boneWeights;
+            Vector3[] vertices = mesh.vertices;
+            if (sourceBindposes.Length != targetBones.Length || weights.Length != vertices.Length)
+                throw new InvalidOperationException("DDDDD BindPose 适配输入不一致。");
+
+            Matrix4x4 bakedToSource = sourceToTarget.inverse;
+            var corrections = new Matrix4x4[targetBones.Length];
+            var normalCorrections = new Matrix4x4[targetBones.Length];
+            var targetBindposes = new Matrix4x4[targetBones.Length];
+            for (int index = 0; index < targetBones.Length; index++)
+            {
+                if (targetBones[index] == null)
+                    throw new InvalidOperationException("DDDDD BindPose 适配遇到空目标骨骼。");
+                Matrix4x4 targetBindpose = targetBones[index].worldToLocalMatrix *
+                                           meshTransform.localToWorldMatrix;
+                targetBindposes[index] = targetBindpose;
+                corrections[index] = targetBindpose.inverse * sourceBindposes[index] * bakedToSource;
+                normalCorrections[index] = corrections[index].inverse.transpose;
+            }
+
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            float maximum = 0f;
+            for (int index = 0; index < vertices.Length; index++)
+            {
+                Vector3 original = vertices[index];
+                Vector3 adapted = WeightedPoint(original, weights[index], corrections);
+                maximum = Mathf.Max(maximum, Vector3.Distance(original, adapted));
+                vertices[index] = adapted;
+                if (normals.Length == vertices.Length)
+                    normals[index] = WeightedVector(normals[index], weights[index], normalCorrections).normalized;
+                if (tangents.Length == vertices.Length)
+                {
+                    Vector3 tangent = WeightedVector(new Vector3(tangents[index].x,
+                        tangents[index].y, tangents[index].z), weights[index], normalCorrections).normalized;
+                    tangents[index] = new Vector4(tangent.x, tangent.y, tangent.z, tangents[index].w);
+                }
+            }
+            mesh.vertices = vertices;
+            if (normals.Length == vertices.Length) mesh.normals = normals;
+            if (tangents.Length == vertices.Length) mesh.tangents = tangents;
+            mesh.bindposes = targetBindposes;
+            return maximum;
+        }
+
+        static Vector3 WeightedPoint(Vector3 value, BoneWeight weight, Matrix4x4[] matrices)
+        {
+            float total = WeightSum(weight);
+            if (total <= 1e-8f) throw new InvalidOperationException("顶点没有有效骨骼权重。");
+            return (matrices[weight.boneIndex0].MultiplyPoint3x4(value) * weight.weight0 +
+                    matrices[weight.boneIndex1].MultiplyPoint3x4(value) * weight.weight1 +
+                    matrices[weight.boneIndex2].MultiplyPoint3x4(value) * weight.weight2 +
+                    matrices[weight.boneIndex3].MultiplyPoint3x4(value) * weight.weight3) / total;
+        }
+
+        static Vector3 WeightedVector(Vector3 value, BoneWeight weight, Matrix4x4[] matrices)
+        {
+            float total = WeightSum(weight);
+            if (total <= 1e-8f) throw new InvalidOperationException("顶点没有有效骨骼权重。");
+            return (matrices[weight.boneIndex0].MultiplyVector(value) * weight.weight0 +
+                    matrices[weight.boneIndex1].MultiplyVector(value) * weight.weight1 +
+                    matrices[weight.boneIndex2].MultiplyVector(value) * weight.weight2 +
+                    matrices[weight.boneIndex3].MultiplyVector(value) * weight.weight3) / total;
+        }
+
+        static float WeightSum(BoneWeight weight) =>
+            weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3;
+
+        static void ValidateWeightIndices(BoneWeight weight, int count, int vertexIndex)
+        {
+            if ((weight.weight0 > 0f && (weight.boneIndex0 < 0 || weight.boneIndex0 >= count)) ||
+                (weight.weight1 > 0f && (weight.boneIndex1 < 0 || weight.boneIndex1 >= count)) ||
+                (weight.weight2 > 0f && (weight.boneIndex2 < 0 || weight.boneIndex2 >= count)) ||
+                (weight.weight3 > 0f && (weight.boneIndex3 < 0 || weight.boneIndex3 >= count)))
+                throw new InvalidOperationException($"顶点 {vertexIndex} 引用了无效骨骼索引。");
+        }
+
+        static float SkeletonScaleRatio(Transform[] sourceBones, Dictionary<string, Transform> targetMap,
+            Transform sourceHips, Transform targetHips)
+        {
+            string[] landmarks = { "head", "lefthand", "righthand", "leftfoot", "rightfoot" };
+            var ratios = new List<float>();
+            foreach (string landmark in landmarks)
+            {
+                Transform source = sourceBones.FirstOrDefault(value => value != null && NormalizeBoneName(value.name) == landmark);
+                if (source == null || !targetMap.TryGetValue(landmark, out Transform target)) continue;
+                float sourceDistance = Vector3.Distance(sourceHips.position, source.position);
+                float targetDistance = Vector3.Distance(targetHips.position, target.position);
+                if (sourceDistance > 1e-5f && targetDistance > 1e-5f) ratios.Add(targetDistance / sourceDistance);
+            }
+            if (ratios.Count == 0) return 1f;
+            ratios.Sort();
+            float ratio = ratios[ratios.Count / 2];
+            if (!Finite(ratio) || ratio < 0.75f || ratio > 1.25f)
+                throw new InvalidOperationException($"来源骨架比例异常：{ratio:F6}。FBX 必须已将最终尺寸烘焙为 Scale=1。");
+            return ratio;
+        }
+
+        static float WeldAll(SkinnedMeshRenderer[] renderers, float maximumDistance,
+            bool trackLimbPosition, out float maximumSmoothingDisplacement,
+            out float maximumLimbTrackingCorrection)
+        {
+            var lookup = new Dictionary<(int role, int id), List<VertexReference>>();
+            foreach (var renderer in renderers)
+                RegisterWeldRenderer(renderer, lookup);
+            float maximumError = 0f;
+            maximumSmoothingDisplacement = 0f;
+            maximumLimbTrackingCorrection = 0f;
+            foreach (var pair in SeamPairs)
+            {
+                maximumError = Mathf.Max(maximumError, WeldPair(lookup, pair.anchor, pair.moving,
+                    pair.count, pair.label, maximumDistance, trackLimbPosition,
+                    out float smoothing, out float tracking));
+                maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
+                maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
+            }
+            FinalizeWeldMeshes(lookup);
+            return maximumError;
+        }
+
+        static IEnumerator WeldAllOverFrames(SkinnedMeshRenderer[] renderers, float maximumDistance,
+            bool trackLimbPosition, Action<float, float, float> completed)
+        {
+            var lookup = new Dictionary<(int role, int id), List<VertexReference>>();
+            for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+            {
+                LastRuntimeProgress = $"WELD_REGISTER_BEGIN:{rendererIndex + 1}/{renderers.Length}";
+                RegisterWeldRenderer(renderers[rendererIndex], lookup);
+                LastRuntimeProgress = $"WELD_REGISTER_DONE:{rendererIndex + 1}/{renderers.Length}";
+                yield return null;
+            }
+            float maximumError = 0f;
+            float maximumSmoothingDisplacement = 0f;
+            float maximumLimbTrackingCorrection = 0f;
+            for (int pairIndex = 0; pairIndex < SeamPairs.Length; pairIndex++)
+            {
+                var pair = SeamPairs[pairIndex];
+                LastRuntimeProgress = $"WELD_PAIR_BEGIN:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
+                float pairError = 0f;
+                float smoothing = 0f;
+                float tracking = 0f;
+                IEnumerator pairRoutine = WeldPairOverFrames(lookup, pair.anchor, pair.moving,
+                    pair.count, pair.label, maximumDistance, trackLimbPosition,
+                    (error, smooth, tracked) =>
+                    {
+                        pairError = error;
+                        smoothing = smooth;
+                        tracking = tracked;
+                    });
+                while (pairRoutine.MoveNext()) yield return pairRoutine.Current;
+                maximumError = Mathf.Max(maximumError, pairError);
+                maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
+                maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
+                LastRuntimeProgress = $"WELD_PAIR_DONE:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
+                yield return null;
+            }
+            LastRuntimeProgress = "WELD_FINALIZE_BEGIN";
+            FinalizeWeldMeshes(lookup);
+            LastRuntimeProgress = "WELD_FINALIZE_DONE";
+            yield return null;
+            completed?.Invoke(maximumError, maximumSmoothingDisplacement, maximumLimbTrackingCorrection);
+        }
+
+        static void RegisterWeldRenderer(SkinnedMeshRenderer renderer,
+            Dictionary<(int role, int id), List<VertexReference>> lookup)
+        {
+            var ids = new List<Vector2>();
+            renderer.sharedMesh.GetUVs(1, ids);
+            if (ids.Count != renderer.sharedMesh.vertexCount)
+                throw new InvalidOperationException($"{renderer.name} 缺少完整 UV2 接缝数据：UV2={ids.Count}，顶点={renderer.sharedMesh.vertexCount}。");
+            var part = new Part { renderer = renderer, mesh = UnityEngine.Object.Instantiate(renderer.sharedMesh) };
+            part.mesh.name = renderer.sharedMesh.name + "_FiveSlotWelded";
+            renderer.sharedMesh = part.mesh;
+            for (int index = 0; index < ids.Count; index++)
+            {
+                int role = Mathf.RoundToInt(ids[index].x);
+                int id = Mathf.RoundToInt(ids[index].y);
+                if (role < 1 || role > 12 || id < 1) continue;
+                if (!lookup.TryGetValue((role, id), out var values))
+                    lookup[(role, id)] = values = new List<VertexReference>();
+                values.Add(new VertexReference(part, index));
+            }
+        }
+
+        static float TrackMovingPartBySeamFrame(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label)
+        {
+            float maximumCorrection = 0f;
+            Part[] movingParts = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(movingRole, id)]).Select(value => value.part).Distinct().ToArray();
+            foreach (Part part in movingParts)
+            {
+                var sourcePoints = new Vector3[count];
+                var targetPoints = new Vector3[count];
+                for (int id = 1; id <= count; id++)
+                {
+                    List<VertexReference> local = lookup[(movingRole, id)]
+                        .Where(value => value.part == part).ToList();
+                    if (local.Count == 0)
+                        throw new InvalidOperationException($"{label} 的移动部件缺少接缝 ID {id}。");
+                    sourcePoints[id - 1] = Average(local);
+                    targetPoints[id - 1] = Average(lookup[(anchorRole, id)]);
+                }
+
+                Vector3 sourceCenter = sourcePoints.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
+                Vector3 targetCenter = targetPoints.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
+                float originalRms = RingRms(sourcePoints, targetPoints);
+                bool isHand = movingRole == 6 || movingRole == 8;
+                Quaternion frameRotation = Quaternion.identity;
+                Vector3 sourceNormal = Vector3.zero;
+                Vector3 targetNormal = Vector3.zero;
+                bool boneGuided = isHand && TryBoneGuidedPcaRotation(lookup, anchorRole, movingRole,
+                    sourcePoints, targetPoints, out frameRotation, out sourceNormal, out targetNormal);
+                if (!boneGuided)
+                {
+                    frameRotation = RingFrame(targetPoints) * Quaternion.Inverse(RingFrame(sourcePoints));
+                    sourceNormal = RingPlaneNormal(sourcePoints);
+                    targetNormal = RingPlaneNormal(targetPoints);
+                    if (sourceNormal.sqrMagnitude > 1e-10f && targetNormal.sqrMagnitude > 1e-10f &&
+                        Vector3.Dot(sourceNormal, targetNormal) < 0f)
+                        sourceNormal = -sourceNormal;
+                }
+                frameRotation = Quaternion.RotateTowards(Quaternion.identity, frameRotation,
+                    isHand ? LimbTrackingMaximumRotation : 20f);
+                float translatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, Quaternion.identity);
+                float rotatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, frameRotation);
+
+                Quaternion rotation = Quaternion.identity;
+                bool useTransform = translatedRms + 1e-8f < originalRms;
+                float selectedRms = useTransform ? translatedRms : originalRms;
+                if (rotatedRms + 1e-8f < selectedRms)
+                {
+                    rotation = frameRotation;
+                    selectedRms = rotatedRms;
+                    useTransform = true;
+                }
+                if (isHand && TryDeterministicRobustRotation(sourcePoints, targetPoints,
+                    sourceCenter, targetCenter, sourceNormal, targetNormal, out Quaternion robustRotation))
+                {
+                    robustRotation = Quaternion.RotateTowards(Quaternion.identity, robustRotation,
+                        LimbTrackingMaximumRotation);
+                    float robustRms = RingRms(sourcePoints, targetPoints,
+                        sourceCenter, targetCenter, robustRotation);
+                    if (robustRms + 1e-8f < selectedRms)
+                    {
+                        rotation = robustRotation;
+                        selectedRms = robustRms;
+                        useTransform = true;
+                    }
+                }
+                if (!useTransform) continue;
+
+                Mesh mesh = part.mesh;
+                Vector3[] vertices = mesh.vertices;
+                Vector3[] normals = mesh.normals;
+                Vector4[] tangents = mesh.tangents;
+                for (int index = 0; index < vertices.Length; index++)
+                {
+                    Vector3 world = part.renderer.transform.TransformPoint(vertices[index]);
+                    Vector3 tracked = targetCenter + rotation * (world - sourceCenter);
+                    maximumCorrection = Mathf.Max(maximumCorrection, Vector3.Distance(world, tracked));
+                    vertices[index] = part.renderer.transform.InverseTransformPoint(tracked);
+                    if (normals.Length == vertices.Length)
+                    {
+                        Vector3 worldNormal = part.renderer.transform.TransformDirection(normals[index]);
+                        normals[index] = part.renderer.transform.InverseTransformDirection(rotation * worldNormal).normalized;
+                    }
+                    if (tangents.Length == vertices.Length)
+                    {
+                        Vector3 worldTangent = part.renderer.transform.TransformDirection(new Vector3(
+                            tangents[index].x, tangents[index].y, tangents[index].z));
+                        Vector3 localTangent = part.renderer.transform.InverseTransformDirection(
+                            rotation * worldTangent).normalized;
+                        tangents[index] = new Vector4(localTangent.x, localTangent.y, localTangent.z, tangents[index].w);
+                    }
+                }
+                if (maximumCorrection > LimbTrackingMaximumCorrection)
+                    throw new InvalidOperationException($"{label} 接缝坐标架追踪位移异常：{maximumCorrection:F6}m。");
+                mesh.vertices = vertices;
+                if (normals.Length == vertices.Length) mesh.normals = normals;
+                if (tangents.Length == vertices.Length) mesh.tangents = tangents;
+                mesh.RecalculateBounds();
+            }
+            return maximumCorrection;
+        }
+
+        static bool TryBoneGuidedPcaRotation(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, out Quaternion rotation,
+            out Vector3 sourceNormal, out Vector3 targetNormal)
+        {
+            rotation = Quaternion.identity;
+            sourceNormal = RingPlaneNormal(source);
+            targetNormal = RingPlaneNormal(target);
+            string forearmName = movingRole == 6 ? "leftforearm" : "rightforearm";
+            string handName = movingRole == 6 ? "lefthand" : "righthand";
+            Part[] parts = lookup[(anchorRole, 1)].Select(value => value.part)
+                .Concat(lookup[(movingRole, 1)].Select(value => value.part)).Distinct().ToArray();
+            Transform forearm = FindMappedBone(parts, forearmName);
+            Transform hand = FindMappedBone(parts, handName);
+            if (forearm == null || hand == null) return false;
+            Vector3 boneAxis = hand.position - forearm.position;
+            if (boneAxis.sqrMagnitude < 1e-10f || sourceNormal.sqrMagnitude < 1e-10f ||
+                targetNormal.sqrMagnitude < 1e-10f)
+                return false;
+            boneAxis.Normalize();
+            if (Vector3.Dot(targetNormal, boneAxis) < 0f) targetNormal = -targetNormal;
+            if (Vector3.Dot(sourceNormal, boneAxis) < 0f) sourceNormal = -sourceNormal;
+
+            // The skeleton supplies the stable cut-plane normal.  Ring geometry contributes a
+            // small correction without being allowed to turn a nearly circular wrist sideways.
+            targetNormal = (boneAxis * 0.80f + targetNormal * 0.20f).normalized;
+            Quaternion normalRotation = Quaternion.FromToRotation(sourceNormal, targetNormal);
+            Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
+            Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
+            Vector3 sourceTangent = PrincipalRingTangent(source, sourceCenter, sourceNormal, out _);
+            Vector3 targetTangent = PrincipalRingTangent(target, targetCenter, targetNormal, out _);
+            Vector3 rotatedSourceTangent = Vector3.ProjectOnPlane(
+                normalRotation * sourceTangent, targetNormal);
+            if (rotatedSourceTangent.sqrMagnitude < 1e-10f || targetTangent.sqrMagnitude < 1e-10f)
+            {
+                rotation = Quaternion.RotateTowards(Quaternion.identity, normalRotation,
+                    LimbTrackingMaximumRotation);
+                return true;
+            }
+            rotatedSourceTangent.Normalize();
+            targetTangent.Normalize();
+            float twist = Vector3.SignedAngle(rotatedSourceTangent, targetTangent, targetNormal);
+            rotation = Quaternion.AngleAxis(twist, targetNormal) * normalRotation;
+            rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
+                LimbTrackingMaximumRotation);
+            return Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
+        }
+
+        static Transform FindMappedBone(IEnumerable<Part> parts, string normalizedName)
+        {
+            foreach (Part part in parts)
+            {
+                Transform found = part.renderer.bones.FirstOrDefault(value => value != null &&
+                    NormalizeBoneName(value.name) == normalizedName);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        static Vector3 RingPlaneNormal(IReadOnlyList<Vector3> points)
+        {
+            Vector3 center = points.Aggregate(Vector3.zero, (sum, value) => sum + value) / points.Count;
+            Vector3 normal = Vector3.zero;
+            for (int index = 0; index < points.Count; index++)
+                normal += Vector3.Cross(points[index] - center,
+                    points[(index + 1) % points.Count] - center);
+            return normal.sqrMagnitude < 1e-10f ? Vector3.zero : normal.normalized;
+        }
+
+        static Vector3 PrincipalRingTangent(IReadOnlyList<Vector3> points,
+            Vector3 center, Vector3 normal, out float anisotropy)
+        {
+            Vector3 fallback = Vector3.ProjectOnPlane(points[0] - center, normal);
+            if (fallback.sqrMagnitude < 1e-10f)
+                fallback = points.Select(value => Vector3.ProjectOnPlane(value - center, normal))
+                    .OrderByDescending(value => value.sqrMagnitude).FirstOrDefault();
+            if (fallback.sqrMagnitude < 1e-10f)
+            {
+                anisotropy = 0f;
+                return Vector3.right;
+            }
+            Vector3 axisX = fallback.normalized;
+            Vector3 axisY = Vector3.Cross(normal, axisX).normalized;
+            double xx = 0.0;
+            double xy = 0.0;
+            double yy = 0.0;
+            foreach (Vector3 point in points)
+            {
+                Vector3 value = point - center;
+                double x = Vector3.Dot(value, axisX);
+                double y = Vector3.Dot(value, axisY);
+                xx += x * x;
+                xy += x * y;
+                yy += y * y;
+            }
+            double trace = xx + yy;
+            double spread = Math.Sqrt(Math.Max(0.0, (xx - yy) * (xx - yy) + 4.0 * xy * xy));
+            anisotropy = trace <= 1e-12 ? 0f : (float)(spread / trace);
+            if (anisotropy < HandPcaMinimumAnisotropy) return axisX;
+            double angle = 0.5 * Math.Atan2(2.0 * xy, xx - yy);
+            Vector3 result = axisX * (float)Math.Cos(angle) + axisY * (float)Math.Sin(angle);
+            if (Vector3.Dot(result, fallback) < 0f) result = -result;
+            return result.normalized;
+        }
+
+        static bool TryDeterministicRobustRotation(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, Vector3 sourceCenter, Vector3 targetCenter,
+            Vector3 sourceNormal, Vector3 targetNormal, out Quaternion rotation)
+        {
+            rotation = Quaternion.identity;
+            if (source.Count != target.Count || source.Count < 3) return false;
+            int[] all = Enumerable.Range(0, source.Count).ToArray();
+            Quaternion first = SolveBestFitRotation(source, target, sourceCenter, targetCenter, all);
+            if (!ValidNormalAlignment(first, sourceNormal, targetNormal)) return false;
+            int keep = Mathf.Clamp(Mathf.CeilToInt(source.Count * RobustFitKeepRatio), 3, source.Count);
+            int[] inliers = all.OrderBy(index =>
+                (first * (source[index] - sourceCenter) - (target[index] - targetCenter)).sqrMagnitude)
+                .Take(keep).ToArray();
+            Quaternion refined = SolveBestFitRotation(source, target,
+                sourceCenter, targetCenter, inliers);
+            if (!ValidNormalAlignment(refined, sourceNormal, targetNormal)) refined = first;
+            float firstRms = RingRms(source, target, sourceCenter, targetCenter, first);
+            float refinedRms = RingRms(source, target, sourceCenter, targetCenter, refined);
+            rotation = refinedRms <= firstRms ? refined : first;
+            return Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
+        }
+
+        static bool ValidNormalAlignment(Quaternion rotation, Vector3 sourceNormal, Vector3 targetNormal)
+        {
+            if (sourceNormal.sqrMagnitude < 1e-10f || targetNormal.sqrMagnitude < 1e-10f) return true;
+            if (Vector3.Dot(sourceNormal, targetNormal) < 0f) sourceNormal = -sourceNormal;
+            return Vector3.Angle(rotation * sourceNormal, targetNormal) <= 12f;
+        }
+
+        // Horn's quaternion form is mathematically equivalent to the rotational part of Kabsch/SVD.
+        // A fixed Jacobi eigensolver keeps the result deterministic and allocation-free for Wrist64.
+        static Quaternion SolveBestFitRotation(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target, Vector3 sourceCenter, Vector3 targetCenter,
+            IReadOnlyList<int> indices)
+        {
+            double sxx = 0.0, sxy = 0.0, sxz = 0.0;
+            double syx = 0.0, syy = 0.0, syz = 0.0;
+            double szx = 0.0, szy = 0.0, szz = 0.0;
+            foreach (int index in indices)
+            {
+                Vector3 p = source[index] - sourceCenter;
+                Vector3 q = target[index] - targetCenter;
+                sxx += p.x * q.x; sxy += p.x * q.y; sxz += p.x * q.z;
+                syx += p.y * q.x; syy += p.y * q.y; syz += p.y * q.z;
+                szx += p.z * q.x; szy += p.z * q.y; szz += p.z * q.z;
+            }
+            var matrix = new double[4, 4];
+            matrix[0, 0] = sxx + syy + szz;
+            matrix[0, 1] = matrix[1, 0] = syz - szy;
+            matrix[0, 2] = matrix[2, 0] = szx - sxz;
+            matrix[0, 3] = matrix[3, 0] = sxy - syx;
+            matrix[1, 1] = sxx - syy - szz;
+            matrix[1, 2] = matrix[2, 1] = sxy + syx;
+            matrix[1, 3] = matrix[3, 1] = szx + sxz;
+            matrix[2, 2] = -sxx + syy - szz;
+            matrix[2, 3] = matrix[3, 2] = syz + szy;
+            matrix[3, 3] = -sxx - syy + szz;
+            double[] eigen = LargestSymmetricEigenvector(matrix);
+            var result = new Quaternion((float)eigen[1], (float)eigen[2],
+                (float)eigen[3], (float)eigen[0]);
+            float lengthSquared = result.x * result.x + result.y * result.y +
+                                  result.z * result.z + result.w * result.w;
+            return lengthSquared < 1e-12f ? Quaternion.identity : result.normalized;
+        }
+
+        static double[] LargestSymmetricEigenvector(double[,] matrix)
+        {
+            var vectors = new double[4, 4];
+            for (int index = 0; index < 4; index++) vectors[index, index] = 1.0;
+            for (int sweep = 0; sweep < 32; sweep++)
+            {
+                int p = 0;
+                int q = 1;
+                double largest = Math.Abs(matrix[p, q]);
+                for (int row = 0; row < 4; row++)
+                    for (int column = row + 1; column < 4; column++)
+                    {
+                        double value = Math.Abs(matrix[row, column]);
+                        if (value <= largest) continue;
+                        largest = value;
+                        p = row;
+                        q = column;
+                    }
+                if (largest < 1e-14) break;
+                double angle = 0.5 * Math.Atan2(2.0 * matrix[p, q],
+                    matrix[q, q] - matrix[p, p]);
+                double cosine = Math.Cos(angle);
+                double sine = Math.Sin(angle);
+                double app = matrix[p, p];
+                double aqq = matrix[q, q];
+                double apq = matrix[p, q];
+                for (int index = 0; index < 4; index++)
+                {
+                    if (index == p || index == q) continue;
+                    double aip = matrix[index, p];
+                    double aiq = matrix[index, q];
+                    matrix[index, p] = matrix[p, index] = cosine * aip - sine * aiq;
+                    matrix[index, q] = matrix[q, index] = sine * aip + cosine * aiq;
+                }
+                matrix[p, p] = cosine * cosine * app - 2.0 * sine * cosine * apq + sine * sine * aqq;
+                matrix[q, q] = sine * sine * app + 2.0 * sine * cosine * apq + cosine * cosine * aqq;
+                matrix[p, q] = matrix[q, p] = 0.0;
+                for (int index = 0; index < 4; index++)
+                {
+                    double vip = vectors[index, p];
+                    double viq = vectors[index, q];
+                    vectors[index, p] = cosine * vip - sine * viq;
+                    vectors[index, q] = sine * vip + cosine * viq;
+                }
+            }
+            int largestIndex = 0;
+            for (int index = 1; index < 4; index++)
+                if (matrix[index, index] > matrix[largestIndex, largestIndex]) largestIndex = index;
+            var result = new double[4];
+            double length = 0.0;
+            for (int index = 0; index < 4; index++)
+            {
+                result[index] = vectors[index, largestIndex];
+                length += result[index] * result[index];
+            }
+            length = Math.Sqrt(length);
+            if (length < 1e-14) return new[] { 1.0, 0.0, 0.0, 0.0 };
+            for (int index = 0; index < 4; index++) result[index] /= length;
+            return result;
+        }
+
+        static float RingRms(IReadOnlyList<Vector3> source, IReadOnlyList<Vector3> target)
+        {
+            float squared = 0f;
+            for (int index = 0; index < source.Count; index++)
+                squared += (source[index] - target[index]).sqrMagnitude;
+            return Mathf.Sqrt(squared / source.Count);
+        }
+
+        static float RingRms(IReadOnlyList<Vector3> source, IReadOnlyList<Vector3> target,
+            Vector3 sourceCenter, Vector3 targetCenter, Quaternion rotation)
+        {
+            float squared = 0f;
+            for (int index = 0; index < source.Count; index++)
+            {
+                Vector3 tracked = targetCenter + rotation * (source[index] - sourceCenter);
+                squared += (tracked - target[index]).sqrMagnitude;
+            }
+            return Mathf.Sqrt(squared / source.Count);
+        }
+
+        static Quaternion RingFrame(IReadOnlyList<Vector3> points)
+        {
+            Vector3 center = points.Aggregate(Vector3.zero, (sum, value) => sum + value) / points.Count;
+            Vector3 radial = points[0] - center;
+            if (radial.sqrMagnitude < 1e-10f)
+                radial = points.OrderByDescending(value => (value - center).sqrMagnitude).First() - center;
+            Vector3 normal = RingPlaneNormal(points);
+            if (normal.sqrMagnitude < 1e-10f)
+                return Quaternion.identity;
+            radial = Vector3.ProjectOnPlane(radial, normal);
+            if (radial.sqrMagnitude < 1e-10f) return Quaternion.identity;
+            return Quaternion.LookRotation(normal, radial.normalized);
+        }
+
+        static float WeldPair(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label, float maximumDistance,
+            bool trackLimbPosition, out float maximumSmoothingDisplacement,
+            out float maximumLimbTrackingCorrection)
+        {
+            float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
+                maximumDistance, trackLimbPosition, out maximumLimbTrackingCorrection);
+            maximumSmoothingDisplacement = 0f;
+
+            if (movingRole >= 6)
+            {
+                float band = movingRole <= 8 ? 0.045f : 0.060f;
+                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
+                    lookup, movingRole, count, SeamSmoothingRings);
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    movingRole == 6 || movingRole == 8
+                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+            }
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            return maximumError;
+        }
+
+        static IEnumerator WeldPairOverFrames(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label, float maximumDistance,
+            bool trackLimbPosition, Action<float, float, float> completed)
+        {
+            float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
+                maximumDistance, trackLimbPosition, out float tracking);
+            LastRuntimeProgress = "WELD_PAIR_TRACK_DONE:" + label;
+            yield return null;
+
+            float smoothing = 0f;
+            if (movingRole >= 6)
+            {
+                float band = movingRole <= 8 ? 0.045f : 0.060f;
+                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                LastRuntimeProgress = "WELD_PAIR_TRANSITION_DONE:" + label;
+                yield return null;
+
+                smoothing = SmoothSeamTopologyBand(
+                    lookup, movingRole, count, SeamSmoothingRings);
+                LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
+                yield return null;
+
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    movingRole == 6 || movingRole == 8
+                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+                LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
+                yield return null;
+            }
+
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            LastRuntimeProgress = "WELD_PAIR_SNAP_DONE:" + label;
+            yield return null;
+            completed?.Invoke(maximumError, smoothing, tracking);
+        }
+
+        static float PrepareWeldPair(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, string label, float maximumDistance,
+            bool trackLimbPosition, out float maximumLimbTrackingCorrection)
+        {
+            for (int id = 1; id <= count; id++)
+                if (!lookup.ContainsKey((anchorRole, id)) || !lookup.ContainsKey((movingRole, id)))
+                    throw new InvalidOperationException($"{label} 缺少接缝 ID {id}（Role {anchorRole}/{movingRole}）。");
+
+            // Blender only owns topology count/order. Some legacy seven-part exports copied
+            // the exact ankle template coordinates to every outfit, so those coordinates no
+            // longer describe the selected pants or shoe. Reconstruct a pair-specific cut
+            // plane from the first real topology row on both sides before tracking the shoe.
+            if (movingRole == 10 || movingRole == 12)
+                AdaptAnklePlaneToSelectedGeometry(lookup, anchorRole, movingRole, count);
+
+            // Blender guarantees an ordered closed loop, but different meshes may use
+            // another start vertex or the opposite traversal direction. Resolve this
+            // discrete mapping before any spatial tracking or boundary snapping.
+            // Every independently exported side can start at another vertex or
+            // traverse the same physical ring in the opposite direction. This is
+            // also true for recovered neck/waist boundaries, not only limbs.
+            ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count);
+
+            maximumLimbTrackingCorrection = trackLimbPosition && movingRole >= 6
+                ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label) : 0f;
+
+            float maximumError = 0f;
+            for (int id = 1; id <= count; id++)
+            {
+                Vector3 target = Average(lookup[(anchorRole, id)]);
+                foreach (var moving in lookup[(movingRole, id)])
+                    maximumError = Mathf.Max(maximumError, Vector3.Distance(World(moving), target));
+            }
+            if (maximumError > maximumDistance)
+                throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {maximumDistance:F7}m。");
+            return maximumError;
+        }
+
+        static void AdaptAnklePlaneToSelectedGeometry(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            Vector3[] anchorRing = Enumerable.Range(1, count)
+                .Select(id => Average(lookup[(anchorRole, id)])).ToArray();
+            Vector3 center = anchorRing.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
+            Vector3 normal = RingPlaneNormal(anchorRing);
+            if (normal.sqrMagnitude < 1e-10f) return;
+
+            List<float> anchorDepths = AdjacentRingDepths(lookup, anchorRole, count, center, normal);
+            List<float> movingDepths = AdjacentRingDepths(lookup, movingRole, count, center, normal);
+            if (anchorDepths.Count < 3 || movingDepths.Count < 3) return;
+
+            float anchorDepth = Median(anchorDepths);
+            float movingDepth = Median(movingDepths);
+            // The two first rows must lie on opposite sides of a valid cut. If winding makes
+            // both depths share a sign, the fixed boundary is safer than inventing a plane.
+            if (anchorDepth * movingDepth >= 0f) return;
+            float offset = Mathf.Clamp((anchorDepth + movingDepth) * 0.5f,
+                -AnkleAdaptivePlaneMaximumOffset, AnkleAdaptivePlaneMaximumOffset);
+            if (Mathf.Abs(offset) < 1e-6f) return;
+
+            var edits = new Dictionary<Part, HashSet<int>>();
+            foreach (int role in new[] { anchorRole, movingRole })
+                for (int id = 1; id <= count; id++)
+                    foreach (VertexReference reference in lookup[(role, id)])
+                    {
+                        if (!edits.TryGetValue(reference.part, out HashSet<int> indices))
+                            edits[reference.part] = indices = new HashSet<int>();
+                        indices.Add(reference.index);
+                    }
+            foreach (var edit in edits)
+            {
+                Vector3[] vertices = edit.Key.mesh.vertices;
+                foreach (int index in edit.Value)
+                {
+                    Vector3 world = edit.Key.renderer.transform.TransformPoint(vertices[index]);
+                    vertices[index] = edit.Key.renderer.transform.InverseTransformPoint(world + normal * offset);
+                }
+                edit.Key.mesh.vertices = vertices;
+                edit.Key.mesh.RecalculateBounds();
+            }
+        }
+
+        static List<float> AdjacentRingDepths(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int role, int count, Vector3 center, Vector3 normal)
+        {
+            var result = new List<float>();
+            Part[] parts = Enumerable.Range(1, count).SelectMany(id => lookup[(role, id)])
+                .Select(reference => reference.part).Distinct().ToArray();
+            foreach (Part part in parts)
+            {
+                var boundary = new HashSet<int>(Enumerable.Range(1, count)
+                    .SelectMany(id => lookup[(role, id)])
+                    .Where(reference => reference.part == part)
+                    .Select(reference => reference.index));
+                HashSet<int>[] adjacency = BuildVertexAdjacency(part.mesh);
+                Vector3[] vertices = part.mesh.vertices;
+                foreach (int index in boundary)
+                    foreach (int neighbour in adjacency[index])
+                    {
+                        if (boundary.Contains(neighbour)) continue;
+                        Vector3 world = part.renderer.transform.TransformPoint(vertices[neighbour]);
+                        result.Add(Vector3.Dot(world - center, normal));
+                    }
+            }
+            return result;
+        }
+
+        static float Median(List<float> values)
+        {
+            values.Sort();
+            int middle = values.Count / 2;
+            return values.Count % 2 == 0
+                ? (values[middle - 1] + values[middle]) * 0.5f
+                : values[middle];
+        }
+
+        static void PlanarizeFirstTransitionRows(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, float maximumCorrection)
+        {
+            PlanarizeRoleFirstRow(lookup, anchorRole, count, maximumCorrection);
+            PlanarizeRoleFirstRow(lookup, movingRole, count, maximumCorrection);
+        }
+
+        static void PlanarizeRoleFirstRow(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int role, int count, float maximumCorrection)
+        {
+            Part[] parts = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(role, id)])
+                .Select(reference => reference.part).Distinct().ToArray();
+            foreach (Part part in parts)
+            {
+                var seam = new HashSet<int>(Enumerable.Range(1, count)
+                    .SelectMany(id => lookup[(role, id)])
+                    .Where(reference => reference.part == part)
+                    .Select(reference => reference.index));
+                if (seam.Count < 3) continue;
+
+                Vector3[] vertices = part.mesh.vertices;
+                Vector3 center = seam.Aggregate(Vector3.zero,
+                    (sum, index) => sum + part.renderer.transform.TransformPoint(vertices[index])) / seam.Count;
+                Vector3[] ordered = Enumerable.Range(1, count)
+                    .Select(id => Average(lookup[(role, id)])).ToArray();
+                Vector3 normal = RingPlaneNormal(ordered);
+                if (normal.sqrMagnitude < 1e-10f) continue;
+
+                var neighbours = new HashSet<int>();
+                int[] triangles = part.mesh.triangles;
+                for (int triangle = 0; triangle + 2 < triangles.Length; triangle += 3)
+                {
+                    int a = triangles[triangle];
+                    int b = triangles[triangle + 1];
+                    int c = triangles[triangle + 2];
+                    bool sa = seam.Contains(a), sb = seam.Contains(b), sc = seam.Contains(c);
+                    if (sa) { if (!sb) neighbours.Add(b); if (!sc) neighbours.Add(c); }
+                    if (sb) { if (!sa) neighbours.Add(a); if (!sc) neighbours.Add(c); }
+                    if (sc) { if (!sa) neighbours.Add(a); if (!sb) neighbours.Add(b); }
+                }
+                if (neighbours.Count == 0) continue;
+
+                var depths = neighbours.Select(index => Vector3.Dot(
+                    part.renderer.transform.TransformPoint(vertices[index]) - center, normal)).ToList();
+                float dominantSign = depths.Sum() < 0f ? -1f : 1f;
+                var signedDepths = depths.Where(value => value * dominantSign > 1e-5f)
+                    .OrderBy(value => value).ToList();
+                if (signedDepths.Count < 3) continue;
+                float targetDepth = signedDepths[signedDepths.Count / 2];
+
+                foreach (int index in neighbours)
+                {
+                    Vector3 world = part.renderer.transform.TransformPoint(vertices[index]);
+                    float depth = Vector3.Dot(world - center, normal);
+                    if (depth * dominantSign <= 1e-5f) continue;
+                    float correction = Mathf.Clamp(targetDepth - depth,
+                        -maximumCorrection, maximumCorrection);
+                    world += normal * correction;
+                    vertices[index] = part.renderer.transform.InverseTransformPoint(world);
+                }
+                part.mesh.vertices = vertices;
+                part.mesh.RecalculateBounds();
+            }
+        }
+
+        static void ResolveCyclicSeamCorrespondence(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            if (count < 3) return;
+            var target = new Vector3[count];
+            var sourceById = new Vector3[count];
+            var original = new List<VertexReference>[count];
+            for (int id = 1; id <= count; id++)
+            {
+                target[id - 1] = Average(lookup[(anchorRole, id)]);
+                original[id - 1] = lookup[(movingRole, id)];
+                sourceById[id - 1] = Average(original[id - 1]);
+            }
+
+            float direct = CorrespondenceScore(sourceById, target);
+            float best = direct;
+            int bestShift = 0;
+            bool bestReverse = false;
+            var candidate = new Vector3[count];
+            for (int reverseValue = 0; reverseValue <= 1; reverseValue++)
+            {
+                bool reverse = reverseValue == 1;
+                for (int shift = 0; shift < count; shift++)
+                {
+                    for (int index = 0; index < count; index++)
+                    {
+                        int sourceIndex = reverse
+                            ? PositiveModulo(shift - index, count)
+                            : PositiveModulo(shift + index, count);
+                        candidate[index] = sourceById[sourceIndex];
+                    }
+                    float score = CorrespondenceScore(candidate, target);
+                    if (score + 1e-8f >= best) continue;
+                    best = score;
+                    bestShift = shift;
+                    bestReverse = reverse;
+                }
+            }
+
+            // Circular seams can have several numerically equivalent mappings. Keep the
+            // authored IDs unless the alternative improves normalized error by at least 15%.
+            bool applied = !(bestShift == 0 && !bestReverse) && direct > 1e-8f &&
+                best <= direct * SeamCorrespondenceImprovementRatio;
+            AppendSeamCorrespondence(anchorRole, movingRole, direct, best,
+                bestShift, bestReverse, applied);
+            if (!applied) return;
+
+            for (int id = 1; id <= count; id++) lookup.Remove((movingRole, id));
+            for (int index = 0; index < count; index++)
+            {
+                int sourceIndex = bestReverse
+                    ? PositiveModulo(bestShift - index, count)
+                    : PositiveModulo(bestShift + index, count);
+                lookup[(movingRole, index + 1)] = original[sourceIndex];
+            }
+        }
+
+        static float CorrespondenceScore(IReadOnlyList<Vector3> source,
+            IReadOnlyList<Vector3> target)
+        {
+            Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
+            Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
+            Quaternion rotation = RingFrame(target) * Quaternion.Inverse(RingFrame(source));
+            rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
+                LimbTrackingMaximumRotation);
+            float squared = 0f;
+            float radiusSquared = 0f;
+            for (int index = 0; index < source.Count; index++)
+            {
+                Vector3 aligned = rotation * (source[index] - sourceCenter);
+                Vector3 expected = target[index] - targetCenter;
+                squared += (aligned - expected).sqrMagnitude;
+                radiusSquared += expected.sqrMagnitude;
+            }
+            return Mathf.Sqrt(squared / source.Count) /
+                Mathf.Max(1e-6f, Mathf.Sqrt(radiusSquared / target.Count));
+        }
+
+        static int PositiveModulo(int value, int modulus)
+        {
+            int result = value % modulus;
+            return result < 0 ? result + modulus : result;
+        }
+
+        static void AppendSeamCorrespondence(int anchorRole, int movingRole,
+            float direct, float best, int shift, bool reverse, bool applied)
+        {
+            string item = $"{anchorRole}/{movingRole}:direct={direct:F4},best={best:F4}," +
+                $"shift={shift},reverse={reverse},applied={applied}";
+            LastSeamCorrespondenceSummary = string.IsNullOrEmpty(LastSeamCorrespondenceSummary)
+                ? item : LastSeamCorrespondenceSummary + "; " + item;
+            if (applied) LastSeamCorrespondenceRemapCount++;
+            UnityEngine.Debug.Log("WARDROBE_SEAM_CORRESPONDENCE " + item);
+        }
+
+        static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            var editsByPart = new Dictionary<Part, List<BoundaryEdit>>();
+            for (int id = 1; id <= count; id++)
+            {
+                var anchors = lookup[(anchorRole, id)];
+                var movers = lookup[(movingRole, id)];
+                Vector3 position = Average(anchors);
+                var source = anchors[0];
+                Vector3[] sourceNormals = source.part.mesh.normals;
+                Vector3 normal = sourceNormals.Length == source.part.mesh.vertexCount
+                    ? source.part.renderer.transform.TransformDirection(sourceNormals[source.index]).normalized : Vector3.up;
+                Vector4[] sourceTangents = source.part.mesh.tangents;
+                Vector4 tangent = sourceTangents.Length == source.part.mesh.vertexCount
+                    ? sourceTangents[source.index] : new Vector4(1f, 0f, 0f, 1f);
+
+                foreach (var moving in movers)
+                {
+                    if (!editsByPart.TryGetValue(moving.part, out List<BoundaryEdit> edits))
+                        editsByPart[moving.part] = edits = new List<BoundaryEdit>();
+                    edits.Add(new BoundaryEdit(moving.index, position, normal, tangent, source));
+                }
+            }
+
+            // Upload each mesh channel once per part. The previous implementation read and
+            // reassigned the complete vertex/normal/tangent/weight arrays for every boundary
+            // vertex, making a single wrist or ankle seam block the main thread for hundreds
+            // of milliseconds even though only 40/64 vertices changed.
+            foreach (var value in editsByPart)
+            {
+                Part part = value.Key;
+                Mesh mesh = part.mesh;
+                Vector3[] vertices = mesh.vertices;
+                Vector3[] normals = mesh.normals;
+                Vector4[] tangents = mesh.tangents;
+                BoneWeight[] weights = mesh.boneWeights;
+                bool writeNormals = normals.Length == vertices.Length;
+                bool writeTangents = tangents.Length == vertices.Length;
+                bool writeWeights = weights.Length == vertices.Length;
+                foreach (BoundaryEdit edit in value.Value)
+                {
+                    vertices[edit.index] = part.renderer.transform.InverseTransformPoint(edit.worldPosition);
+                    if (writeNormals)
+                        normals[edit.index] = part.renderer.transform
+                            .InverseTransformDirection(edit.worldNormal).normalized;
+                    if (writeTangents)
+                    {
+                        Vector3 localTangent = part.renderer.transform.InverseTransformDirection(
+                            new Vector3(edit.sourceTangent.x, edit.sourceTangent.y,
+                                edit.sourceTangent.z)).normalized;
+                        tangents[edit.index] = new Vector4(localTangent.x, localTangent.y,
+                            localTangent.z, edit.sourceTangent.w);
+                    }
+                    if (writeWeights)
+                    {
+                        BoneWeight[] sourceWeights = edit.weightSource.part.mesh.boneWeights;
+                        if (sourceWeights.Length == edit.weightSource.part.mesh.vertexCount)
+                            weights[edit.index] = RemapWeight(sourceWeights[edit.weightSource.index],
+                                edit.weightSource.part.renderer.bones, part.renderer.bones);
+                    }
+                }
+                mesh.vertices = vertices;
+                if (writeNormals) mesh.normals = normals;
+                if (writeTangents) mesh.tangents = tangents;
+                if (writeWeights) mesh.boneWeights = weights;
+                mesh.RecalculateBounds();
+            }
+        }
+
+        static float SmoothSeamTopologyBand(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int movingRole, int count, int ringCount)
+        {
+            float maximum = 0f;
+            var references = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(movingRole, id)]).ToArray();
+            foreach (Part part in references.Select(value => value.part).Distinct())
+            {
+                var boundary = new HashSet<int>(references
+                    .Where(value => value.part == part).Select(value => value.index));
+                maximum = Mathf.Max(maximum, SmoothPartTopologyBand(part, boundary, ringCount));
+            }
+            return maximum;
+        }
+
+        static float SmoothPartTopologyBand(Part part, HashSet<int> boundary, int ringCount)
+        {
+            Mesh mesh = part.mesh;
+            Vector3[] original = mesh.vertices;
+            if (boundary.Count == 0 || original.Length == 0) return 0f;
+            HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
+            var distance = new Dictionary<int, int>();
+            var frontier = new HashSet<int>(boundary);
+            foreach (int index in boundary) distance[index] = 0;
+            for (int ring = 1; ring <= ringCount; ring++)
+            {
+                var next = new HashSet<int>();
+                foreach (int index in frontier)
+                    foreach (int neighbor in adjacency[index])
+                        if (!distance.ContainsKey(neighbor))
+                        {
+                            distance[neighbor] = ring;
+                            next.Add(neighbor);
+                        }
+                frontier = next;
+                if (frontier.Count == 0) break;
+            }
+
+            int[] active = distance.Where(value => value.Value > 0 && value.Value <= ringCount)
+                .Select(value => value.Key).ToArray();
+            if (active.Length == 0) return 0f;
+            float averageEdge = AverageBandEdgeLength(original, adjacency, distance.Keys);
+            float maximumDisplacement = Mathf.Max(1e-6f,
+                averageEdge * SeamSmoothingMaximumEdgeRatio);
+            Vector3[] positions = (Vector3[])original.Clone();
+            for (int iteration = 0; iteration < SeamSmoothingIterations; iteration++)
+            {
+                positions = SmoothPass(positions, original, adjacency, distance, active,
+                    ringCount, SeamSmoothingLambda, maximumDisplacement);
+                positions = SmoothPass(positions, original, adjacency, distance, active,
+                    ringCount, SeamSmoothingMu, maximumDisplacement);
+            }
+
+            float maximum = 0f;
+            foreach (int index in active)
+                maximum = Mathf.Max(maximum, Vector3.Distance(original[index], positions[index]));
+            mesh.vertices = positions;
+            mesh.RecalculateBounds();
+            return maximum;
+        }
+
+        static Vector3[] SmoothPass(Vector3[] positions, Vector3[] original,
+            HashSet<int>[] adjacency, Dictionary<int, int> distance, int[] active,
+            int ringCount, float coefficient, float maximumDisplacement)
+        {
+            Vector3[] result = (Vector3[])positions.Clone();
+            foreach (int index in active)
+            {
+                if (adjacency[index].Count == 0) continue;
+                Vector3 average = Vector3.zero;
+                foreach (int neighbor in adjacency[index]) average += positions[neighbor];
+                average /= adjacency[index].Count;
+                float falloff = 1f - distance[index] / (ringCount + 1f);
+                Vector3 candidate = positions[index] +
+                    (average - positions[index]) * (coefficient * falloff);
+                Vector3 displacement = candidate - original[index];
+                if (displacement.magnitude > maximumDisplacement)
+                    candidate = original[index] + displacement.normalized * maximumDisplacement;
+                result[index] = candidate;
+            }
+            return result;
+        }
+
+        static HashSet<int>[] BuildVertexAdjacency(Mesh mesh)
+        {
+            var adjacency = Enumerable.Range(0, mesh.vertexCount)
+                .Select(_ => new HashSet<int>()).ToArray();
+            for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+            {
+                int[] triangles = mesh.GetTriangles(subMesh);
+                for (int index = 0; index + 2 < triangles.Length; index += 3)
+                {
+                    AddAdjacency(adjacency, triangles[index], triangles[index + 1]);
+                    AddAdjacency(adjacency, triangles[index + 1], triangles[index + 2]);
+                    AddAdjacency(adjacency, triangles[index + 2], triangles[index]);
+                }
+            }
+            return adjacency;
+        }
+
+        static void AddAdjacency(HashSet<int>[] adjacency, int a, int b)
+        {
+            if (a == b || a < 0 || b < 0 || a >= adjacency.Length || b >= adjacency.Length) return;
+            adjacency[a].Add(b);
+            adjacency[b].Add(a);
+        }
+
+        static float AverageBandEdgeLength(Vector3[] vertices, HashSet<int>[] adjacency,
+            IEnumerable<int> band)
+        {
+            var included = new HashSet<int>(band);
+            double total = 0.0;
+            int count = 0;
+            foreach (int index in included)
+                foreach (int neighbor in adjacency[index])
+                {
+                    if (neighbor <= index || !included.Contains(neighbor)) continue;
+                    total += Vector3.Distance(vertices[index], vertices[neighbor]);
+                    count++;
+                }
+            return count == 0 ? 0.001f : (float)(total / count);
+        }
+
+        static void RecalculateBandNormals(Mesh mesh, IEnumerable<int> band)
+        {
+            var affected = new HashSet<int>(band);
+            Vector3[] vertices = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            if (normals.Length != vertices.Length) normals = new Vector3[vertices.Length];
+            var sums = new Dictionary<int, Vector3>();
+            foreach (int index in affected) sums[index] = Vector3.zero;
+            for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+            {
+                int[] triangles = mesh.GetTriangles(subMesh);
+                for (int index = 0; index + 2 < triangles.Length; index += 3)
+                {
+                    int a = triangles[index];
+                    int b = triangles[index + 1];
+                    int c = triangles[index + 2];
+                    Vector3 face = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                    if (sums.ContainsKey(a)) sums[a] += face;
+                    if (sums.ContainsKey(b)) sums[b] += face;
+                    if (sums.ContainsKey(c)) sums[c] += face;
+                }
+            }
+            foreach (var value in sums)
+                if (value.Value.sqrMagnitude > 1e-12f) normals[value.Key] = value.Value.normalized;
+            mesh.normals = normals;
+        }
+
+        static void FinalizeWeldMeshes(Dictionary<(int role, int id), List<VertexReference>> lookup)
+        {
+            foreach (Part part in lookup.Values.SelectMany(values => values)
+                .Select(value => value.part).Distinct())
+                part.mesh.RecalculateBounds();
+        }
+
+        static void BlendMovingTransitionBand(Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, float bandWidth)
+        {
+            var movingParts = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(movingRole, id)])
+                .Select(value => value.part).Distinct().ToArray();
+            foreach (Part part in movingParts)
+            {
+                var seam = new List<(Vector3 source, Vector3 target, BoneWeight weight)>();
+                var boundary = new HashSet<int>();
+                for (int id = 1; id <= count; id++)
+                {
+                    var anchor = lookup[(anchorRole, id)][0];
+                    BoneWeight[] anchorWeights = anchor.part.mesh.boneWeights;
+                    BoneWeight targetWeight = RemapWeight(anchorWeights[anchor.index],
+                        anchor.part.renderer.bones, part.renderer.bones);
+                    Vector3 target = Average(lookup[(anchorRole, id)]);
+                    foreach (VertexReference moving in lookup[(movingRole, id)].Where(value => value.part == part))
+                    {
+                        seam.Add((World(moving), target, targetWeight));
+                        boundary.Add(moving.index);
+                    }
+                }
+                if (seam.Count == 0) continue;
+
+                var grid = new Dictionary<Vector3Int, List<int>>();
+                for (int seamIndex = 0; seamIndex < seam.Count; seamIndex++)
+                {
+                    Vector3Int cell = GridCell(seam[seamIndex].source, bandWidth);
+                    if (!grid.TryGetValue(cell, out var candidates))
+                        grid[cell] = candidates = new List<int>();
+                    candidates.Add(seamIndex);
+                }
+
+                Mesh mesh = part.mesh;
+                Vector3[] vertices = mesh.vertices;
+                BoneWeight[] weights = mesh.boneWeights;
+                if (weights.Length != vertices.Length)
+                    throw new InvalidOperationException(part.renderer.name + " 过渡带缺少完整蒙皮权重。");
+                for (int index = 0; index < vertices.Length; index++)
+                {
+                    if (boundary.Contains(index)) continue;
+                    Vector3 world = part.renderer.transform.TransformPoint(vertices[index]);
+                    int nearest = -1;
+                    float nearestDistance = bandWidth;
+                    Vector3Int center = GridCell(world, bandWidth);
+                    for (int x = -1; x <= 1; x++)
+                        for (int y = -1; y <= 1; y++)
+                            for (int z = -1; z <= 1; z++)
+                            {
+                                var cell = new Vector3Int(center.x + x, center.y + y, center.z + z);
+                                if (!grid.TryGetValue(cell, out var candidates)) continue;
+                                foreach (int seamIndex in candidates)
+                                {
+                                    float distance = Vector3.Distance(world, seam[seamIndex].source);
+                                    if (distance >= nearestDistance) continue;
+                                    nearestDistance = distance;
+                                    nearest = seamIndex;
+                                }
+                            }
+                    if (nearest < 0) continue;
+                    float normalized = 1f - nearestDistance / bandWidth;
+                    float blend = normalized * normalized * (3f - 2f * normalized);
+                    Vector3 correction = seam[nearest].target - seam[nearest].source;
+                    vertices[index] = part.renderer.transform.InverseTransformPoint(world + correction * blend);
+                    weights[index] = BlendWeights(weights[index], seam[nearest].weight, blend);
+                }
+                mesh.vertices = vertices;
+                mesh.boneWeights = weights;
+                mesh.RecalculateBounds();
+            }
+        }
+
+        static Vector3Int GridCell(Vector3 point, float size) => new Vector3Int(
+            Mathf.FloorToInt(point.x / size), Mathf.FloorToInt(point.y / size), Mathf.FloorToInt(point.z / size));
+
+        static BoneWeight BlendWeights(BoneWeight original, BoneWeight target, float blend)
+        {
+            var values = new Dictionary<int, float>(8);
+            AddWeight(values, original.boneIndex0, original.weight0 * (1f - blend));
+            AddWeight(values, original.boneIndex1, original.weight1 * (1f - blend));
+            AddWeight(values, original.boneIndex2, original.weight2 * (1f - blend));
+            AddWeight(values, original.boneIndex3, original.weight3 * (1f - blend));
+            AddWeight(values, target.boneIndex0, target.weight0 * blend);
+            AddWeight(values, target.boneIndex1, target.weight1 * blend);
+            AddWeight(values, target.boneIndex2, target.weight2 * blend);
+            AddWeight(values, target.boneIndex3, target.weight3 * blend);
+            var ordered = values.Where(value => value.Value > 1e-8f)
+                .OrderByDescending(value => value.Value).Take(4).ToArray();
+            float total = ordered.Sum(value => value.Value);
+            if (total <= 1e-8f) return original;
+            var result = new BoneWeight();
+            if (ordered.Length > 0) { result.boneIndex0 = ordered[0].Key; result.weight0 = ordered[0].Value / total; }
+            if (ordered.Length > 1) { result.boneIndex1 = ordered[1].Key; result.weight1 = ordered[1].Value / total; }
+            if (ordered.Length > 2) { result.boneIndex2 = ordered[2].Key; result.weight2 = ordered[2].Value / total; }
+            if (ordered.Length > 3) { result.boneIndex3 = ordered[3].Key; result.weight3 = ordered[3].Value / total; }
+            return result;
+        }
+
+        static void AddWeight(Dictionary<int, float> values, int bone, float weight)
+        {
+            if (weight <= 0f) return;
+            values[bone] = values.TryGetValue(bone, out float current) ? current + weight : weight;
+        }
+
+        static SkinnedMeshRenderer Combine(GameObject root, SkinnedMeshRenderer[] renderers, Transform hips)
+        {
+            var parts = renderers.Select(renderer => new Part { renderer = renderer, mesh = renderer.sharedMesh }).ToList();
+            Transform primary = renderers[0].transform;
+            var node = new GameObject("FiveSlotCombinedCharacterMesh");
+            node.transform.SetParent(primary.parent, false);
+            node.transform.localPosition = primary.localPosition;
+            node.transform.localRotation = primary.localRotation;
+            node.transform.localScale = primary.localScale;
+
+            var bones = new List<Transform>();
+            var boneMap = new Dictionary<Transform, int>();
+            foreach (var part in parts)
+                foreach (Transform bone in part.renderer.bones)
+                    if (bone != null && !boneMap.ContainsKey(bone)) { boneMap[bone] = bones.Count; bones.Add(bone); }
+
+            int total = parts.Sum(part => part.mesh.vertexCount);
+            int cursor = 0;
+            var vertices = new Vector3[total];
+            var normals = new Vector3[total];
+            var tangents = new Vector4[total];
+            var colors = new Color[total];
+            var weights = new BoneWeight[total];
+            var uv = Enumerable.Range(0, 4).Select(_ => new Vector2[total]).ToArray();
+            var triangles = new List<int[]>();
+            var materials = new List<Material>();
+            Transform[] destinationBones = bones.ToArray();
+
+            foreach (var part in parts)
+            {
+                part.offset = cursor;
+                Mesh mesh = part.mesh;
+                Matrix4x4 positionMatrix = node.transform.worldToLocalMatrix * part.renderer.transform.localToWorldMatrix;
+                Matrix4x4 normalMatrix = positionMatrix.inverse.transpose;
+                Vector3[] sourceVertices = mesh.vertices;
+                Vector3[] sourceNormals = mesh.normals;
+                Vector4[] sourceTangents = mesh.tangents;
+                Color[] sourceColors = mesh.colors;
+                BoneWeight[] sourceWeights = mesh.boneWeights;
+                Vector2[][] sourceUv = ReadUvs(mesh);
+                if (sourceWeights.Length != mesh.vertexCount)
+                    throw new InvalidOperationException(part.renderer.name + " 蒙皮权重不完整。");
+                for (int index = 0; index < mesh.vertexCount; index++, cursor++)
+                {
+                    vertices[cursor] = positionMatrix.MultiplyPoint3x4(sourceVertices[index]);
+                    normals[cursor] = sourceNormals.Length == mesh.vertexCount
+                        ? normalMatrix.MultiplyVector(sourceNormals[index]).normalized : Vector3.up;
+                    if (sourceTangents.Length == mesh.vertexCount)
+                    {
+                        Vector3 value = normalMatrix.MultiplyVector(new Vector3(sourceTangents[index].x,
+                            sourceTangents[index].y, sourceTangents[index].z)).normalized;
+                        tangents[cursor] = new Vector4(value.x, value.y, value.z, sourceTangents[index].w);
+                    }
+                    else tangents[cursor] = new Vector4(1f, 0f, 0f, 1f);
+                    colors[cursor] = sourceColors.Length == mesh.vertexCount ? sourceColors[index] : Color.white;
+                    for (int channel = 0; channel < 4; channel++) uv[channel][cursor] = sourceUv[channel][index];
+                    weights[cursor] = RemapWeight(sourceWeights[index], part.renderer.bones, boneMap);
+                }
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                {
+                    triangles.Add(mesh.GetTriangles(subMesh).Select(value => value + part.offset).ToArray());
+                    materials.Add(subMesh < part.renderer.sharedMaterials.Length ? part.renderer.sharedMaterials[subMesh] : null);
+                }
+            }
+
+            var combinedMesh = new Mesh
+            {
+                name = root.name + "_FiveSlotCombined",
+                indexFormat = total > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                vertices = vertices,
+                normals = normals,
+                tangents = tangents,
+                colors = colors,
+                boneWeights = weights,
+                bindposes = bones.Select(bone => bone.worldToLocalMatrix * node.transform.localToWorldMatrix).ToArray(),
+                subMeshCount = triangles.Count,
+            };
+            for (int channel = 0; channel < 4; channel++) combinedMesh.SetUVs(channel, uv[channel].ToList());
+            for (int subMesh = 0; subMesh < triangles.Count; subMesh++) combinedMesh.SetTriangles(triangles[subMesh], subMesh, false);
+            combinedMesh.RecalculateBounds();
+
+            var target = node.AddComponent<SkinnedMeshRenderer>();
+            target.sharedMesh = combinedMesh;
+            target.sharedMaterials = materials.ToArray();
+            target.bones = destinationBones;
+            target.rootBone = hips;
+            target.localBounds = combinedMesh.bounds;
+            target.updateWhenOffscreen = true;
+            foreach (var renderer in renderers) renderer.enabled = false;
+            return target;
+        }
+
+        static void FinishAnimator(GameObject root, GameObject subjectPrefab, RuntimeAnimatorController controller)
+        {
+            var animator = root.GetComponentInChildren<Animator>(true) ?? root.AddComponent<Animator>();
+            if (animator.avatar == null)
+            {
+                var source = subjectPrefab.GetComponentInChildren<Animator>(true);
+                if (source != null) animator.avatar = source.avatar;
+            }
+            if (controller != null) animator.runtimeAnimatorController = controller;
+        }
+
+        static void ValidateResult(GameObject root, SkinnedMeshRenderer renderer)
+        {
+            if (renderer == null || renderer.sharedMesh == null) throw new InvalidOperationException("五槽位结果没有合并网格。");
+            var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
+            int nullBones = renderer.bones.Count(value => value == null);
+            int externalBones = renderer.bones.Count(value => value != null && !hierarchy.Contains(value));
+            if (nullBones != 0 || externalBones != 0)
+                throw new InvalidOperationException($"五槽位结果骨骼引用异常：null={nullBones}，external={externalBones}。");
+            if (renderer.bones.Length != renderer.sharedMesh.bindposes.Length)
+                throw new InvalidOperationException($"骨骼/BindPose 不一致：{renderer.bones.Length}/{renderer.sharedMesh.bindposes.Length}。");
+            var animator = root.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null || !animator.avatar.isValid)
+                throw new InvalidOperationException("五槽位结果 Avatar 无效。");
+        }
+
+        static void PopulateReport(DDDDDSevenPartBuildReport report, SkinnedMeshRenderer renderer, long elapsed)
+        {
+            report.vertexCount = renderer.sharedMesh.vertexCount;
+            report.subMeshCount = renderer.sharedMesh.subMeshCount;
+            report.boneCount = renderer.bones.Length;
+            report.bindPoseCount = renderer.sharedMesh.bindposes.Length;
+            report.elapsedMilliseconds = elapsed;
+            report.seamCorrespondenceRemapCount = LastSeamCorrespondenceRemapCount;
+            report.seamCorrespondenceSummary = LastSeamCorrespondenceSummary;
+        }
+
+        static void ValidateInputs(GameObject subject, DDDDDSevenPartParts parts)
+        {
+            if (subject == null) throw new ArgumentNullException(nameof(subject));
+            if (parts == null || !parts.IsComplete) throw new ArgumentNullException(nameof(parts), "五个槽位必须全部指定。");
+            if ((subject.transform.localScale - Vector3.one).sqrMagnitude > 1e-6f)
+                throw new InvalidOperationException("主体 Prefab 根节点必须是 Scale=(1,1,1)。");
+            foreach (GameObject part in parts.ToArray())
+                if ((part.transform.localScale - Vector3.one).sqrMagnitude > 1e-6f)
+                    throw new InvalidOperationException(part.name + " 的 Prefab 根节点不是 Scale=(1,1,1)。");
+        }
+
+        static Dictionary<string, Transform> BuildBoneMap(Transform root)
+        {
+            var result = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
+            foreach (Transform value in root.GetComponentsInChildren<Transform>(true))
+            {
+                string key = NormalizeBoneName(value.name);
+                if (!string.IsNullOrEmpty(key) && !result.ContainsKey(key)) result[key] = value;
+            }
+            return result;
+        }
+
+        public static string NormalizeBoneName(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            int colon = value.LastIndexOf(':');
+            if (colon >= 0) value = value.Substring(colon + 1);
+            return new string(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        }
+
+        static Vector2[][] ReadUvs(Mesh mesh)
+        {
+            var result = Enumerable.Range(0, 4).Select(_ => new Vector2[mesh.vertexCount]).ToArray();
+            for (int channel = 0; channel < 4; channel++)
+            {
+                var values = new List<Vector2>();
+                mesh.GetUVs(channel, values);
+                if (values.Count == mesh.vertexCount) result[channel] = values.ToArray();
+            }
+            return result;
+        }
+
+        static Vector3 World(VertexReference value) =>
+            value.part.renderer.transform.TransformPoint(value.part.mesh.vertices[value.index]);
+
+        static Vector3 Average(List<VertexReference> values) =>
+            values.Aggregate(Vector3.zero, (sum, value) => sum + World(value)) / values.Count;
+
+        static BoneWeight RemapWeight(BoneWeight weight, Transform[] source, Transform[] destination) =>
+            new BoneWeight
+            {
+                boneIndex0 = Map(weight.boneIndex0, source, destination), weight0 = weight.weight0,
+                boneIndex1 = Map(weight.boneIndex1, source, destination), weight1 = weight.weight1,
+                boneIndex2 = Map(weight.boneIndex2, source, destination), weight2 = weight.weight2,
+                boneIndex3 = Map(weight.boneIndex3, source, destination), weight3 = weight.weight3,
+            };
+
+        static BoneWeight RemapWeight(BoneWeight weight, Transform[] source, Dictionary<Transform, int> destination) =>
+            new BoneWeight
+            {
+                boneIndex0 = destination[source[weight.boneIndex0]], weight0 = weight.weight0,
+                boneIndex1 = destination[source[weight.boneIndex1]], weight1 = weight.weight1,
+                boneIndex2 = destination[source[weight.boneIndex2]], weight2 = weight.weight2,
+                boneIndex3 = destination[source[weight.boneIndex3]], weight3 = weight.weight3,
+            };
+
+        static int Map(int index, Transform[] source, Transform[] destination)
+        {
+            if (index < 0 || index >= source.Length) return 0;
+            int mapped = Array.IndexOf(destination, source[index]);
+            if (mapped < 0) throw new InvalidOperationException("接缝权重骨骼无法映射：" + source[index]?.name);
+            return mapped;
+        }
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
+        static bool Finite(Matrix4x4 value)
+        {
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 4; column++)
+                    if (!Finite(value[row, column])) return false;
+            return true;
+        }
+    }
+}

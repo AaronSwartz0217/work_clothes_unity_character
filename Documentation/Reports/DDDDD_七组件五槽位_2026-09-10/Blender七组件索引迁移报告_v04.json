@@ -1,0 +1,665 @@
+{
+  "source_blend": "C:\\Users\\Administrator\\Desktop\\周二模型处理\\周三男新处理\\无标题.blend",
+  "method": "same-topology vertex-index transfer from complete unbound mesh to complete skinned mesh",
+  "output_blend": "C:\\Users\\Administrator\\Desktop\\周二模型处理\\周三男新处理\\GPT处理结果\\DDDDD_七部件五槽位_索引迁移_v04.blend",
+  "unity_output": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels",
+  "characters": [
+    {
+      "character": "初始",
+      "unbound_object": "初始",
+      "bound_object": "初始.002",
+      "topology": {
+        "source_counts": [
+          11177,
+          22719,
+          11612
+        ],
+        "bound_counts": [
+          11177,
+          22719,
+          11612
+        ],
+        "same_polygon_vertex_indices": true,
+        "same_edge_vertex_sets": true
+      },
+      "transfers": [
+        {
+          "source_group": "头上衣",
+          "target_group": "DDDDD_NECK",
+          "source_assigned_count": 18,
+          "promoted_saved_selection": true,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 18,
+          "new_cycle_count": 24,
+          "inserted": 6
+        },
+        {
+          "source_group": "上衣下衣",
+          "target_group": "DDDDD_WAIST",
+          "source_assigned_count": 19,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 13,
+          "old_cycle_count": 30,
+          "new_cycle_count": 72,
+          "inserted": 42
+        },
+        {
+          "source_group": "上衣左臂",
+          "target_group": "DDDDD_WRIST_L",
+          "source_assigned_count": 12,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 12,
+          "new_cycle_count": 64,
+          "inserted": 52
+        },
+        {
+          "source_group": "上衣右臂",
+          "target_group": "DDDDD_WRIST_R",
+          "source_assigned_count": 12,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 12,
+          "new_cycle_count": 64,
+          "inserted": 52
+        },
+        {
+          "source_group": "下衣左脚",
+          "target_group": "DDDDD_ANKLE_L",
+          "source_assigned_count": 11,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 11,
+          "new_cycle_count": 64,
+          "inserted": 53
+        },
+        {
+          "source_group": "下衣右脚",
+          "target_group": "DDDDD_ANKLE_R",
+          "source_assigned_count": 11,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 11,
+          "new_cycle_count": 64,
+          "inserted": 53
+        }
+      ],
+      "seam_centers_world": {
+        "DDDDD_NECK": [
+          -0.0027974508702754974,
+          0.019734643399715424,
+          0.8334147334098816
+        ],
+        "DDDDD_WAIST": [
+          -0.010043674148619175,
+          0.007805698551237583,
+          0.5380948185920715
+        ],
+        "DDDDD_WRIST_L": [
+          0.247100830078125,
+          0.0445861741900444,
+          0.7988128662109375
+        ],
+        "DDDDD_WRIST_R": [
+          -0.2488250732421875,
+          0.04707328975200653,
+          0.7991485595703125
+        ],
+        "DDDDD_ANKLE_L": [
+          0.0581665001809597,
+          0.0413818322122097,
+          0.1026611328125
+        ],
+        "DDDDD_ANKLE_R": [
+          -0.0632324293255806,
+          0.039749130606651306,
+          0.1026611328125
+        ]
+      },
+      "loose_components": 89,
+      "slot_component_counts_before_join": {
+        "H": 11,
+        "T": 5,
+        "P": 22,
+        "GL": 9,
+        "GR": 4,
+        "SL": 19,
+        "SR": 19
+      },
+      "part_cycle_recovery": {
+        "H_neck": {
+          "recovered": false,
+          "count": 24
+        },
+        "T_neck": {
+          "recovered": false,
+          "count": 24
+        },
+        "T_waist": {
+          "recovered": false,
+          "count": 72
+        },
+        "P_waist": {
+          "recovered": false,
+          "count": 72
+        },
+        "T_wrist_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "GL_wrist_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "T_wrist_r": {
+          "recovered": false,
+          "count": 64
+        },
+        "GR_wrist_r": {
+          "recovered": false,
+          "count": 64
+        },
+        "P_ankle_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "SL_ankle_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "P_ankle_r": {
+          "recovered": false,
+          "count": 64
+        },
+        "SR_ankle_r": {
+          "recovered": false,
+          "count": 64
+        }
+      },
+      "outputs": [
+        {
+          "file": "初始_H_头部.fbx",
+          "bytes": 394620,
+          "vertices": 3410,
+          "polygons": 3704,
+          "armature": "初始绑定",
+          "slot": "H",
+          "seams": [
+            {
+              "role": 1,
+              "group": "上中_上",
+              "count": 24
+            }
+          ]
+        },
+        {
+          "file": "初始_T_上衣.fbx",
+          "bytes": 278540,
+          "vertices": 1623,
+          "polygons": 1573,
+          "armature": "初始绑定",
+          "slot": "T",
+          "seams": [
+            {
+              "role": 2,
+              "group": "上中_中",
+              "count": 24
+            },
+            {
+              "role": 3,
+              "group": "中下_中",
+              "count": 72
+            },
+            {
+              "role": 5,
+              "group": "手左_上衣",
+              "count": 64
+            },
+            {
+              "role": 7,
+              "group": "手右_上衣",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "初始_GL_左手套.fbx",
+          "bytes": 256172,
+          "vertices": 1287,
+          "polygons": 1324,
+          "armature": "初始绑定",
+          "slot": "GL",
+          "seams": [
+            {
+              "role": 6,
+              "group": "手左_手",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "初始_GR_右手套.fbx",
+          "bytes": 237052,
+          "vertices": 1076,
+          "polygons": 1111,
+          "armature": "初始绑定",
+          "slot": "GR",
+          "seams": [
+            {
+              "role": 8,
+              "group": "手右_手",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "初始_P_裤子.fbx",
+          "bytes": 303708,
+          "vertices": 2108,
+          "polygons": 1983,
+          "armature": "初始绑定",
+          "slot": "P",
+          "seams": [
+            {
+              "role": 4,
+              "group": "中下_下",
+              "count": 72
+            },
+            {
+              "role": 9,
+              "group": "脚踝左_裤子",
+              "count": 64
+            },
+            {
+              "role": 11,
+              "group": "脚踝右_裤子",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "初始_SL_左鞋.fbx",
+          "bytes": 240892,
+          "vertices": 1147,
+          "polygons": 1216,
+          "armature": "初始绑定",
+          "slot": "SL",
+          "seams": [
+            {
+              "role": 10,
+              "group": "脚踝左_鞋子",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "初始_SR_右鞋.fbx",
+          "bytes": 240300,
+          "vertices": 1145,
+          "polygons": 1217,
+          "armature": "初始绑定",
+          "slot": "SR",
+          "seams": [
+            {
+              "role": 12,
+              "group": "脚踝右_鞋子",
+              "count": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "character": "久经沙场",
+      "unbound_object": "久经沙场",
+      "bound_object": "久经沙场.001",
+      "topology": {
+        "source_counts": [
+          10754,
+          22704,
+          11925
+        ],
+        "bound_counts": [
+          10754,
+          22704,
+          11925
+        ],
+        "same_polygon_vertex_indices": true,
+        "same_edge_vertex_sets": true
+      },
+      "transfers": [
+        {
+          "source_group": "头上衣",
+          "target_group": "DDDDD_NECK",
+          "source_assigned_count": 16,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 16,
+          "new_cycle_count": 24,
+          "inserted": 8
+        },
+        {
+          "source_group": "上衣下衣",
+          "target_group": "DDDDD_WAIST",
+          "source_assigned_count": 23,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 23,
+          "new_cycle_count": 72,
+          "inserted": 49
+        },
+        {
+          "source_group": "上衣左臂",
+          "target_group": "DDDDD_WRIST_L",
+          "source_assigned_count": 11,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 11,
+          "new_cycle_count": 64,
+          "inserted": 53
+        },
+        {
+          "source_group": "上衣右臂",
+          "target_group": "DDDDD_WRIST_R",
+          "source_assigned_count": 11,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 11,
+          "new_cycle_count": 64,
+          "inserted": 53
+        },
+        {
+          "source_group": "下衣左脚",
+          "target_group": "DDDDD_ANKLE_L",
+          "source_assigned_count": 15,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 15,
+          "new_cycle_count": 64,
+          "inserted": 49
+        },
+        {
+          "source_group": "下衣右脚",
+          "target_group": "DDDDD_ANKLE_R",
+          "source_assigned_count": 16,
+          "promoted_saved_selection": false,
+          "multiple_closed_components": [
+            {
+              "count": 16,
+              "center": [
+                0.08586299419403076,
+                0.03402462601661682,
+                0.13095694780349731
+              ],
+              "selected": false
+            },
+            {
+              "count": 16,
+              "center": [
+                -0.08589324355125427,
+                0.03402460366487503,
+                0.13095694780349731
+              ],
+              "selected": true
+            }
+          ],
+          "repair_path_vertices": 0,
+          "old_cycle_count": 16,
+          "new_cycle_count": 64,
+          "inserted": 48
+        }
+      ],
+      "seam_centers_world": {
+        "DDDDD_NECK": [
+          -1.0528403520584106,
+          0.009778882376849651,
+          0.8241525888442993
+        ],
+        "DDDDD_WAIST": [
+          -1.0619336366653442,
+          0.0007527144625782967,
+          0.5753447413444519
+        ],
+        "DDDDD_WRIST_L": [
+          -0.7779717445373535,
+          0.044443707913160324,
+          0.7942714095115662
+        ],
+        "DDDDD_WRIST_R": [
+          -1.3334652185440063,
+          0.04468558356165886,
+          0.7942866683006287
+        ],
+        "DDDDD_ANKLE_L": [
+          -0.9692656993865967,
+          0.035264626145362854,
+          0.12882566452026367
+        ],
+        "DDDDD_ANKLE_R": [
+          -1.1420198678970337,
+          0.03402458876371384,
+          0.1411803662776947
+        ]
+      },
+      "loose_components": 22,
+      "slot_component_counts_before_join": {
+        "H": 4,
+        "T": 3,
+        "P": 1,
+        "GL": 2,
+        "GR": 2,
+        "SL": 5,
+        "SR": 5
+      },
+      "part_cycle_recovery": {
+        "H_neck": {
+          "recovered": false,
+          "count": 24
+        },
+        "T_neck": {
+          "recovered": true,
+          "previous_group_count": 9,
+          "boundary_count": 16,
+          "distance_to_reference": 0.0372354743440562,
+          "inserted": 8,
+          "count": 24
+        },
+        "T_waist": {
+          "recovered": false,
+          "count": 72
+        },
+        "P_waist": {
+          "recovered": true,
+          "previous_group_count": 0,
+          "boundary_count": 28,
+          "distance_to_reference": 0.009151090918269232,
+          "inserted": 44,
+          "count": 72
+        },
+        "T_wrist_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "GL_wrist_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "T_wrist_r": {
+          "recovered": false,
+          "count": 64
+        },
+        "GR_wrist_r": {
+          "recovered": false,
+          "count": 64
+        },
+        "P_ankle_l": {
+          "recovered": false,
+          "count": 64
+        },
+        "SL_ankle_l": {
+          "recovered": true,
+          "previous_group_count": 0,
+          "boundary_count": 16,
+          "distance_to_reference": 0.012456853148553266,
+          "inserted": 48,
+          "count": 64
+        },
+        "P_ankle_r": {
+          "recovered": true,
+          "previous_group_count": 0,
+          "boundary_count": 15,
+          "distance_to_reference": 0.012734688535933781,
+          "inserted": 49,
+          "count": 64
+        },
+        "SR_ankle_r": {
+          "recovered": false,
+          "count": 64
+        }
+      },
+      "outputs": [
+        {
+          "file": "久经沙场_H_头部.fbx",
+          "bytes": 458892,
+          "vertices": 4098,
+          "polygons": 4668,
+          "armature": "久经沙场绑定",
+          "slot": "H",
+          "seams": [
+            {
+              "role": 1,
+              "group": "上中_上",
+              "count": 24
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_T_上衣.fbx",
+          "bytes": 263324,
+          "vertices": 1391,
+          "polygons": 1446,
+          "armature": "久经沙场绑定",
+          "slot": "T",
+          "seams": [
+            {
+              "role": 2,
+              "group": "上中_中",
+              "count": 24
+            },
+            {
+              "role": 3,
+              "group": "中下_中",
+              "count": 72
+            },
+            {
+              "role": 5,
+              "group": "手左_上衣",
+              "count": 64
+            },
+            {
+              "role": 7,
+              "group": "手右_上衣",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_GL_左手套.fbx",
+          "bytes": 215804,
+          "vertices": 854,
+          "polygons": 894,
+          "armature": "久经沙场绑定",
+          "slot": "GL",
+          "seams": [
+            {
+              "role": 6,
+              "group": "手左_手",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_GR_右手套.fbx",
+          "bytes": 217500,
+          "vertices": 853,
+          "polygons": 894,
+          "armature": "久经沙场绑定",
+          "slot": "GR",
+          "seams": [
+            {
+              "role": 8,
+              "group": "手右_手",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_P_裤子.fbx",
+          "bytes": 282156,
+          "vertices": 1518,
+          "polygons": 1727,
+          "armature": "久经沙场绑定",
+          "slot": "P",
+          "seams": [
+            {
+              "role": 4,
+              "group": "中下_下",
+              "count": 72
+            },
+            {
+              "role": 9,
+              "group": "脚踝左_裤子",
+              "count": 64
+            },
+            {
+              "role": 11,
+              "group": "脚踝右_裤子",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_SL_左鞋.fbx",
+          "bytes": 259484,
+          "vertices": 1294,
+          "polygons": 1400,
+          "armature": "久经沙场绑定",
+          "slot": "SL",
+          "seams": [
+            {
+              "role": 10,
+              "group": "脚踝左_鞋子",
+              "count": 64
+            }
+          ]
+        },
+        {
+          "file": "久经沙场_SR_右鞋.fbx",
+          "bytes": 259436,
+          "vertices": 1294,
+          "polygons": 1405,
+          "armature": "久经沙场绑定",
+          "slot": "SR",
+          "seams": [
+            {
+              "role": 12,
+              "group": "脚踝右_鞋子",
+              "count": 64
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

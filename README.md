@@ -2,18 +2,19 @@
 
 面向 Unity 2022.3 LTS 的模块化角色换装系统。当前主线采用五个逻辑槽位、七个物理组件以及一套主体 Mixamo/Humanoid 骨架。
 
-最近更新时间：`2026-09-08 15:10（Asia/Shanghai）`
+最近更新时间：`2026-09-10（Asia/Shanghai）`
 
 ## 当前正式版本
 
 | 模块 | 版本 | 状态 |
 |---|---:|---|
-| Blender 切割与点数插件 | 1.0.1 | 已通过 Blender 3.6.23 回归测试 |
-| Unity 接缝适配算法 | 1.1.0 | 已通过 `My projec` 编译测试，0 错误 |
+| Blender 切割与点数插件 | 2.0.1 | 已通过 Blender 3.6.23、14 部件结构验证 |
+| Unity 接缝适配算法 | DDDDD BindPose 统一版 | 已通过四组真实运行截图 |
 | 物理换装结构 | 七组件 | 当前主线 |
 
 最近功能提交：
 
+- `a6861bc`：DDDDD 完整绑骨模型索引迁移并导出七组件
 - `2457568`：Unity 接缝循环偏移与反向匹配
 - `48f12c8`：修复真实服装网格的接缝补点
 - `f09fe4f`：新增只负责切割与点数的 Blender 插件
@@ -42,7 +43,7 @@ SR 右鞋
 
 - 颈部：`Neck24`
 - 腰部：`Waist72`
-- 左右手腕：各 `Wrist40`
+- 左右手腕：各 `Wrist64`
 - 左右脚踝：各 `Ankle64`
 - 接缝身份写入 UV2：X 为 Role，Y 为循环 ID
 - FBX 导入缩放为 1，运行时根节点保持 `Vector3.one`
@@ -77,13 +78,16 @@ Assets/CCCCC_FiveSlot/
     当前运行时核心、界面及测试脚本
 
 Assets/CCCCC_SevenSlot_Experiment/
-    七物理组件资源、场景、构建流程和验证资料
+    上一代七组件实验，保留回溯
+
+Assets/DDDDD/
+    当前两套真实服装、七组件运行时、C 键界面与测试场景
 
 bl插件/源码与安装包/seam_cut_count_only/
-    Blender 插件 1.0.1 源码
+    Blender 插件 2.0.1 源码与 DDDDD 自动验证工具
 
-bl插件/源码与安装包/seam_cut_count_only_v1.0.1.zip
-    Blender 3.6 安装包
+BlenderSamples/DDDDD_七组件五槽位_2026-09-10/
+    本轮最终 Blender 处理文件
 
 Documentation/
     算法、工作流及迁移文档
@@ -95,7 +99,7 @@ Documentation/
 测试场景：
 
 ```text
-Assets/CCCCC_SevenSlot_Experiment/Scenes/七物理部件换装实验.unity
+Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity
 ```
 
 进入 Play Mode 后按 `C` 打开换装面板。测试地面对象不得删除，否则角色会掉落，影响换装验证。
@@ -105,6 +109,7 @@ Assets/CCCCC_SevenSlot_Experiment/Scenes/七物理部件换装实验.unity
 ```text
 七个组件输入
 → 映射到主体 Mixamo 骨架
+→ 通过来源 BindPose 转换到主体目标 BindPose
 → 读取 UV2 Role/ID
 → 循环偏移与正反向匹配
 → 骨骼/接缝坐标架刚体定位
@@ -124,14 +129,15 @@ Assets/CCCCC_SevenSlot_Experiment/Scenes/七物理部件换装实验.unity
 
 ## 验证状态
 
-- Blender 3.6.23：合成边界 8→12 点，通过。
-- 真实久经沙场左手套：40→44 点，通过。
+- Blender 3.6.23：14/14 七组件对象检查通过。
+- 六组边界环均闭合；颈 24、腰 72、四肢接口各 64 点。
+- UV2 Role/ID 连续且唯一，未蒙皮顶点与异常权重点均为 0。
 - 补点过程中旧顶点最大位移：`0.0`。
-- 内部闭合环切割：正确生成两个组件。
-- `My projec` 的 `Assembly-CSharp.csproj`：0 个编译错误。
+- Unity 实际运行：`11111`、`22222`、`12121`、`22212` 通过截图检查。
+- 第二套模型已使用完整来源 BindPose → 目标 BindPose 转换，未再出现四肢拉长或坍塌。
 - Unity2 未参与本轮修改。
 
-实际场景仍应重点回归：`11111`、`22222`、`12121`、`21212`，并检查左右手腕、左右脚踝及大幅度动画。
+全 32 组合批测已具备入口，但在 2026-09-10 的后续执行中被 Unity Editor 许可证失效窗口阻断；恢复许可证后继续。
 
 ## 更新与提交管理规则
 

@@ -1,4 +1,4 @@
-# Seam Cut & Count Only 2.0.0
+# Seam Cut & Count Only 2.0.1
 
 Blender 3.6 插件。它只负责：
 
@@ -29,4 +29,12 @@ Blender 3.6 插件。它只负责：
 
 导出前会验证 `MODSEAM_ID` 确实位于 UV 索引 1（Unity UV2）。如果模型没有基础 UV，或者已经有多个 UV 层却没有该层，插件会停止并保护原数据，不会擅自覆盖或重排 UV。
 
-`2.0.0` 是“真实选中边驱动”工作流的首个正式主版本。1.x 固定模板时期的发布包仅用于历史回溯，不应继续用于生产模型。
+`2.0.0` 是“真实选中边驱动”工作流的首个正式主版本。`2.0.1` 增加边界 n-gon 安全细分、DDDDD 同拓扑索引迁移构建器，以及 Blender 3.6 的七组件结构/六接缝分析工具。1.x 固定模板时期的发布包仅用于历史回溯，不应继续用于生产模型。
+
+## DDDDD 工具
+
+`tools/build_ddddd_seven_parts.py`：把完整无绑定模型的人工顶点组按同拓扑顶点索引迁移到完整蒙皮模型，补点、分件并导出 14 个 FBX。
+
+`tools/validate_ddddd_blend.py`：检查 14 个部件的 Armature、骨骼权重、有限顶点坐标、UV2 Role/ID 和闭合边界。
+
+`tools/analyze_ddddd_seams.py`：计算两套服装各六组接缝的中心距离、直接 ID 误差和最佳循环重映射误差。
