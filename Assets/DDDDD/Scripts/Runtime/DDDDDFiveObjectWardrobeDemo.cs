@@ -24,17 +24,27 @@ namespace DDDDD.Wardrobe
         [SerializeField] Outfit initial = new Outfit { displayName = "初始" };
         [SerializeField] Outfit veteran = new Outfit { displayName = "久经沙场" };
         [SerializeField] bool applyOnStart = true;
+        [SerializeField] RuntimeAnimatorController animatorController;
+        [SerializeField] KeyCode toggleKey = KeyCode.C;
+        [SerializeField] bool panelVisible;
 
         GameObject current;
         string currentCode = "未应用";
         string status = "等待应用";
+        int pendingBody = 1;
+        int pendingGloveLeft = 1;
+        int pendingGloveRight = 1;
+        int pendingShoeLeft = 1;
+        int pendingShoeRight = 1;
         readonly Dictionary<string, SkinnedMeshRenderer> activeRenderers =
             new Dictionary<string, SkinnedMeshRenderer>(StringComparer.Ordinal);
 
-        public void Configure(GameObject initialBody, GameObject initialLeftHand, GameObject initialRightHand,
+        public void Configure(GameObject initialBody, GameObject initialLeftHand,
+            GameObject initialRightHand,
             GameObject initialLeftShoe, GameObject initialRightShoe, GameObject veteranBody,
             GameObject veteranLeftHand, GameObject veteranRightHand, GameObject veteranLeftShoe,
-            GameObject veteranRightShoe, Material initialMaterial, Material veteranMaterial)
+            GameObject veteranRightShoe, Material initialMaterial, Material veteranMaterial,
+            RuntimeAnimatorController locomotionController)
         {
             initial = new Outfit
             {
@@ -56,6 +66,7 @@ namespace DDDDD.Wardrobe
                 shoeRight = veteranRightShoe,
                 material = veteranMaterial,
             };
+            animatorController = locomotionController;
         }
 
         void Start()
@@ -65,49 +76,145 @@ namespace DDDDD.Wardrobe
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Alpha1)) Apply(1, 1);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) Apply(2, 2);
-            if (Input.GetKeyDown(KeyCode.Alpha3)) Apply(1, 2);
-            if (Input.GetKeyDown(KeyCode.Alpha4)) Apply(2, 1);
+            if (Input.GetKeyDown(toggleKey)) panelVisible = !panelVisible;
+            if (!panelVisible) return;
+            if (Input.GetKeyDown(KeyCode.F1)) TogglePending(ref pendingBody);
+            if (Input.GetKeyDown(KeyCode.F2)) TogglePending(ref pendingGloveLeft);
+            if (Input.GetKeyDown(KeyCode.F3)) TogglePending(ref pendingGloveRight);
+            if (Input.GetKeyDown(KeyCode.F4)) TogglePending(ref pendingShoeLeft);
+            if (Input.GetKeyDown(KeyCode.F5)) TogglePending(ref pendingShoeRight);
+            if (Input.GetKeyDown(KeyCode.Alpha1)) SelectPreset(1, 1, 1, 1, 1);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPreset(2, 2, 2, 2, 2);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPreset(1, 2, 2, 2, 2);
+            if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPreset(2, 1, 1, 1, 1);
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                ApplyPending();
         }
 
         public void Apply(int bodyStyle, int limbStyle)
         {
-            Outfit bodyOutfit = bodyStyle == 1 ? initial : veteran;
-            Outfit limbOutfit = limbStyle == 1 ? initial : veteran;
+            Apply(bodyStyle, limbStyle, limbStyle, limbStyle, limbStyle);
+        }
+
+        public void Apply(int bodyStyle, int gloveLeftStyle, int gloveRightStyle,
+            int shoeLeftStyle, int shoeRightStyle)
+        {
+            pendingBody = bodyStyle;
+            pendingGloveLeft = gloveLeftStyle;
+            pendingGloveRight = gloveRightStyle;
+            pendingShoeLeft = shoeLeftStyle;
+            pendingShoeRight = shoeRightStyle;
+            Outfit bodyOutfit = GetOutfit(bodyStyle);
+            Outfit gloveLeftOutfit = GetOutfit(gloveLeftStyle);
+            Outfit gloveRightOutfit = GetOutfit(gloveRightStyle);
+            Outfit shoeLeftOutfit = GetOutfit(shoeLeftStyle);
+            Outfit shoeRightOutfit = GetOutfit(shoeRightStyle);
             Validate(bodyOutfit);
-            Validate(limbOutfit);
+            Validate(gloveLeftOutfit);
+            Validate(gloveRightOutfit);
+            Validate(shoeLeftOutfit);
+            Validate(shoeRightOutfit);
 
             if (current != null) Destroy(current);
             activeRenderers.Clear();
 
-            current = Instantiate(bodyOutfit.body, transform);
-            current.name = $"DDDDD_应用结果_{bodyStyle}{limbStyle}";
+            // The initial BODY is the one stable animation skeleton.  Every selected
+            // visual mesh is converted from its own FBX bind space into this skeleton.
+            current = Instantiate(initial.body, transform);
+            current.name = $"DDDDD_应用结果_{bodyStyle}{gloveLeftStyle}{gloveRightStyle}{shoeLeftStyle}{shoeRightStyle}";
             current.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             current.transform.localScale = Vector3.one;
             current.SetActive(false);
 
-            SkinnedMeshRenderer bodyRenderer = FindSingleRenderer(current, bodyOutfit.body.name);
-            ApplyMaterial(bodyRenderer, bodyOutfit.material);
-            activeRenderers.Add("BODY", bodyRenderer);
+            foreach (SkinnedMeshRenderer oldRenderer in current.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                oldRenderer.enabled = false;
             Dictionary<string, Transform> targetBones = BuildBoneMap(current);
+            if (!targetBones.TryGetValue("hips", out Transform targetHips))
+                throw new InvalidOperationException("DDDDD BODY 骨架缺少 Hips。");
+            GameObject partsContainer = new GameObject("DDDDD_RuntimeParts");
+            partsContainer.transform.SetParent(current.transform, false);
+            SkinnedMeshRenderer bodyRenderer = CreatePartRenderer(bodyOutfit.body, "BODY",
+                partsContainer.transform, targetBones, targetHips, bodyOutfit.material);
+            activeRenderers.Add("BODY", bodyRenderer);
 
-            AttachPart(limbOutfit.gloveLeft, "GL", current.transform, targetBones, bodyRenderer, 5, 6, limbOutfit.material);
-            AttachPart(limbOutfit.gloveRight, "GR", current.transform, targetBones, bodyRenderer, 7, 8, limbOutfit.material);
-            AttachPart(limbOutfit.shoeLeft, "SL", current.transform, targetBones, bodyRenderer, 9, 10, limbOutfit.material);
-            AttachPart(limbOutfit.shoeRight, "SR", current.transform, targetBones, bodyRenderer, 11, 12, limbOutfit.material);
+            AttachPart(gloveLeftOutfit.gloveLeft, "GL", partsContainer.transform, targetBones, targetHips,
+                bodyRenderer, 5, 6, gloveLeftOutfit.material);
+            AttachPart(gloveRightOutfit.gloveRight, "GR", partsContainer.transform, targetBones, targetHips,
+                bodyRenderer, 7, 8, gloveRightOutfit.material);
+            AttachPart(shoeLeftOutfit.shoeLeft, "SL", partsContainer.transform, targetBones, targetHips,
+                bodyRenderer, 9, 10, shoeLeftOutfit.material);
+            AttachPart(shoeRightOutfit.shoeRight, "SR", partsContainer.transform, targetBones, targetHips,
+                bodyRenderer, 11, 12, shoeRightOutfit.material);
 
-            foreach (Animator animator in current.GetComponentsInChildren<Animator>(true))
+            SkinnedMeshRenderer combined = CombineParts(current,
+                new[] { activeRenderers["BODY"], activeRenderers["GL"], activeRenderers["GR"],
+                    activeRenderers["SL"], activeRenderers["SR"] }, targetHips);
+
+            Animator[] animators = current.GetComponentsInChildren<Animator>(true);
+            if (animators.Length == 0) animators = new[] { current.AddComponent<Animator>() };
+            foreach (Animator animator in animators)
+            {
                 animator.applyRootMotion = false;
+                if (animatorController != null) animator.runtimeAnimatorController = animatorController;
+            }
             current.SetActive(true);
-            currentCode = $"主体{bodyStyle} / 手脚{limbStyle}";
+            GetComponentInParent<DDDDDPlayerController>()?.RefreshAnimator(current);
+            currentCode = $"{bodyStyle}{gloveLeftStyle}{gloveRightStyle}{shoeLeftStyle}{shoeRightStyle}";
             status = $"已应用 {currentCode}；5 个蒙皮对象共用主体骨架，已重建 BindPose 并按接缝环对齐。";
-            Debug.Log("DDDDD_APPLY_PASS " + status);
+            Animator activeAnimator = current.GetComponentInChildren<Animator>(true);
+            string avatarState = activeAnimator != null && activeAnimator.avatar != null
+                ? $"avatarValid={activeAnimator.avatar.isValid}, avatarHuman={activeAnimator.avatar.isHuman}, controller={(activeAnimator.runtimeAnimatorController != null)}"
+                : "animator/avatar missing";
+            Debug.Log($"DDDDD_APPLY_PASS {status} combinedBounds={combined.sharedMesh.bounds.size} {avatarState}");
         }
 
+        Outfit GetOutfit(int style)
+        {
+            if (style == 1) return initial;
+            if (style == 2) return veteran;
+            throw new ArgumentOutOfRangeException(nameof(style), style, "DDDDD 款式编号只能是 1 或 2。");
+        }
+
+        static void TogglePending(ref int value)
+        {
+            value = value == 1 ? 2 : 1;
+        }
+
+        void SelectPreset(int body, int gloveLeft, int gloveRight, int shoeLeft, int shoeRight)
+        {
+            pendingBody = body;
+            pendingGloveLeft = gloveLeft;
+            pendingGloveRight = gloveRight;
+            pendingShoeLeft = shoeLeft;
+            pendingShoeRight = shoeRight;
+            status = $"待应用 {PendingCode()}";
+        }
+
+        void ApplyPending()
+        {
+            Apply(pendingBody, pendingGloveLeft, pendingGloveRight, pendingShoeLeft, pendingShoeRight);
+        }
+
+        string PendingCode() =>
+            $"{pendingBody}{pendingGloveLeft}{pendingGloveRight}{pendingShoeLeft}{pendingShoeRight}";
+
         void AttachPart(GameObject sourcePrefab, string slot, Transform destination,
-            Dictionary<string, Transform> targetBones, SkinnedMeshRenderer bodyRenderer,
+            Dictionary<string, Transform> targetBones, Transform targetHips,
+            SkinnedMeshRenderer bodyRenderer,
             int bodyRole, int partRole, Material material)
+        {
+            SkinnedMeshRenderer renderer = CreatePartRenderer(sourcePrefab, slot, destination,
+                targetBones, targetHips, material);
+            AlignMeshBySeamRing(bodyRenderer, bodyRole, renderer, partRole, slot);
+            SnapSeamRing(bodyRenderer, bodyRole, renderer, partRole, slot);
+            renderer.sharedMesh.RecalculateBounds();
+            renderer.localBounds = renderer.sharedMesh.bounds;
+            activeRenderers.Add(slot, renderer);
+        }
+
+        static SkinnedMeshRenderer CreatePartRenderer(GameObject sourcePrefab, string slot,
+            Transform destination, Dictionary<string, Transform> targetBones,
+            Transform targetHips, Material material)
         {
             GameObject source = Instantiate(sourcePrefab);
             source.SetActive(false);
@@ -134,19 +241,15 @@ namespace DDDDD.Wardrobe
                 Mesh mesh = Instantiate(sourceRenderer.sharedMesh);
                 mesh.name = sourceRenderer.sharedMesh.name + "_DDDDD_TargetSpace";
                 TransformMesh(mesh, sourceToTarget);
+                AdaptUsingBindPoses(mesh, sourceRenderer.sharedMesh.bindposes,
+                    sourceToTarget, rendererObject.transform, remapped);
 
                 var renderer = rendererObject.AddComponent<SkinnedMeshRenderer>();
                 renderer.sharedMesh = mesh;
                 renderer.sharedMaterials = sourceRenderer.sharedMaterials;
                 ApplyMaterial(renderer, material);
                 renderer.bones = remapped;
-                renderer.rootBone = sourceRenderer.rootBone != null &&
-                                    targetBones.TryGetValue(BoneKey(sourceRenderer.rootBone.name), out Transform rootBone)
-                    ? rootBone
-                    : remapped.FirstOrDefault();
-                mesh.bindposes = BuildBindposesFromBody(bodyRenderer, renderer, remapped);
-                AlignMeshBySeamRing(bodyRenderer, bodyRole, renderer, partRole, slot);
-                SnapSeamRing(bodyRenderer, bodyRole, renderer, partRole, slot);
+                renderer.rootBone = targetHips;
                 mesh.RecalculateBounds();
                 renderer.localBounds = mesh.bounds;
                 renderer.quality = sourceRenderer.quality;
@@ -154,7 +257,7 @@ namespace DDDDD.Wardrobe
                 renderer.shadowCastingMode = sourceRenderer.shadowCastingMode;
                 renderer.receiveShadows = sourceRenderer.receiveShadows;
                 renderer.enabled = true;
-                activeRenderers.Add(slot, renderer);
+                return renderer;
             }
             finally
             {
@@ -169,30 +272,221 @@ namespace DDDDD.Wardrobe
                 Mathf.Max(1, renderer.sharedMesh.subMeshCount)).ToArray();
         }
 
-        static Matrix4x4[] BuildBindposesFromBody(SkinnedMeshRenderer body,
-            SkinnedMeshRenderer part, Transform[] mappedBones)
+        static void AdaptToCanonicalRestPose(Mesh mesh, Transform meshTransform,
+            Transform[] sourceBones, Transform[] targetBones)
         {
-            Matrix4x4[] sourceBindposes = body.sharedMesh.bindposes;
-            if (sourceBindposes.Length != body.bones.Length)
-                throw new InvalidOperationException($"BODY 骨骼/BindPose 不一致：{body.bones.Length}/{sourceBindposes.Length}");
-
-            var bodyByBone = new Dictionary<string, Matrix4x4>(StringComparer.OrdinalIgnoreCase);
-            Matrix4x4 bodyToPart = body.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
-            for (int i = 0; i < body.bones.Length; i++)
+            BoneWeight[] weights = mesh.boneWeights;
+            Vector3[] vertices = mesh.vertices;
+            if (weights.Length != vertices.Length || sourceBones.Length != targetBones.Length)
+                throw new InvalidOperationException("DDDDD 静止位适配失败：顶点权重或骨骼数量不一致。");
+            var corrections = new Matrix4x4[sourceBones.Length];
+            var normalCorrections = new Matrix4x4[sourceBones.Length];
+            Matrix4x4 meshToWorld = meshTransform.localToWorldMatrix;
+            Matrix4x4 worldToMesh = meshTransform.worldToLocalMatrix;
+            for (int i = 0; i < corrections.Length; i++)
             {
-                Transform bone = body.bones[i];
-                if (bone == null) continue;
-                bodyByBone[BoneKey(bone.name)] = sourceBindposes[i] * bodyToPart;
+                Matrix4x4 sourceRest = Matrix4x4.TRS(sourceBones[i].position,
+                    sourceBones[i].rotation, Vector3.one);
+                Matrix4x4 targetRest = Matrix4x4.TRS(targetBones[i].position,
+                    targetBones[i].rotation, Vector3.one);
+                corrections[i] = worldToMesh * targetRest * sourceRest.inverse * meshToWorld;
+                normalCorrections[i] = corrections[i].inverse.transpose;
+            }
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                BoneWeight weight = weights[i];
+                float total = WeightSum(weight);
+                if (total <= 1e-8f) throw new InvalidOperationException($"DDDDD 顶点 {i} 没有有效骨骼权重。");
+                Vector3 original = vertices[i];
+                vertices[i] = WeightedPoint(original, weight, corrections) / total;
+                if (normals.Length == vertices.Length)
+                    normals[i] = (WeightedVector(normals[i], weight, normalCorrections) / total).normalized;
+                if (tangents.Length == vertices.Length)
+                {
+                    Vector3 tangent = (WeightedVector(new Vector3(tangents[i].x,
+                        tangents[i].y, tangents[i].z), weight, normalCorrections) / total).normalized;
+                    tangents[i] = new Vector4(tangent.x, tangent.y, tangent.z, tangents[i].w);
+                }
+            }
+            mesh.vertices = vertices;
+            if (normals.Length == vertices.Length) mesh.normals = normals;
+            if (tangents.Length == vertices.Length) mesh.tangents = tangents;
+        }
+
+        static void AdaptUsingBindPoses(Mesh mesh, Matrix4x4[] sourceBindposes,
+            Matrix4x4 sourceToTarget, Transform meshTransform, Transform[] targetBones)
+        {
+            BoneWeight[] weights = mesh.boneWeights;
+            Vector3[] vertices = mesh.vertices;
+            if (sourceBindposes.Length != targetBones.Length || weights.Length != vertices.Length)
+                throw new InvalidOperationException("DDDDD BindPose 适配输入不一致。");
+
+            Matrix4x4 bakedToSource = sourceToTarget.inverse;
+            var corrections = new Matrix4x4[targetBones.Length];
+            var normalCorrections = new Matrix4x4[targetBones.Length];
+            for (int i = 0; i < targetBones.Length; i++)
+            {
+                Matrix4x4 targetBindpose = targetBones[i].worldToLocalMatrix *
+                                           meshTransform.localToWorldMatrix;
+                corrections[i] = targetBindpose.inverse * sourceBindposes[i] * bakedToSource;
+                normalCorrections[i] = corrections[i].inverse.transpose;
             }
 
-            var result = new Matrix4x4[mappedBones.Length];
-            for (int i = 0; i < mappedBones.Length; i++)
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            for (int i = 0; i < vertices.Length; i++)
             {
-                string key = BoneKey(mappedBones[i].name);
-                if (!bodyByBone.TryGetValue(key, out result[i]))
-                    throw new InvalidOperationException("BODY BindPose 缺少骨骼：" + mappedBones[i].name);
+                BoneWeight weight = weights[i];
+                float total = WeightSum(weight);
+                if (total <= 1e-8f)
+                    throw new InvalidOperationException($"DDDDD 顶点 {i} 没有有效骨骼权重。");
+                vertices[i] = WeightedPoint(vertices[i], weight, corrections) / total;
+                if (normals.Length == vertices.Length)
+                    normals[i] = (WeightedVector(normals[i], weight, normalCorrections) / total).normalized;
+                if (tangents.Length == vertices.Length)
+                {
+                    Vector3 tangent = (WeightedVector(new Vector3(tangents[i].x,
+                        tangents[i].y, tangents[i].z), weight, normalCorrections) / total).normalized;
+                    tangents[i] = new Vector4(tangent.x, tangent.y, tangent.z, tangents[i].w);
+                }
             }
+            mesh.vertices = vertices;
+            if (normals.Length == vertices.Length) mesh.normals = normals;
+            if (tangents.Length == vertices.Length) mesh.tangents = tangents;
+        }
+
+        static float WeightSum(BoneWeight weight) =>
+            weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3;
+
+        static Vector3 WeightedPoint(Vector3 value, BoneWeight weight, Matrix4x4[] matrices) =>
+            matrices[weight.boneIndex0].MultiplyPoint3x4(value) * weight.weight0 +
+            matrices[weight.boneIndex1].MultiplyPoint3x4(value) * weight.weight1 +
+            matrices[weight.boneIndex2].MultiplyPoint3x4(value) * weight.weight2 +
+            matrices[weight.boneIndex3].MultiplyPoint3x4(value) * weight.weight3;
+
+        static Vector3 WeightedVector(Vector3 value, BoneWeight weight, Matrix4x4[] matrices) =>
+            matrices[weight.boneIndex0].MultiplyVector(value) * weight.weight0 +
+            matrices[weight.boneIndex1].MultiplyVector(value) * weight.weight1 +
+            matrices[weight.boneIndex2].MultiplyVector(value) * weight.weight2 +
+            matrices[weight.boneIndex3].MultiplyVector(value) * weight.weight3;
+
+        static SkinnedMeshRenderer CombineParts(GameObject root,
+            SkinnedMeshRenderer[] renderers, Transform hips)
+        {
+            GameObject node = new GameObject("DDDDD_CombinedCharacterMesh");
+            // Never inherit an FBX renderer parent's reciprocal 0.01/100 scale.
+            // The combined renderer lives directly under the runtime character root;
+            // every source renderer matrix is baked into this identity model space.
+            node.transform.SetParent(root.transform, false);
+            node.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            node.transform.localScale = Vector3.one;
+
+            var bones = new List<Transform>();
+            var boneMap = new Dictionary<Transform, int>();
+            foreach (SkinnedMeshRenderer renderer in renderers)
+            foreach (Transform bone in renderer.bones)
+                if (bone != null && !boneMap.ContainsKey(bone))
+                {
+                    boneMap.Add(bone, bones.Count);
+                    bones.Add(bone);
+                }
+
+            int total = renderers.Sum(value => value.sharedMesh.vertexCount);
+            int cursor = 0;
+            var vertices = new Vector3[total];
+            var normals = new Vector3[total];
+            var tangents = new Vector4[total];
+            var colors = new Color[total];
+            var weights = new BoneWeight[total];
+            var uvs = Enumerable.Range(0, 4).Select(_ => new Vector2[total]).ToArray();
+            var triangles = new List<int[]>();
+            var materials = new List<Material>();
+
+            foreach (SkinnedMeshRenderer renderer in renderers)
+            {
+                Mesh mesh = renderer.sharedMesh;
+                int offset = cursor;
+                Matrix4x4 positionMatrix = node.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+                Matrix4x4 normalMatrix = positionMatrix.inverse.transpose;
+                Vector3[] sourceVertices = mesh.vertices;
+                Vector3[] sourceNormals = mesh.normals;
+                Vector4[] sourceTangents = mesh.tangents;
+                Color[] sourceColors = mesh.colors;
+                BoneWeight[] sourceWeights = mesh.boneWeights;
+                var sourceUvs = new Vector2[4][];
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    var list = new List<Vector2>();
+                    mesh.GetUVs(channel, list);
+                    sourceUvs[channel] = list.Count == mesh.vertexCount ? list.ToArray() : new Vector2[mesh.vertexCount];
+                }
+                for (int i = 0; i < mesh.vertexCount; i++, cursor++)
+                {
+                    vertices[cursor] = positionMatrix.MultiplyPoint3x4(sourceVertices[i]);
+                    normals[cursor] = sourceNormals.Length == mesh.vertexCount
+                        ? normalMatrix.MultiplyVector(sourceNormals[i]).normalized : Vector3.up;
+                    if (sourceTangents.Length == mesh.vertexCount)
+                    {
+                        Vector3 tangent = normalMatrix.MultiplyVector(new Vector3(sourceTangents[i].x,
+                            sourceTangents[i].y, sourceTangents[i].z)).normalized;
+                        tangents[cursor] = new Vector4(tangent.x, tangent.y, tangent.z, sourceTangents[i].w);
+                    }
+                    else tangents[cursor] = new Vector4(1f, 0f, 0f, 1f);
+                    colors[cursor] = sourceColors.Length == mesh.vertexCount ? sourceColors[i] : Color.white;
+                    for (int channel = 0; channel < 4; channel++) uvs[channel][cursor] = sourceUvs[channel][i];
+                    weights[cursor] = RemapWeight(sourceWeights[i], renderer.bones, boneMap);
+                }
+                for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                {
+                    triangles.Add(mesh.GetTriangles(subMesh).Select(value => value + offset).ToArray());
+                    materials.Add(subMesh < renderer.sharedMaterials.Length
+                        ? renderer.sharedMaterials[subMesh] : null);
+                }
+            }
+
+            Transform[] destinationBones = bones.ToArray();
+            var combinedMesh = new Mesh
+            {
+                name = root.name + "_DDDDD_Combined",
+                indexFormat = total > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                vertices = vertices,
+                normals = normals,
+                tangents = tangents,
+                colors = colors,
+                boneWeights = weights,
+                bindposes = destinationBones.Select(bone =>
+                    bone.worldToLocalMatrix * node.transform.localToWorldMatrix).ToArray(),
+                subMeshCount = triangles.Count,
+            };
+            for (int channel = 0; channel < 4; channel++)
+                combinedMesh.SetUVs(channel, uvs[channel].ToList());
+            for (int subMesh = 0; subMesh < triangles.Count; subMesh++)
+                combinedMesh.SetTriangles(triangles[subMesh], subMesh, false);
+            combinedMesh.RecalculateBounds();
+
+            var result = node.AddComponent<SkinnedMeshRenderer>();
+            result.sharedMesh = combinedMesh;
+            result.sharedMaterials = materials.ToArray();
+            result.bones = destinationBones;
+            result.rootBone = hips;
+            result.localBounds = combinedMesh.bounds;
+            result.updateWhenOffscreen = true;
+            foreach (SkinnedMeshRenderer renderer in renderers) renderer.enabled = false;
             return result;
+        }
+
+        static BoneWeight RemapWeight(BoneWeight source, Transform[] sourceBones,
+            Dictionary<Transform, int> destination)
+        {
+            return new BoneWeight
+            {
+                boneIndex0 = destination[sourceBones[source.boneIndex0]], weight0 = source.weight0,
+                boneIndex1 = destination[sourceBones[source.boneIndex1]], weight1 = source.weight1,
+                boneIndex2 = destination[sourceBones[source.boneIndex2]], weight2 = source.weight2,
+                boneIndex3 = destination[sourceBones[source.boneIndex3]], weight3 = source.weight3,
+            };
         }
 
         static void TransformMesh(Mesh mesh, Matrix4x4 matrix)
@@ -468,17 +762,56 @@ namespace DDDDD.Wardrobe
 
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(18, 18, 650, 150), GUI.skin.box);
-            GUILayout.Label("DDDDD 五对象接缝应用测试（当前阶段）");
-            GUILayout.Label("1：全套初始　2：全套久经沙场　3：初始主体＋久经沙场手脚　4：久经沙场主体＋初始手脚");
+            if (!panelVisible)
+            {
+                GUILayout.BeginArea(new Rect(18, 18, 250, 34), GUI.skin.box);
+                GUILayout.Label("按 C 打开 DDDDD 换装面板");
+                GUILayout.EndArea();
+                return;
+            }
+
+            GUILayout.BeginArea(new Rect(18, 18, 500, 390), "DDDDD 手动换装系统", GUI.skin.window);
+            GUILayout.Label("C：关闭面板　WASD：移动　Shift：奔跑　Space：跳跃　Q/E：相机缩放");
+            GUILayout.Label("F1–F5：依次切换五个对象　Enter：应用当前选择");
+            GUILayout.Label("数字 1–4：载入快捷搭配（载入后仍需点击应用或按 Enter）");
             GUILayout.Label(status.Replace("接缝最大距离", "接缝几何近邻最大距离"));
+            GUILayout.Space(6f);
+            int oldBody = pendingBody;
+            int oldGloveLeft = pendingGloveLeft;
+            int oldGloveRight = pendingGloveRight;
+            int oldShoeLeft = pendingShoeLeft;
+            int oldShoeRight = pendingShoeRight;
+            pendingBody = DrawStyle("主体", pendingBody);
+            pendingGloveLeft = DrawStyle("左手", pendingGloveLeft);
+            pendingGloveRight = DrawStyle("右手", pendingGloveRight);
+            pendingShoeLeft = DrawStyle("左鞋", pendingShoeLeft);
+            pendingShoeRight = DrawStyle("右鞋", pendingShoeRight);
+            if (oldBody != pendingBody || oldGloveLeft != pendingGloveLeft ||
+                oldGloveRight != pendingGloveRight || oldShoeLeft != pendingShoeLeft ||
+                oldShoeRight != pendingShoeRight)
+                status = $"待应用 {PendingCode()}";
+            GUILayout.Space(6f);
+            GUI.backgroundColor = new Color(.35f, .8f, .45f);
+            if (GUILayout.Button($"应用当前选择：{PendingCode()}", GUILayout.Height(36f))) ApplyPending();
+            GUI.backgroundColor = Color.white;
+            GUILayout.Label("快捷搭配：");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("1 初始")) Apply(1, 1);
-            if (GUILayout.Button("2 久经沙场")) Apply(2, 2);
-            if (GUILayout.Button("3 交叉 A")) Apply(1, 2);
-            if (GUILayout.Button("4 交叉 B")) Apply(2, 1);
+            if (GUILayout.Button("1 初始")) SelectPreset(1, 1, 1, 1, 1);
+            if (GUILayout.Button("2 久经沙场")) SelectPreset(2, 2, 2, 2, 2);
+            if (GUILayout.Button("3 交叉 A")) SelectPreset(1, 2, 2, 2, 2);
+            if (GUILayout.Button("4 交叉 B")) SelectPreset(2, 1, 1, 1, 1);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
+        }
+
+        static int DrawStyle(string label, int selected)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(60f));
+            int result = GUILayout.SelectionGrid(Mathf.Clamp(selected, 1, 2) - 1,
+                new[] { "初始", "久经沙场" }, 2);
+            GUILayout.EndHorizontal();
+            return result + 1;
         }
     }
 }

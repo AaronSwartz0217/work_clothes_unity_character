@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using DDDDD.Wardrobe;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,6 +18,8 @@ namespace DDDDD.Wardrobe.Editor
         const string ScenePath = SceneFolder + "/DDDDD_五对象接缝应用测试.unity";
         const string Marker = Root + "/Build.once";
         const string RunMarker = Root + "/Run.once";
+        const string ManualTestMarker = Root + "/Manual12121.once";
+        const string LocomotionController = "Assets/CCCCC/CharacterController/SimpleLocomotion.controller";
 
         [InitializeOnLoadMethod]
         static void InstallWatcher()
@@ -27,6 +30,12 @@ namespace DDDDD.Wardrobe.Editor
 
         static void Watch()
         {
+            if (File.Exists(Absolute(ManualTestMarker)) && EditorApplication.isPlaying)
+            {
+                AssetDatabase.DeleteAsset(ManualTestMarker);
+                RunManual12121Test();
+                return;
+            }
             if (File.Exists(Absolute(RunMarker)) && EditorApplication.isPlaying)
             {
                 EditorApplication.isPlaying = false;
@@ -63,15 +72,24 @@ namespace DDDDD.Wardrobe.Editor
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            GameObject controller = new GameObject("DDDDD_换装控制器");
-            var demo = controller.AddComponent<DDDDDFiveObjectWardrobeDemo>();
+            GameObject player = new GameObject("PlayerRoot_DDDDD");
+            CharacterController characterController = player.AddComponent<CharacterController>();
+            characterController.height = 1.5f;
+            characterController.radius = 0.23f;
+            characterController.center = new Vector3(0f, 0.75f, 0f);
+            characterController.stepOffset = 0.3f;
+
+            GameObject visual = new GameObject("CharacterVisual_DDDDD");
+            visual.transform.SetParent(player.transform, false);
+            var demo = visual.AddComponent<DDDDDFiveObjectWardrobeDemo>();
             demo.Configure(
                 Load("初始_BODY_主体"), Load("初始_GL_左手"), Load("初始_GR_右手"),
                 Load("初始_SL_左鞋"), Load("初始_SR_右鞋"),
                 Load("久经沙场_BODY_主体"), Load("久经沙场_GL_左手"), Load("久经沙场_GR_右手"),
                 Load("久经沙场_SL_左鞋"), Load("久经沙场_SR_右鞋"),
                 EnsureMaterial("初始", Root + "/Textures/初始_basecolor.jpg"),
-                EnsureMaterial("久经沙场", Root + "/Textures/久经沙场_basecolor.jpg"));
+                EnsureMaterial("久经沙场", Root + "/Textures/久经沙场_basecolor.jpg"),
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(LocomotionController));
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground_保留地面";
@@ -82,10 +100,12 @@ namespace DDDDD.Wardrobe.Editor
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
             cameraObject.AddComponent<AudioListener>();
-            camera.transform.position = new Vector3(0f, 1.05f, -2.10f);
-            camera.transform.LookAt(new Vector3(0f, 1.05f, 0f));
-            camera.fieldOfView = 38f;
+            camera.fieldOfView = 50f;
             camera.clearFlags = CameraClearFlags.Skybox;
+            var cameraFollow = cameraObject.AddComponent<DDDDDTopDownCameraFollow>();
+            cameraFollow.Configure(player.transform);
+            var movement = player.AddComponent<DDDDDPlayerController>();
+            movement.Configure(camera.transform);
 
             GameObject lightObject = new GameObject("Directional Light");
             Light light = lightObject.AddComponent<Light>();
@@ -98,8 +118,26 @@ namespace DDDDD.Wardrobe.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            Selection.activeGameObject = controller;
+            Selection.activeGameObject = player;
             Debug.Log("DDDDD_BUILD_PASS scene=" + ScenePath);
+        }
+
+        [MenuItem("Tools/DDDDD/运行时测试手动组合 12121")]
+        public static void RunManual12121Test()
+        {
+            if (!EditorApplication.isPlaying)
+            {
+                Debug.LogError("DDDDD_MANUAL_SELECTION_TEST_FAIL 请先进入 Play Mode。");
+                return;
+            }
+            DDDDDFiveObjectWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDFiveObjectWardrobeDemo>();
+            if (demo == null)
+            {
+                Debug.LogError("DDDDD_MANUAL_SELECTION_TEST_FAIL 场景中没有换装组件。");
+                return;
+            }
+            demo.Apply(1, 2, 1, 2, 1);
+            Debug.Log("DDDDD_MANUAL_SELECTION_TEST_PASS code=12121");
         }
 
         static void CleanupOldCaptures()
@@ -121,8 +159,13 @@ namespace DDDDD.Wardrobe.Editor
             if (importer == null) return;
             importer.globalScale = 1f;
             importer.useFileScale = true;
-            importer.animationType = ModelImporterAnimationType.Generic;
+            bool isBody = Path.GetFileNameWithoutExtension(path)
+                .IndexOf("_BODY_", StringComparison.OrdinalIgnoreCase) >= 0;
+            importer.animationType = isBody
+                ? ModelImporterAnimationType.Human
+                : ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            if (isBody) importer.humanDescription = BuildHumanDescription(path);
             importer.importAnimation = false;
             importer.isReadable = true;
             importer.weldVertices = false;
@@ -132,6 +175,69 @@ namespace DDDDD.Wardrobe.Editor
             importer.importTangents = ModelImporterTangents.CalculateMikk;
             importer.preserveHierarchy = true;
             importer.SaveAndReimport();
+        }
+
+        static HumanDescription BuildHumanDescription(string path)
+        {
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(path) ??
+                               throw new InvalidOperationException("无法读取 BODY 骨架：" + path);
+            Transform[] transforms = model.GetComponentsInChildren<Transform>(true);
+            var byKey = new System.Collections.Generic.Dictionary<string, string>(
+                StringComparer.OrdinalIgnoreCase);
+            foreach (Transform value in transforms)
+            {
+                string key = BoneKey(value.name);
+                if (!byKey.ContainsKey(key)) byKey.Add(key, value.name);
+            }
+
+            string[,] map =
+            {
+                { "Hips", "hips" }, { "Spine", "spine" }, { "Chest", "spine1" },
+                { "UpperChest", "spine2" }, { "Neck", "neck" }, { "Head", "head" },
+                { "LeftShoulder", "leftshoulder" }, { "LeftUpperArm", "leftarm" },
+                { "LeftLowerArm", "leftforearm" }, { "LeftHand", "lefthand" },
+                { "RightShoulder", "rightshoulder" }, { "RightUpperArm", "rightarm" },
+                { "RightLowerArm", "rightforearm" }, { "RightHand", "righthand" },
+                { "LeftUpperLeg", "leftupleg" }, { "LeftLowerLeg", "leftleg" },
+                { "LeftFoot", "leftfoot" }, { "LeftToes", "lefttoebase" },
+                { "RightUpperLeg", "rightupleg" }, { "RightLowerLeg", "rightleg" },
+                { "RightFoot", "rightfoot" }, { "RightToes", "righttoebase" },
+                { "Left Eye", "lefteye" }, { "Right Eye", "righteye" }, { "Jaw", "jaw" },
+            };
+            var human = new System.Collections.Generic.List<HumanBone>();
+            for (int i = 0; i < map.GetLength(0); i++)
+            {
+                if (!byKey.TryGetValue(map[i, 1], out string boneName)) continue;
+                human.Add(new HumanBone
+                {
+                    humanName = map[i, 0], boneName = boneName,
+                    limit = new HumanLimit { useDefaultValues = true },
+                });
+            }
+
+            SkeletonBone[] skeleton = transforms.Select(value => new SkeletonBone
+            {
+                name = value.name,
+                position = value.localPosition,
+                rotation = value.localRotation,
+                scale = value.localScale,
+            }).ToArray();
+            return new HumanDescription
+            {
+                human = human.ToArray(), skeleton = skeleton,
+                upperArmTwist = 0.5f, lowerArmTwist = 0.5f,
+                upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                armStretch = 0.05f, legStretch = 0.05f,
+                feetSpacing = 0f, hasTranslationDoF = false,
+            };
+        }
+
+        static string BoneKey(string value)
+        {
+            int colon = value.LastIndexOf(':');
+            if (colon >= 0) value = value.Substring(colon + 1);
+            return new string(value.Where(char.IsLetterOrDigit)
+                .Select(char.ToLowerInvariant).ToArray());
         }
 
         static GameObject Load(string name)
