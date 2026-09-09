@@ -1725,13 +1725,34 @@ namespace DDDDD.Wardrobe
         static void ValidateResult(GameObject root, SkinnedMeshRenderer renderer)
         {
             if (renderer == null || renderer.sharedMesh == null) throw new InvalidOperationException("五槽位结果没有合并网格。");
+            Mesh mesh = renderer.sharedMesh;
             var hierarchy = new HashSet<Transform>(root.GetComponentsInChildren<Transform>(true));
             int nullBones = renderer.bones.Count(value => value == null);
             int externalBones = renderer.bones.Count(value => value != null && !hierarchy.Contains(value));
             if (nullBones != 0 || externalBones != 0)
                 throw new InvalidOperationException($"五槽位结果骨骼引用异常：null={nullBones}，external={externalBones}。");
-            if (renderer.bones.Length != renderer.sharedMesh.bindposes.Length)
-                throw new InvalidOperationException($"骨骼/BindPose 不一致：{renderer.bones.Length}/{renderer.sharedMesh.bindposes.Length}。");
+            if (renderer.bones.Length != mesh.bindposes.Length)
+                throw new InvalidOperationException($"骨骼/BindPose 不一致：{renderer.bones.Length}/{mesh.bindposes.Length}。");
+            for (int index = 0; index < mesh.bindposes.Length; index++)
+                if (!Finite(mesh.bindposes[index]))
+                    throw new InvalidOperationException($"最终 BindPose {index} 包含非有限值。");
+            Vector3[] vertices = mesh.vertices;
+            BoneWeight[] weights = mesh.boneWeights;
+            if (weights.Length != vertices.Length)
+                throw new InvalidOperationException($"最终权重/顶点数量不一致：{weights.Length}/{vertices.Length}。");
+            for (int index = 0; index < vertices.Length; index++)
+            {
+                if (!Finite(vertices[index]))
+                    throw new InvalidOperationException($"最终顶点 {index} 包含非有限值。");
+                ValidateWeightIndices(weights[index], renderer.bones.Length, index);
+                float total = WeightSum(weights[index]);
+                if (!Finite(total) || Mathf.Abs(total - 1f) > 0.002f)
+                    throw new InvalidOperationException($"最终顶点 {index} 权重和异常：{total:F6}。");
+            }
+            Bounds bounds = mesh.bounds;
+            if (!Finite(bounds.center) || !Finite(bounds.extents) ||
+                bounds.extents.magnitude < 0.20f || bounds.extents.magnitude > 5f)
+                throw new InvalidOperationException($"最终网格 Bounds 异常：center={bounds.center} extents={bounds.extents}。");
             var animator = root.GetComponentInChildren<Animator>(true);
             if (animator == null || animator.avatar == null || !animator.avatar.isValid)
                 throw new InvalidOperationException("五槽位结果 Avatar 无效。");
