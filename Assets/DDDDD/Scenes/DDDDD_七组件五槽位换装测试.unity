@@ -785,12 +785,12 @@ GameObject:
   - component: {fileID: 1290195291}
   - component: {fileID: 1290195290}
   m_Layer: 0
-  m_Name: Tfog_DemoVolume
+  m_Name: DDDDD_DisabledLegacyFogPlaceholder
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1290195290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -798,9 +798,9 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1290195289}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 13d5fa495fdfa1648b431581f3f57d27, type: 3}
+  m_Script: {fileID: 11500000, guid: da9764265ed3e1b4b91106330d6ca9c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   density: 0.85
@@ -839,7 +839,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 0}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

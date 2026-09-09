@@ -40,6 +40,14 @@ Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity
 
 地面 `Ground_保留地面` 不得删除，否则角色会下坠并干扰脚部检查。
 
+当前七组件场景唯一的 DDDDD 外部运行资源依赖是：
+
+```text
+Assets/CCCCC/CharacterController/SimpleLocomotion.controller
+```
+
+它提供 Idle、Run、Jump 等测试动作。雾效、后处理和其他 CCCCC Shader 插件不是换装依赖；七组件场景中的旧 Tfog 演示对象已禁用并解除脚本/材质引用。
+
 ## 输入标准
 
 - 两套服装各 7 个蒙皮 FBX，共 14 个文件。

@@ -182,3 +182,9 @@ No valid Unity Editor license found. Please activate your license.
 - 未修改：Unity2。
 - 未修改：SHADER。
 - 未覆盖：旧 Blender 插件、旧 CCCCC 系统、迁移包与废弃 Unity 插件。
+
+## 场景依赖审计
+
+七组件场景曾混入 `Tfog_DemoVolume`，引用了 `Assets/CCCCC/SHADER/Tfog` 的脚本和材质。该对象与换装无关，现已禁用并解除两项外部引用；下一次使用场景构建器从空场景重建时会被彻底移除。
+
+当前七组件场景唯一保留的 DDDDD 外部运行资源依赖是 `Assets/CCCCC/CharacterController/SimpleLocomotion.controller`，用于 Idle、Run、Jump 等动画测试。它是明确的运动测试依赖，不参与网格分件、BindPose 转换或接缝处理。旧的 `DDDDD_五对象接缝应用测试.unity` 未在本轮修改。
