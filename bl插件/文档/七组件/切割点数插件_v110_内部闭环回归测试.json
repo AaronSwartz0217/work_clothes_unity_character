@@ -1,0 +1,20 @@
+{
+  "plugin_version": [
+    1,
+    1,
+    0
+  ],
+  "fixture": "internal closed triangulated loop with UV and deform weights",
+  "source_count": 16,
+  "target_count": 64,
+  "inserted": 48,
+  "old_vertex_maximum_move": 0.0,
+  "weights_normalized": true,
+  "uv_finite": true,
+  "separated_mesh_count": 2,
+  "seam_count_per_side": [
+    64,
+    64
+  ],
+  "result": "PASS"
+}

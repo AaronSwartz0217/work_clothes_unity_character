@@ -1,10 +1,10 @@
 bl_info = {
     "name": "Seam Cut & Count Only",
     "author": "Codex",
-    "version": (1, 0, 1),
+    "version": (1, 1, 0),
     "blender": (3, 6, 0),
     "location": "3D View > Sidebar > Cut Count",
-    "description": "Mark/cut component seams and increase seam point counts without alignment",
+    "description": "Retopologize a selected real edge loop to a target count, then split without alignment",
     "category": "Mesh",
 }
 
@@ -42,6 +42,16 @@ def require_work_copy(obj):
 
 def role_name(scene):
     return ROLE_NAMES[int(scene.cutcount_role)]
+
+
+def standard_target_for_role(role):
+    if role in (1, 2):
+        return 24
+    if role in (3, 4):
+        return 72
+    # Production rule v1.1: wrists and ankles both use 64.  This avoids
+    # destructive 64 -> 40 decimation on the current uncut source meshes.
+    return 64
 
 
 def ensure_int_attr(mesh, name):
@@ -146,19 +156,23 @@ def refine_group(obj, name, role, target):
         while len(seam) < target:
             candidates = []
             for edge in bm.edges:
-                if edge.verts[0] in seam and edge.verts[1] in seam and len(edge.link_faces) == 1:
+                if (edge.verts[0] in seam and edge.verts[1] in seam and
+                        len(edge.link_faces) in (1, 2)):
                     candidates.append((edge.calc_length(), -min(v.index for v in edge.verts), edge))
             if not candidates:
-                raise RuntimeError("找不到只有一个邻面的接缝边；请确认选择的是组件开放边界")
+                raise RuntimeError("找不到有效接缝边；要求每条边具有 1 个或 2 个邻面")
             _, _, edge = max(candidates, key=lambda item: (item[0], item[1]))
-            a, b = edge.verts; face = edge.link_faces[0]
-            # The destination must be on the next interior row.  Connecting to
-            # another vertex of the seam would create a chord and break Role/Order.
-            opposite = [v for v in face.verts if v not in {a, b} and v not in seam]
-            if not opposite:
-                raise RuntimeError("接缝邻面没有非接缝内部点，无法安全细分")
+            a, b = edge.verts
+            # Record one destination on every side before splitting the edge. For an
+            # internal loop this produces two local cuts, one into each adjacent face.
+            destinations = []
             midpoint = (a.co + b.co) * .5
-            destination = min(opposite, key=lambda v: ((v.co - midpoint).length, v.index))
+            for face in list(edge.link_faces):
+                opposite = [v for v in face.verts if v not in {a, b} and v not in seam]
+                if not opposite:
+                    raise RuntimeError("接缝邻面没有非接缝内部点，无法安全细分")
+                destinations.append(min(opposite,
+                    key=lambda v: ((v.co - midpoint).length, v.index)))
             weights = {}
             if deform is not None:
                 for gi, weight in a[deform].items(): weights[gi] = weights.get(gi, 0.0) + weight * .5
@@ -171,64 +185,34 @@ def refine_group(obj, name, role, target):
             for loop in new_vertex.link_loops:
                 for layer in uv_layers:
                     loop[layer].uv = (loop.link_loop_prev[layer].uv + loop.link_loop_next[layer].uv) * .5
-            neighbours = {v for e in new_vertex.link_edges for v in e.verts if v is not new_vertex}
-            if destination not in neighbours:
-                # Split the exact adjacent face instead of asking the global
-                # connect operator to infer a path across layered garment geometry.
+            for destination in destinations:
+                neighbours = {v for e in new_vertex.link_edges for v in e.verts
+                              if v is not new_vertex}
+                if destination in neighbours:
+                    continue
+                # Split the exact original-side face. This works for both an open
+                # boundary (one side) and an internal selected loop (two sides).
                 candidate_faces = [f for f in new_vertex.link_faces if destination in f.verts]
-                if candidate_faces:
-                    try:
-                        bmesh.utils.face_split(candidate_faces[0], new_vertex, destination)
-                    except ValueError:
-                        result = bmesh.ops.connect_verts(
-                            bm, verts=[new_vertex, destination], check_degenerate=True)
-                        if not result.get('edges'):
-                            raise RuntimeError("无法在原邻面内连接新点")
-                else:
-                    raise RuntimeError("细分后找不到同时包含新点与目标点的原邻面")
+                if not candidate_faces:
+                    raise RuntimeError("细分后找不到接缝一侧的原邻面")
+                try:
+                    bmesh.utils.face_split(candidate_faces[0], new_vertex, destination)
+                except ValueError:
+                    result = bmesh.ops.connect_verts(
+                        bm, verts=[new_vertex, destination], check_degenerate=True)
+                    if not result.get('edges'):
+                        raise RuntimeError("无法在原邻面内连接新点")
             seam.add(new_vertex); inserted += 1
         bm.verts.index_update(); bm.verts.ensure_lookup_table()
+        refined_indices = [vertex.index for vertex in seam]
         bm.to_mesh(obj.data)
     finally:
         bm.free()
     obj.data.update()
     assert_old_vertices_unchanged(obj.data, before)
-    # Reconstruct from role membership: old indices stay stable; new seam vertices are
-    # exactly those connected between two seam vertices after the edge splits.
-    # Start from original seam and grow through boundary vertices until target is reached.
-    boundary_vertices = set()
-    boundary_edges = []
-    bm = bmesh.new(); bm.from_mesh(obj.data); bm.verts.ensure_lookup_table()
-    for e in bm.edges:
-        if len(e.link_faces) == 1:
-            pair = tuple(v.index for v in e.verts)
-            boundary_vertices.update(pair); boundary_edges.append(pair)
-    bm.free()
-    # The refined loop is the unique boundary cycle containing the original vertices.
-    adjacency = {i: [] for i in boundary_vertices}
-    for a, b in boundary_edges:
-        if a in adjacency and b in adjacency:
-            adjacency[a].append(b); adjacency[b].append(a)
-    component = set(); stack = [source[0]]
-    while stack:
-        i = stack.pop()
-        if i in component: continue
-        component.add(i); stack.extend(adjacency.get(i, []))
-    loop_adjacency = {i: [j for j in adjacency[i] if j in component] for i in component}
-    if any(len(items) != 2 for items in loop_adjacency.values()):
-        raise RuntimeError("细分后的开放边界不是单一闭合环")
-    start = max(component, key=lambda i: (obj.data.vertices[i].co.x,
-                                           -obj.data.vertices[i].co.y,
-                                           obj.data.vertices[i].co.z))
-    first = min(loop_adjacency[start], key=lambda i: (obj.data.vertices[i].co.y,
-                                                       obj.data.vertices[i].co.z, i))
-    order = [start]; previous = start; current_vertex = first
-    while current_vertex != start:
-        order.append(current_vertex)
-        choices = [i for i in loop_adjacency[current_vertex] if i != previous]
-        if not choices or len(order) > len(component):
-            raise RuntimeError("细分后的开放边界遍历失败")
-        previous, current_vertex = current_vertex, choices[0]
+    # Reconstruct directly from the refined seam membership. Unlike the old
+    # boundary-only implementation this also supports a loop inside a complete mesh.
+    order = ordered_cycle(obj, refined_indices)
     if len(order) != target:
         raise RuntimeError("细分后点数不一致：%d != %d" % (len(order), target))
     set_group_and_ids(obj, name, order, role)
@@ -268,7 +252,7 @@ class CUTCOUNT_OT_mark(bpy.types.Operator):
 
 
 class CUTCOUNT_OT_refine(bpy.types.Operator):
-    bl_idname = 'cutcount.refine'; bl_label = '增加到目标点数'; bl_options = {'REGISTER', 'UNDO'}
+    bl_idname = 'cutcount.refine'; bl_label = '选中环重拓扑到目标点数'; bl_options = {'REGISTER', 'UNDO'}
     def execute(self, context):
         try:
             obj = active_mesh(context); require_work_copy(obj)
@@ -278,6 +262,16 @@ class CUTCOUNT_OT_refine(bpy.types.Operator):
             context.scene.cutcount_report = "%s：%d → %d，新增 %d；旧点位移=0" % (name, old, new, added)
             return {'FINISHED'}
         except Exception as exc: self.report({'ERROR'}, str(exc)); return {'CANCELLED'}
+
+
+class CUTCOUNT_OT_standard_target(bpy.types.Operator):
+    bl_idname = 'cutcount.standard_target'; bl_label = '使用接口标准点数'; bl_options = {'REGISTER', 'UNDO'}
+    def execute(self, context):
+        role = int(context.scene.cutcount_role)
+        context.scene.cutcount_target = standard_target_for_role(role)
+        context.scene.cutcount_report = "%s：目标点数设为 %d" % (
+            role_name(context.scene), context.scene.cutcount_target)
+        return {'FINISHED'}
 
 
 class CUTCOUNT_OT_cut(bpy.types.Operator):
@@ -332,7 +326,7 @@ class CUTCOUNT_OT_export(bpy.types.Operator):
                                           for i, v in enumerate(order)]})
             if not groups: raise RuntimeError("当前对象没有受支持的接缝组")
             data = {'schema': 'SeamGroupManifest', 'schema_version': 2,
-                    'producer': 'Seam Cut & Count Only 1.0.1',
+                    'producer': 'Seam Cut & Count Only 1.1.0',
                     'alignment_owner': 'Unity', 'object': obj.name, 'mesh': mesh.name,
                     'uv_channel': 'MODSEAM_ID', 'groups': groups}
             path = Path(bpy.path.abspath(context.scene.cutcount_export_path)); path.parent.mkdir(parents=True, exist_ok=True)
@@ -351,21 +345,22 @@ class CUTCOUNT_PT_panel(bpy.types.Panel):
         box.operator('cutcount.work_copy', icon='DUPLICATE')
         layout.prop(context.scene, 'cutcount_role')
         row = layout.row(align=True); row.operator('cutcount.mark'); row.operator('cutcount.validate')
-        layout.prop(context.scene, 'cutcount_target'); layout.operator('cutcount.refine', icon='MOD_SUBSURF')
+        row = layout.row(align=True); row.prop(context.scene, 'cutcount_target'); row.operator('cutcount.standard_target', text='标准')
+        layout.operator('cutcount.refine', icon='MOD_SUBSURF')
         layout.operator('cutcount.cut', icon='SCULPTMODE_HLT')
         layout.separator(); layout.prop(context.scene, 'cutcount_export_path'); layout.operator('cutcount.export', icon='EXPORT')
         if context.scene.cutcount_report:
             layout.box().label(text=context.scene.cutcount_report)
 
 
-CLASSES = (CUTCOUNT_OT_work_copy, CUTCOUNT_OT_mark, CUTCOUNT_OT_refine,
+CLASSES = (CUTCOUNT_OT_work_copy, CUTCOUNT_OT_mark, CUTCOUNT_OT_refine, CUTCOUNT_OT_standard_target,
            CUTCOUNT_OT_cut, CUTCOUNT_OT_validate, CUTCOUNT_OT_export, CUTCOUNT_PT_panel)
 
 
 def register():
     for cls in CLASSES: bpy.utils.register_class(cls)
     bpy.types.Scene.cutcount_role = bpy.props.EnumProperty(name='接缝角色', items=ROLE_ITEMS, default='5')
-    bpy.types.Scene.cutcount_target = bpy.props.IntProperty(name='目标点数', default=40, min=3, max=4096)
+    bpy.types.Scene.cutcount_target = bpy.props.IntProperty(name='目标点数', default=64, min=3, max=4096)
     bpy.types.Scene.cutcount_export_path = bpy.props.StringProperty(name='接缝清单', default='//character.seamgroups.json', subtype='FILE_PATH')
     bpy.types.Scene.cutcount_report = bpy.props.StringProperty(default='')
 
