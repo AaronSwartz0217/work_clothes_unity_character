@@ -529,11 +529,14 @@ namespace DDDDD.Wardrobe
             var part = new Part { renderer = renderer, mesh = UnityEngine.Object.Instantiate(renderer.sharedMesh) };
             part.mesh.name = renderer.sharedMesh.name + "_FiveSlotWelded";
             renderer.sharedMesh = part.mesh;
+            var localKeys = new HashSet<(int role, int id)>();
             for (int index = 0; index < ids.Count; index++)
             {
                 int role = Mathf.RoundToInt(ids[index].x);
                 int id = Mathf.RoundToInt(ids[index].y);
                 if (role < 1 || role > 12 || id < 1) continue;
+                if (!localKeys.Add((role, id)))
+                    throw new InvalidOperationException($"{renderer.name} 的 UV2 接缝 Role {role}/ID {id} 被多个顶点重复占用。");
                 if (!lookup.TryGetValue((role, id), out var values))
                     lookup[(role, id)] = values = new List<VertexReference>();
                 values.Add(new VertexReference(part, index));

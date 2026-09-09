@@ -293,7 +293,25 @@ namespace DDDDD.Wardrobe
             GUI.enabled = true;
             GUILayout.Label("当前：" + currentCode + "    待应用：" + PendingCode());
             GUILayout.Label(status);
+            GUILayout.Label(GroundingSummary());
             GUILayout.EndArea();
+        }
+
+        string GroundingSummary()
+        {
+            if (current == null) return "贴地诊断：角色尚未生成";
+            SkinnedMeshRenderer[] renderers = current.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(value => value.enabled && value.sharedMesh != null).ToArray();
+            float meshBottom = renderers.Length == 0 ? float.NaN : renderers.Min(value => value.bounds.min.y);
+            Animator valueAnimator = current.GetComponentInChildren<Animator>(true);
+            Transform leftFoot = valueAnimator != null && valueAnimator.isHuman
+                ? valueAnimator.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
+            Transform rightFoot = valueAnimator != null && valueAnimator.isHuman
+                ? valueAnimator.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+            string left = leftFoot == null ? "--" : leftFoot.position.y.ToString("F4");
+            string right = rightFoot == null ? "--" : rightFoot.position.y.ToString("F4");
+            string bottom = float.IsNaN(meshBottom) ? "--" : meshBottom.ToString("F4");
+            return $"贴地诊断（世界Y）：网格最低={bottom}，左脚骨={left}，右脚骨={right}，地面=0.0000";
         }
     }
 }

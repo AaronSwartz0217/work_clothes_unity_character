@@ -151,6 +151,7 @@ bl插件/源码与安装包/seam_cut_count_only/tools/validate_ddddd_blend.py
 - UV2 数量必须等于顶点数；
 - 部件只能携带自身规定的 Role；
 - Role ID 必须完整覆盖 `1..N`，不能缺失或越界。
+- 每个 Role/ID 在单个部件中必须只对应一个顶点，禁止重复占用后被平均。
 
 修改后再次独立编译 `DDDDD.Wardrobe.Runtime.csproj` 与 `DDDDD.Wardrobe.Editor.csproj`，均为 `0 warning / 0 error`。
 
@@ -188,3 +189,7 @@ No valid Unity Editor license found. Please activate your license.
 七组件场景曾混入 `Tfog_DemoVolume`，引用了 `Assets/CCCCC/SHADER/Tfog` 的脚本和材质。该对象与换装无关，现已禁用并解除两项外部引用；下一次使用场景构建器从空场景重建时会被彻底移除。
 
 当前七组件场景唯一保留的 DDDDD 外部运行资源依赖是 `Assets/CCCCC/CharacterController/SimpleLocomotion.controller`，用于 Idle、Run、Jump 等动画测试。它是明确的运动测试依赖，不参与网格分件、BindPose 转换或接缝处理。旧的 `DDDDD_五对象接缝应用测试.unity` 未在本轮修改。
+
+换装面板增加只读贴地诊断：实时显示合并网格 Bounds 最低世界 Y、左右 Humanoid Foot 骨世界 Y 与地面 `Y=0`。它不修改脚、骨架或动画，只帮助人工判断“鞋底整体悬空”和“单脚处于动画抬脚阶段”。
+
+本轮还完整编译了 `Assembly-CSharp.csproj` 与 `Assembly-CSharp-Editor.csproj`，两项同样为 `0 warning / 0 error`；因此除 Unity 许可证外，没有发现会阻止 Play Mode 的工程级 C# 编译错误。

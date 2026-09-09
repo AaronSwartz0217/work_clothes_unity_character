@@ -298,6 +298,7 @@ namespace DDDDD.Wardrobe.Editor
                 if (uv2.Count != mesh.vertexCount)
                     problems.Add($"UV2/顶点数量不一致={uv2.Count}/{mesh.vertexCount}");
                 var byRole = new Dictionary<int, HashSet<int>>();
+                var roleIdOccurrences = new Dictionary<(int role, int id), int>();
                 foreach (Vector2 value in uv2)
                 {
                     int role = Mathf.RoundToInt(value.x);
@@ -306,6 +307,9 @@ namespace DDDDD.Wardrobe.Editor
                     if (!byRole.TryGetValue(role, out HashSet<int> ids))
                         byRole.Add(role, ids = new HashSet<int>());
                     ids.Add(id);
+                    var key = (role, id);
+                    roleIdOccurrences[key] = roleIdOccurrences.TryGetValue(key, out int occurrence)
+                        ? occurrence + 1 : 1;
                 }
                 Dictionary<int, int> expected = ExpectedRoles(modelName);
                 foreach (KeyValuePair<int, int> item in expected)
@@ -319,6 +323,11 @@ namespace DDDDD.Wardrobe.Editor
                     int[] unexpected = ids.Where(id => id > item.Value).OrderBy(id => id).ToArray();
                     if (ids.Count != item.Value || missing.Length > 0 || unexpected.Length > 0)
                         problems.Add($"Role {item.Key} 应为1..{item.Value}，实际count={ids.Count}，缺失={string.Join(",", missing.Take(8))}，越界={string.Join(",", unexpected.Take(8))}");
+                    int[] nonUnique = Enumerable.Range(1, item.Value)
+                        .Where(id => roleIdOccurrences.TryGetValue((item.Key, id), out int occurrence) && occurrence != 1)
+                        .ToArray();
+                    if (nonUnique.Length > 0)
+                        problems.Add($"Role {item.Key} 有 ID 分配给多个顶点：{string.Join(",", nonUnique.Take(8))}");
                 }
                 foreach (int role in byRole.Keys.Where(role => !expected.ContainsKey(role)).OrderBy(role => role))
                     problems.Add($"出现不属于该部件的 Role {role}");
