@@ -49,6 +49,16 @@ namespace Wasteland.Wardrobe.SevenSlotExperiment.Editor
                     "activeScene=" + EditorSceneManager.GetActiveScene().path);
             }
 
+            // The validation scene contains an unrelated legacy missing-prefab warning.
+            // With Error Pause enabled Unity can stop immediately after entering Play Mode,
+            // before the wardrobe sweep has a chance to run. Only auto-resume this dedicated
+            // validation scene; normal project scenes keep their regular pause behaviour.
+            if (EditorApplication.isPlaying && EditorApplication.isPaused &&
+                EditorSceneManager.GetActiveScene().path == ScenePath)
+            {
+                EditorApplication.isPaused = false;
+            }
+
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             string marker = Path.Combine(projectRoot,
                 MarkerPath.Replace('/', Path.DirectorySeparatorChar));

@@ -74,6 +74,9 @@ namespace Wasteland.Wardrobe.FiveSlot
         const float RobustFitKeepRatio = 0.80f;
         const float HandPcaMinimumAnisotropy = 0.015f;
         const float SeamCorrespondenceImprovementRatio = 0.85f;
+        const float WristFirstRowPlanarizeLimit = 0.006f;
+        const float AnkleFirstRowPlanarizeLimit = 0.012f;
+        const float AnkleAdaptivePlaneMaximumOffset = 0.020f;
 
         sealed class Part
         {
@@ -903,6 +906,9 @@ namespace Wasteland.Wardrobe.FiveSlot
                 BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
                 maximumSmoothingDisplacement = SmoothSeamTopologyBand(
                     lookup, movingRole, count, SeamSmoothingRings);
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    movingRole == 6 || movingRole == 8
+                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
             }
             SnapWeldBoundary(lookup, anchorRole, movingRole, count);
             return maximumError;
@@ -930,6 +936,12 @@ namespace Wasteland.Wardrobe.FiveSlot
                     lookup, movingRole, count, SeamSmoothingRings);
                 LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
                 yield return null;
+
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    movingRole == 6 || movingRole == 8
+                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+                LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
+                yield return null;
             }
 
             SnapWeldBoundary(lookup, anchorRole, movingRole, count);
@@ -945,6 +957,13 @@ namespace Wasteland.Wardrobe.FiveSlot
             for (int id = 1; id <= count; id++)
                 if (!lookup.ContainsKey((anchorRole, id)) || !lookup.ContainsKey((movingRole, id)))
                     throw new InvalidOperationException($"{label} 缺少接缝 ID {id}（Role {anchorRole}/{movingRole}）。");
+
+            // Blender only owns topology count/order. Some legacy seven-part exports copied
+            // the exact ankle template coordinates to every outfit, so those coordinates no
+            // longer describe the selected pants or shoe. Reconstruct a pair-specific cut
+            // plane from the first real topology row on both sides before tracking the shoe.
+            if (movingRole == 10 || movingRole == 12)
+                AdaptAnklePlaneToSelectedGeometry(lookup, anchorRole, movingRole, count);
 
             // Blender guarantees an ordered closed loop, but different meshes may use
             // another start vertex or the opposite traversal direction. Resolve this
@@ -965,6 +984,154 @@ namespace Wasteland.Wardrobe.FiveSlot
             if (maximumError > maximumDistance)
                 throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {maximumDistance:F7}m。");
             return maximumError;
+        }
+
+        static void AdaptAnklePlaneToSelectedGeometry(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            Vector3[] anchorRing = Enumerable.Range(1, count)
+                .Select(id => Average(lookup[(anchorRole, id)])).ToArray();
+            Vector3 center = anchorRing.Aggregate(Vector3.zero, (sum, value) => sum + value) / count;
+            Vector3 normal = RingPlaneNormal(anchorRing);
+            if (normal.sqrMagnitude < 1e-10f) return;
+
+            List<float> anchorDepths = AdjacentRingDepths(lookup, anchorRole, count, center, normal);
+            List<float> movingDepths = AdjacentRingDepths(lookup, movingRole, count, center, normal);
+            if (anchorDepths.Count < 3 || movingDepths.Count < 3) return;
+
+            float anchorDepth = Median(anchorDepths);
+            float movingDepth = Median(movingDepths);
+            // The two first rows must lie on opposite sides of a valid cut. If winding makes
+            // both depths share a sign, the fixed boundary is safer than inventing a plane.
+            if (anchorDepth * movingDepth >= 0f) return;
+            float offset = Mathf.Clamp((anchorDepth + movingDepth) * 0.5f,
+                -AnkleAdaptivePlaneMaximumOffset, AnkleAdaptivePlaneMaximumOffset);
+            if (Mathf.Abs(offset) < 1e-6f) return;
+
+            var edits = new Dictionary<Part, HashSet<int>>();
+            foreach (int role in new[] { anchorRole, movingRole })
+                for (int id = 1; id <= count; id++)
+                    foreach (VertexReference reference in lookup[(role, id)])
+                    {
+                        if (!edits.TryGetValue(reference.part, out HashSet<int> indices))
+                            edits[reference.part] = indices = new HashSet<int>();
+                        indices.Add(reference.index);
+                    }
+            foreach (var edit in edits)
+            {
+                Vector3[] vertices = edit.Key.mesh.vertices;
+                foreach (int index in edit.Value)
+                {
+                    Vector3 world = edit.Key.renderer.transform.TransformPoint(vertices[index]);
+                    vertices[index] = edit.Key.renderer.transform.InverseTransformPoint(world + normal * offset);
+                }
+                edit.Key.mesh.vertices = vertices;
+                edit.Key.mesh.RecalculateBounds();
+            }
+        }
+
+        static List<float> AdjacentRingDepths(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int role, int count, Vector3 center, Vector3 normal)
+        {
+            var result = new List<float>();
+            Part[] parts = Enumerable.Range(1, count).SelectMany(id => lookup[(role, id)])
+                .Select(reference => reference.part).Distinct().ToArray();
+            foreach (Part part in parts)
+            {
+                var boundary = new HashSet<int>(Enumerable.Range(1, count)
+                    .SelectMany(id => lookup[(role, id)])
+                    .Where(reference => reference.part == part)
+                    .Select(reference => reference.index));
+                HashSet<int>[] adjacency = BuildVertexAdjacency(part.mesh);
+                Vector3[] vertices = part.mesh.vertices;
+                foreach (int index in boundary)
+                    foreach (int neighbour in adjacency[index])
+                    {
+                        if (boundary.Contains(neighbour)) continue;
+                        Vector3 world = part.renderer.transform.TransformPoint(vertices[neighbour]);
+                        result.Add(Vector3.Dot(world - center, normal));
+                    }
+            }
+            return result;
+        }
+
+        static float Median(List<float> values)
+        {
+            values.Sort();
+            int middle = values.Count / 2;
+            return values.Count % 2 == 0
+                ? (values[middle - 1] + values[middle]) * 0.5f
+                : values[middle];
+        }
+
+        static void PlanarizeFirstTransitionRows(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, float maximumCorrection)
+        {
+            PlanarizeRoleFirstRow(lookup, anchorRole, count, maximumCorrection);
+            PlanarizeRoleFirstRow(lookup, movingRole, count, maximumCorrection);
+        }
+
+        static void PlanarizeRoleFirstRow(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int role, int count, float maximumCorrection)
+        {
+            Part[] parts = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(role, id)])
+                .Select(reference => reference.part).Distinct().ToArray();
+            foreach (Part part in parts)
+            {
+                var seam = new HashSet<int>(Enumerable.Range(1, count)
+                    .SelectMany(id => lookup[(role, id)])
+                    .Where(reference => reference.part == part)
+                    .Select(reference => reference.index));
+                if (seam.Count < 3) continue;
+
+                Vector3[] vertices = part.mesh.vertices;
+                Vector3 center = seam.Aggregate(Vector3.zero,
+                    (sum, index) => sum + part.renderer.transform.TransformPoint(vertices[index])) / seam.Count;
+                Vector3[] ordered = Enumerable.Range(1, count)
+                    .Select(id => Average(lookup[(role, id)])).ToArray();
+                Vector3 normal = RingPlaneNormal(ordered);
+                if (normal.sqrMagnitude < 1e-10f) continue;
+
+                var neighbours = new HashSet<int>();
+                int[] triangles = part.mesh.triangles;
+                for (int triangle = 0; triangle + 2 < triangles.Length; triangle += 3)
+                {
+                    int a = triangles[triangle];
+                    int b = triangles[triangle + 1];
+                    int c = triangles[triangle + 2];
+                    bool sa = seam.Contains(a), sb = seam.Contains(b), sc = seam.Contains(c);
+                    if (sa) { if (!sb) neighbours.Add(b); if (!sc) neighbours.Add(c); }
+                    if (sb) { if (!sa) neighbours.Add(a); if (!sc) neighbours.Add(c); }
+                    if (sc) { if (!sa) neighbours.Add(a); if (!sb) neighbours.Add(b); }
+                }
+                if (neighbours.Count == 0) continue;
+
+                var depths = neighbours.Select(index => Vector3.Dot(
+                    part.renderer.transform.TransformPoint(vertices[index]) - center, normal)).ToList();
+                float dominantSign = depths.Sum() < 0f ? -1f : 1f;
+                var signedDepths = depths.Where(value => value * dominantSign > 1e-5f)
+                    .OrderBy(value => value).ToList();
+                if (signedDepths.Count < 3) continue;
+                float targetDepth = signedDepths[signedDepths.Count / 2];
+
+                foreach (int index in neighbours)
+                {
+                    Vector3 world = part.renderer.transform.TransformPoint(vertices[index]);
+                    float depth = Vector3.Dot(world - center, normal);
+                    if (depth * dominantSign <= 1e-5f) continue;
+                    float correction = Mathf.Clamp(targetDepth - depth,
+                        -maximumCorrection, maximumCorrection);
+                    world += normal * correction;
+                    vertices[index] = part.renderer.transform.InverseTransformPoint(world);
+                }
+                part.mesh.vertices = vertices;
+                part.mesh.RecalculateBounds();
+            }
         }
 
         static void ResolveCyclicSeamCorrespondence(
