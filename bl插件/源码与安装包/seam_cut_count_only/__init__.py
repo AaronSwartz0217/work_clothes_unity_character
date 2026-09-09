@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Seam Cut & Count Only",
     "author": "Codex",
-    "version": (1, 1, 0),
+    "version": (2, 0, 0),
     "blender": (3, 6, 0),
     "location": "3D View > Sidebar > Cut Count",
     "description": "Retopologize a selected real edge loop to a target count, then split without alignment",
@@ -12,7 +12,6 @@ import bpy
 import bmesh
 import json
 from pathlib import Path
-from mathutils import Vector
 
 
 ROLE_ITEMS = (
@@ -26,6 +25,12 @@ ROLE_ITEMS = (
 ROLE_NAMES = {int(i): label.split('（')[0] for i, label, _ in ROLE_ITEMS}
 WORK_PREFIX = "CUTCOUNT_WORK_"
 EPSILON = 1.0e-8
+STANDARD_TARGETS = {
+    1: 24, 2: 24,
+    3: 72, 4: 72,
+    5: 64, 6: 64, 7: 64, 8: 64,
+    9: 64, 10: 64, 11: 64, 12: 64,
+}
 
 
 def active_mesh(context):
@@ -45,13 +50,7 @@ def role_name(scene):
 
 
 def standard_target_for_role(role):
-    if role in (1, 2):
-        return 24
-    if role in (3, 4):
-        return 72
-    # Production rule v1.1: wrists and ankles both use 64.  This avoids
-    # destructive 64 -> 40 decimation on the current uncut source meshes.
-    return 64
+    return STANDARD_TARGETS[int(role)]
 
 
 def ensure_int_attr(mesh, name):
@@ -59,6 +58,28 @@ def ensure_int_attr(mesh, name):
     if attr and (attr.domain != 'POINT' or attr.data_type != 'INT'):
         mesh.attributes.remove(attr); attr = None
     return attr or mesh.attributes.new(name=name, type='INT', domain='POINT')
+
+
+def ensure_modseam_uv2(mesh):
+    """Return MODSEAM_ID only when it is guaranteed to be Unity UV2 (index 1)."""
+    layer = mesh.uv_layers.get('MODSEAM_ID')
+    if layer:
+        index = list(mesh.uv_layers).index(layer)
+        if index != 1:
+            raise RuntimeError(
+                "MODSEAM_ID 当前位于 UV%d，不是 Unity UV2；为保护原 UV，插件不会自动重排" %
+                (index + 1))
+        return layer
+    if len(mesh.uv_layers) == 0:
+        raise RuntimeError("模型没有基础材质 UV；请先保留/创建 UV1，再导出接缝 UV2")
+    if len(mesh.uv_layers) > 1:
+        raise RuntimeError(
+            "模型已有 %d 个 UV 层且没有 MODSEAM_ID；无法在不覆盖数据时保证新层是 UV2" %
+            len(mesh.uv_layers))
+    layer = mesh.uv_layers.new(name='MODSEAM_ID')
+    if list(mesh.uv_layers).index(layer) != 1:
+        raise RuntimeError("创建 MODSEAM_ID 后未处于 UV2，已停止导出")
+    return layer
 
 
 def group_indices(obj, name):
@@ -69,39 +90,31 @@ def group_indices(obj, name):
             if any(g.group == group.index and g.weight > .5 for g in v.groups)]
 
 
-def selected_indices(obj):
-    if obj.mode != 'EDIT':
-        raise RuntimeError("请进入编辑模式并选择一条闭合循环边")
-    bm = bmesh.from_edit_mesh(obj.data)
-    bm.verts.ensure_lookup_table()
-    return [v.index for v in bm.verts if v.select]
-
-
-def ordered_cycle(obj, indices):
-    indices = set(indices)
+def cycle_from_adjacency(obj, adjacency):
+    indices = set(adjacency)
     if len(indices) < 3:
         raise RuntimeError("接缝至少需要 3 个顶点")
-    adjacency = {i: [] for i in indices}
-    for edge in obj.data.edges:
-        a, b = edge.vertices
-        if a in indices and b in indices:
-            adjacency[a].append(b); adjacency[b].append(a)
-    bad = {i: len(v) for i, v in adjacency.items() if len(v) != 2}
+    bad = {index: len(neighbours) for index, neighbours in adjacency.items()
+           if len(neighbours) != 2}
     if bad:
-        histogram = {d: sum(1 for n in adjacency.values() if len(n) == d)
-                     for d in sorted(set(map(len, adjacency.values())))}
+        histogram = {degree: sum(1 for neighbours in adjacency.values()
+                                 if len(neighbours) == degree)
+                     for degree in sorted(set(map(len, adjacency.values())))}
         raise RuntimeError("选择内容不是单一闭合循环边；度数=%s" % histogram)
-    start = max(indices, key=lambda i: (obj.data.vertices[i].co.x,
-                                         -obj.data.vertices[i].co.y,
-                                         obj.data.vertices[i].co.z))
-    first = min(adjacency[start], key=lambda i: (obj.data.vertices[i].co.y,
-                                                  obj.data.vertices[i].co.z, i))
-    order = [start]; previous = start; current = first
+    start = max(indices, key=lambda index: (obj.data.vertices[index].co.x,
+                                             -obj.data.vertices[index].co.y,
+                                             obj.data.vertices[index].co.z))
+    first = min(adjacency[start], key=lambda index: (obj.data.vertices[index].co.y,
+                                                      obj.data.vertices[index].co.z,
+                                                      index))
+    order = [start]
+    previous = start
+    current = first
     while current != start:
         if current in order:
             raise RuntimeError("接缝包含重复回路")
         order.append(current)
-        choices = [i for i in adjacency[current] if i != previous]
+        choices = [index for index in adjacency[current] if index != previous]
         if not choices or len(order) > len(indices):
             raise RuntimeError("接缝遍历失败")
         previous, current = current, choices[0]
@@ -110,15 +123,77 @@ def ordered_cycle(obj, indices):
     return order
 
 
+def selected_edge_cycle(obj):
+    if obj.mode != 'EDIT':
+        raise RuntimeError("请进入编辑模式并选择一条闭合循环边")
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
+    edges = [edge for edge in bm.edges if edge.select]
+    if len(edges) < 3:
+        raise RuntimeError("请至少选择 3 条真实网格边；仅选择顶点不算接缝环")
+    adjacency = {}
+    for edge in edges:
+        a, b = (vertex.index for vertex in edge.verts)
+        adjacency.setdefault(a, []).append(b)
+        adjacency.setdefault(b, []).append(a)
+    return cycle_from_adjacency(obj, adjacency)
+
+
+def ordered_cycle(obj, indices):
+    indices = set(indices)
+    adjacency = {i: [] for i in indices}
+    for edge in obj.data.edges:
+        a, b = edge.vertices
+        if a in indices and b in indices:
+            adjacency[a].append(b); adjacency[b].append(a)
+    return cycle_from_adjacency(obj, adjacency)
+
+
+def cycle_edge_keys(order):
+    return {tuple(sorted((order[index], order[(index + 1) % len(order)])))
+            for index in range(len(order))}
+
+
+def validate_ordered_cycle(obj, order):
+    mesh_edges = {tuple(sorted(edge.vertices)) for edge in obj.data.edges}
+    missing = sorted(cycle_edge_keys(order) - mesh_edges)
+    if missing:
+        raise RuntimeError("接缝顺序中有 %d 条边已不存在" % len(missing))
+    return order
+
+
+def stored_cycle(obj, name, role):
+    indices = set(group_indices(obj, name))
+    if not indices:
+        raise RuntimeError("找不到接缝顶点组：%s" % name)
+    role_attr = obj.data.attributes.get('modseam_role')
+    order_attr = obj.data.attributes.get('modseam_order')
+    if role_attr and order_attr and role_attr.domain == 'POINT' and order_attr.domain == 'POINT':
+        records = [(order_attr.data[index].value, index) for index in indices
+                   if role_attr.data[index].value == role and order_attr.data[index].value > 0]
+        if len(records) == len(indices):
+            records.sort()
+            if [item[0] for item in records] == list(range(1, len(indices) + 1)):
+                return validate_ordered_cycle(obj, [item[1] for item in records])
+    # Compatibility path for vertex groups created manually or by v1.1.0.
+    return ordered_cycle(obj, indices)
+
+
+def require_topology_editable(obj):
+    if obj.data.shape_keys and obj.data.shape_keys.key_blocks:
+        raise RuntimeError("网格包含 Shape Key；补点/切割会破坏形态数据，请先在副本中应用或移除 Shape Key")
+
+
 def set_group_and_ids(obj, name, order, role):
     group = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
     group.remove(range(len(obj.data.vertices)))
     group.add(order, 1.0, 'REPLACE')
     role_attr = ensure_int_attr(obj.data, 'modseam_role')
     order_attr = ensure_int_attr(obj.data, 'modseam_order')
-    for item in role_attr.data:
+    for vertex_index, item in enumerate(role_attr.data):
         if item.value == role:
             item.value = 0
+            order_attr.data[vertex_index].value = 0
     for index, vertex_index in enumerate(order):
         role_attr.data[vertex_index].value = role
         order_attr.data[vertex_index].value = index + 1
@@ -137,8 +212,37 @@ def assert_old_vertices_unchanged(mesh, before):
         raise RuntimeError("检测到旧顶点发生位移（前10个）：%s" % moved[:10])
 
 
+def face_region_count_after_cycle_cut(mesh, order):
+    """Count face regions when traversal across the exact seam edges is disabled."""
+    if not mesh.polygons:
+        raise RuntimeError("网格没有可切割的面")
+    seam_edges = cycle_edge_keys(order)
+    edge_faces = {}
+    for polygon in mesh.polygons:
+        for edge_key in polygon.edge_keys:
+            edge_faces.setdefault(tuple(sorted(edge_key)), []).append(polygon.index)
+    adjacency = {polygon.index: set() for polygon in mesh.polygons}
+    for edge_key, faces in edge_faces.items():
+        if edge_key in seam_edges:
+            continue
+        for face_index in faces:
+            adjacency[face_index].update(other for other in faces if other != face_index)
+    regions = 0
+    unseen = set(adjacency)
+    while unseen:
+        regions += 1
+        stack = [unseen.pop()]
+        while stack:
+            current = stack.pop()
+            neighbours = adjacency[current] & unseen
+            unseen.difference_update(neighbours)
+            stack.extend(neighbours)
+    return regions
+
+
 def refine_group(obj, name, role, target):
-    source = ordered_cycle(obj, group_indices(obj, name))
+    require_topology_editable(obj)
+    source = stored_cycle(obj, name, role)
     current = len(source)
     if target < current:
         raise RuntimeError("本插件只增加点数：当前 %d，目标 %d" % (current, target))
@@ -148,27 +252,31 @@ def refine_group(obj, name, role, target):
     before = snapshot_positions(obj.data)
     bm = bmesh.new(); bm.from_mesh(obj.data)
     bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
-    seam = {bm.verts[i] for i in source}
+    seam_order = [bm.verts[index] for index in source]
     deform = bm.verts.layers.deform.active
     uv_layers = list(bm.loops.layers.uv.values())
     inserted = 0
     try:
-        while len(seam) < target:
+        while len(seam_order) < target:
             candidates = []
-            for edge in bm.edges:
-                if (edge.verts[0] in seam and edge.verts[1] in seam and
-                        len(edge.link_faces) in (1, 2)):
-                    candidates.append((edge.calc_length(), -min(v.index for v in edge.verts), edge))
+            for index, a in enumerate(seam_order):
+                b = seam_order[(index + 1) % len(seam_order)]
+                edge = bm.edges.get((a, b))
+                if edge is None:
+                    raise RuntimeError("记录的接缝边已不存在")
+                if len(edge.link_faces) not in (1, 2):
+                    raise RuntimeError("接缝边必须具有 1 个或 2 个邻面，实际为 %d" % len(edge.link_faces))
+                candidates.append((edge.calc_length(), -min(a.index, b.index), index, edge))
             if not candidates:
                 raise RuntimeError("找不到有效接缝边；要求每条边具有 1 个或 2 个邻面")
-            _, _, edge = max(candidates, key=lambda item: (item[0], item[1]))
+            _, _, insert_after, edge = max(candidates, key=lambda item: (item[0], item[1]))
             a, b = edge.verts
             # Record one destination on every side before splitting the edge. For an
             # internal loop this produces two local cuts, one into each adjacent face.
             destinations = []
             midpoint = (a.co + b.co) * .5
             for face in list(edge.link_faces):
-                opposite = [v for v in face.verts if v not in {a, b} and v not in seam]
+                opposite = [v for v in face.verts if v not in {a, b} and v not in seam_order]
                 if not opposite:
                     raise RuntimeError("接缝邻面没有非接缝内部点，无法安全细分")
                 destinations.append(min(opposite,
@@ -202,17 +310,18 @@ def refine_group(obj, name, role, target):
                         bm, verts=[new_vertex, destination], check_degenerate=True)
                     if not result.get('edges'):
                         raise RuntimeError("无法在原邻面内连接新点")
-            seam.add(new_vertex); inserted += 1
+            seam_order.insert(insert_after + 1, new_vertex)
+            inserted += 1
         bm.verts.index_update(); bm.verts.ensure_lookup_table()
-        refined_indices = [vertex.index for vertex in seam]
+        refined_indices = [vertex.index for vertex in seam_order]
         bm.to_mesh(obj.data)
     finally:
         bm.free()
     obj.data.update()
     assert_old_vertices_unchanged(obj.data, before)
-    # Reconstruct directly from the refined seam membership. Unlike the old
-    # boundary-only implementation this also supports a loop inside a complete mesh.
-    order = ordered_cycle(obj, refined_indices)
+    # Keep the exact selected edge order. This prevents unselected diagonals between
+    # seam vertices from changing which edges are refined or cut.
+    order = validate_ordered_cycle(obj, refined_indices)
     if len(order) != target:
         raise RuntimeError("细分后点数不一致：%d != %d" % (len(order), target))
     set_group_and_ids(obj, name, order, role)
@@ -238,9 +347,9 @@ class CUTCOUNT_OT_mark(bpy.types.Operator):
     def execute(self, context):
         try:
             obj = active_mesh(context); require_work_copy(obj)
-            indices = selected_indices(obj)
+            order = selected_edge_cycle(obj)
             bpy.ops.object.mode_set(mode='OBJECT')
-            order = ordered_cycle(obj, indices); role = int(context.scene.cutcount_role); name = role_name(context.scene)
+            role = int(context.scene.cutcount_role); name = role_name(context.scene)
             set_group_and_ids(obj, name, order, role)
             bpy.ops.object.mode_set(mode='EDIT')
             context.scene.cutcount_report = "%s：%d 点 / %d 边，闭合有效" % (name, len(order), len(order))
@@ -279,14 +388,27 @@ class CUTCOUNT_OT_cut(bpy.types.Operator):
     def execute(self, context):
         try:
             obj = active_mesh(context); require_work_copy(obj)
+            require_topology_editable(obj)
             if obj.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
-            name = role_name(context.scene); indices = set(group_indices(obj, name)); ordered_cycle(obj, indices)
+            role = int(context.scene.cutcount_role); name = role_name(context.scene)
+            order = stored_cycle(obj, name, role)
+            seam_edges = cycle_edge_keys(order)
+            auto_separate = context.scene.cutcount_auto_separate
+            if auto_separate:
+                regions = face_region_count_after_cycle_cut(obj.data, order)
+                if regions != 2:
+                    raise RuntimeError(
+                        "该接缝断开后会得到 %d 个面区域而不是 2 个；可能含松散配饰。"
+                        "请关闭自动分离，仅断开接缝后手动归属配饰" % regions)
             bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
             for edge in obj.data.edges:
-                edge.select = edge.vertices[0] in indices and edge.vertices[1] in indices
-            bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.edge_split(); bpy.ops.mesh.separate(type='LOOSE')
+                edge.select = tuple(sorted(edge.vertices)) in seam_edges
+            bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.edge_split()
+            if auto_separate:
+                bpy.ops.mesh.separate(type='LOOSE')
             bpy.ops.object.mode_set(mode='OBJECT')
-            context.scene.cutcount_report = "已沿 %s 断开并按松散部件分离；未执行对齐/吸附/平滑" % name
+            action = "断开并分离为两个对象" if auto_separate else "仅断开（配饰归属请手动处理）"
+            context.scene.cutcount_report = "已沿 %s %s；未执行对齐/吸附/平滑" % (name, action)
             return {'FINISHED'}
         except Exception as exc: self.report({'ERROR'}, str(exc)); return {'CANCELLED'}
 
@@ -297,8 +419,12 @@ class CUTCOUNT_OT_validate(bpy.types.Operator):
         try:
             obj = active_mesh(context)
             if obj.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
-            name = role_name(context.scene); order = ordered_cycle(obj, group_indices(obj, name))
-            context.scene.cutcount_report = "%s：PASS，%d 点 / %d 边" % (name, len(order), len(order))
+            role = int(context.scene.cutcount_role); name = role_name(context.scene)
+            order = stored_cycle(obj, name, role)
+            standard = standard_target_for_role(role)
+            suffix = "，符合标准" if len(order) == standard else "，标准应为 %d" % standard
+            context.scene.cutcount_report = "%s：PASS，%d 点 / %d 边%s" % (
+                name, len(order), len(order), suffix)
             return {'FINISHED'}
         except Exception as exc: self.report({'ERROR'}, str(exc)); return {'CANCELLED'}
 
@@ -309,13 +435,13 @@ class CUTCOUNT_OT_export(bpy.types.Operator):
         try:
             obj = active_mesh(context)
             if obj.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
-            mesh = obj.data; layer = mesh.uv_layers.get('MODSEAM_ID') or mesh.uv_layers.new(name='MODSEAM_ID')
+            mesh = obj.data; layer = ensure_modseam_uv2(mesh)
             for datum in layer.data: datum.uv = (0.0, 0.0)
             groups = []
             for role, name in sorted(ROLE_NAMES.items()):
                 indices = group_indices(obj, name)
                 if not indices: continue
-                order = ordered_cycle(obj, indices); order_map = {v: i + 1 for i, v in enumerate(order)}
+                order = stored_cycle(obj, name, role); order_map = {v: i + 1 for i, v in enumerate(order)}
                 for loop in mesh.loops:
                     if loop.vertex_index in order_map:
                         layer.data[loop.index].uv = (float(role), float(order_map[loop.vertex_index]))
@@ -326,9 +452,9 @@ class CUTCOUNT_OT_export(bpy.types.Operator):
                                           for i, v in enumerate(order)]})
             if not groups: raise RuntimeError("当前对象没有受支持的接缝组")
             data = {'schema': 'SeamGroupManifest', 'schema_version': 2,
-                    'producer': 'Seam Cut & Count Only 1.1.0',
+                    'producer': 'Seam Cut & Count Only 2.0.0',
                     'alignment_owner': 'Unity', 'object': obj.name, 'mesh': mesh.name,
-                    'uv_channel': 'MODSEAM_ID', 'groups': groups}
+                    'uv_channel': 'MODSEAM_ID', 'uv_channel_index': 1, 'groups': groups}
             path = Path(bpy.path.abspath(context.scene.cutcount_export_path)); path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
             context.scene.cutcount_report = "已导出 %d 组：%s" % (len(groups), path)
@@ -347,6 +473,7 @@ class CUTCOUNT_PT_panel(bpy.types.Panel):
         row = layout.row(align=True); row.operator('cutcount.mark'); row.operator('cutcount.validate')
         row = layout.row(align=True); row.prop(context.scene, 'cutcount_target'); row.operator('cutcount.standard_target', text='标准')
         layout.operator('cutcount.refine', icon='MOD_SUBSURF')
+        layout.prop(context.scene, 'cutcount_auto_separate')
         layout.operator('cutcount.cut', icon='SCULPTMODE_HLT')
         layout.separator(); layout.prop(context.scene, 'cutcount_export_path'); layout.operator('cutcount.export', icon='EXPORT')
         if context.scene.cutcount_report:
@@ -361,12 +488,16 @@ def register():
     for cls in CLASSES: bpy.utils.register_class(cls)
     bpy.types.Scene.cutcount_role = bpy.props.EnumProperty(name='接缝角色', items=ROLE_ITEMS, default='5')
     bpy.types.Scene.cutcount_target = bpy.props.IntProperty(name='目标点数', default=64, min=3, max=4096)
+    bpy.types.Scene.cutcount_auto_separate = bpy.props.BoolProperty(
+        name='切后自动分成两个对象', default=True,
+        description='仅适用于断开后恰好形成两个面区域的单一连接网格；松散配饰模型请关闭')
     bpy.types.Scene.cutcount_export_path = bpy.props.StringProperty(name='接缝清单', default='//character.seamgroups.json', subtype='FILE_PATH')
     bpy.types.Scene.cutcount_report = bpy.props.StringProperty(default='')
 
 
 def unregister():
-    for name in ('cutcount_report', 'cutcount_export_path', 'cutcount_target', 'cutcount_role'):
+    for name in ('cutcount_report', 'cutcount_export_path', 'cutcount_auto_separate',
+                 'cutcount_target', 'cutcount_role'):
         if hasattr(bpy.types.Scene, name): delattr(bpy.types.Scene, name)
     for cls in reversed(CLASSES): bpy.utils.unregister_class(cls)
 

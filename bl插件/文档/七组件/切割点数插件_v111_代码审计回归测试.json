@@ -1,0 +1,19 @@
+{
+  "plugin_version": [1, 1, 1],
+  "exact_selected_edges_ignore_unselected_chord": true,
+  "source_count": 16,
+  "target_count": 64,
+  "inserted": 48,
+  "old_vertex_maximum_move": 0.0,
+  "maximum_uv_interpolation_error": 5.960464477539063e-08,
+  "deform_weights_preserved": true,
+  "stored_cycle_count": 64,
+  "shape_key_safely_rejected": true,
+  "separated_mesh_count": 2,
+  "seam_count_per_side": [64, 64],
+  "json_export_count_per_side": [64, 64],
+  "modseam_uv_channel_index": 1,
+  "accessory_region_count_detected": 3,
+  "unsafe_accessory_auto_separation_rejected": true,
+  "result": "PASS"
+}
