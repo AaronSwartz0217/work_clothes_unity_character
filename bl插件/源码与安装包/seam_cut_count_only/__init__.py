@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Seam Cut & Count Only",
     "author": "Codex",
-    "version": (2, 0, 0),
+    "version": (2, 0, 1),
     "blender": (3, 6, 0),
     "location": "3D View > Sidebar > Cut Count",
     "description": "Retopologize a selected real edge loop to a target count, then split without alignment",
@@ -278,7 +278,12 @@ def refine_group(obj, name, role, target):
             for face in list(edge.link_faces):
                 opposite = [v for v in face.verts if v not in {a, b} and v not in seam_order]
                 if not opposite:
-                    raise RuntimeError("接缝邻面没有非接缝内部点，无法安全细分")
+                    # A boundary cap may be made entirely from vertices of the
+                    # selected seam loop. Splitting its boundary edge is still
+                    # valid: BMesh preserves the face as an n-gon, and no
+                    # additional inward connection is required. Most importantly,
+                    # no existing vertex is moved.
+                    continue
                 destinations.append(min(opposite,
                     key=lambda v: ((v.co - midpoint).length, v.index)))
             weights = {}
