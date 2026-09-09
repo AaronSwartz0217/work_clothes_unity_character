@@ -1,0 +1,465 @@
+{
+  "blend": "C:\\Users\\Administrator\\Desktop\\周二模型处理\\周三男新处理\\GPT处理结果\\DDDDD_七部件五槽位_索引迁移_v04.blend",
+  "method": "weighted targetBoneRest * inverse(sourceBoneRest)",
+  "target_skeleton": "初始绑定",
+  "pairings": 24,
+  "largest_best_max_m": 0.07715962500880093,
+  "rows": [
+    {
+      "seam": "neck",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 24,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "neck",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 24,
+      "center_distance_m": 0.04057295703908965,
+      "direct": {
+        "rms_m": 0.06339824685192938,
+        "max_m": 0.09861893249331707,
+        "mean_m": 0.0594788417506443
+      },
+      "best_cyclic": {
+        "rms_m": 0.04795452246490509,
+        "max_m": 0.07715962500880093,
+        "mean_m": 0.043165365578933725,
+        "shift": 4,
+        "reverse": true
+      }
+    },
+    {
+      "seam": "neck",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 24,
+      "center_distance_m": 0.007969416294036582,
+      "direct": {
+        "rms_m": 0.020148712116024023,
+        "max_m": 0.033213614522606405,
+        "mean_m": 0.019032531745665937
+      },
+      "best_cyclic": {
+        "rms_m": 0.013824487554268275,
+        "max_m": 0.02453776805156385,
+        "mean_m": 0.012800023205694983,
+        "shift": 23,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "neck",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 24,
+      "center_distance_m": 0.037943754283379,
+      "direct": {
+        "rms_m": 0.05833673404556065,
+        "max_m": 0.09108146043333483,
+        "mean_m": 0.05439374972795954
+      },
+      "best_cyclic": {
+        "rms_m": 0.04603271732714662,
+        "max_m": 0.07470861876681081,
+        "mean_m": 0.038811278917636895,
+        "shift": 5,
+        "reverse": true
+      }
+    },
+    {
+      "seam": "waist",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 72,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "waist",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 72,
+      "center_distance_m": 0.05517337141257528,
+      "direct": {
+        "rms_m": 0.155258949650567,
+        "max_m": 0.1809925893518679,
+        "mean_m": 0.15462422879595472
+      },
+      "best_cyclic": {
+        "rms_m": 0.05738755218948973,
+        "max_m": 0.06139111077704041,
+        "mean_m": 0.05730437042152971,
+        "shift": 27,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "waist",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 72,
+      "center_distance_m": 0.05358051467333141,
+      "direct": {
+        "rms_m": 0.05547045775430676,
+        "max_m": 0.06350876735812745,
+        "mean_m": 0.055293055475457244
+      },
+      "best_cyclic": {
+        "rms_m": 0.05487330376716088,
+        "max_m": 0.06213920680361219,
+        "mean_m": 0.05473778804297141,
+        "shift": 1,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "waist",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 72,
+      "center_distance_m": 0.0028944391981878376,
+      "direct": {
+        "rms_m": 0.14355373005580296,
+        "max_m": 0.17180248929960476,
+        "mean_m": 0.14268434092917967
+      },
+      "best_cyclic": {
+        "rms_m": 0.0143545490306173,
+        "max_m": 0.02445208697132127,
+        "mean_m": 0.01385912854490804,
+        "shift": 28,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_wrist",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_wrist",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.02253928151653037,
+      "direct": {
+        "rms_m": 0.04721793974097671,
+        "max_m": 0.054911111068368504,
+        "mean_m": 0.04689162001444498
+      },
+      "best_cyclic": {
+        "rms_m": 0.02324062404137818,
+        "max_m": 0.02972358169435866,
+        "mean_m": 0.022916500656452368,
+        "shift": 44,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_wrist",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.022539398722315192,
+      "direct": {
+        "rms_m": 0.04721797831866831,
+        "max_m": 0.05491115611980756,
+        "mean_m": 0.04689165940785043
+      },
+      "best_cyclic": {
+        "rms_m": 0.02324069900022094,
+        "max_m": 0.0297236421720786,
+        "mean_m": 0.022916575746071224,
+        "shift": 20,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_wrist",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 1.1944189326376765e-07,
+      "direct": {
+        "rms_m": 8.831159197541031e-08,
+        "max_m": 1.6895741925311934e-07,
+        "mean_m": 8.18325471901141e-08
+      },
+      "best_cyclic": {
+        "rms_m": 8.831159197541031e-08,
+        "max_m": 1.6895741925311934e-07,
+        "mean_m": 8.18325471901141e-08,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_wrist",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_wrist",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.019687588877455645,
+      "direct": {
+        "rms_m": 0.0232544010944111,
+        "max_m": 0.030042939120811744,
+        "mean_m": 0.022897935243499562
+      },
+      "best_cyclic": {
+        "rms_m": 0.02028647140112226,
+        "max_m": 0.023944750026776585,
+        "mean_m": 0.020124982765474437,
+        "shift": 5,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_wrist",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.019687560408935774,
+      "direct": {
+        "rms_m": 0.023254335435102386,
+        "max_m": 0.030042855324588103,
+        "mean_m": 0.022897868271445247
+      },
+      "best_cyclic": {
+        "rms_m": 0.020286395527304317,
+        "max_m": 0.023944638204408376,
+        "mean_m": 0.020124907167130657,
+        "shift": 59,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_wrist",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 3.003425057343598e-08,
+      "direct": {
+        "rms_m": 9.781021081505867e-08,
+        "max_m": 1.4902325301594742e-07,
+        "mean_m": 7.98693257849124e-08
+      },
+      "best_cyclic": {
+        "rms_m": 9.781021081505867e-08,
+        "max_m": 1.4902325301594742e-07,
+        "mean_m": 7.98693257849124e-08,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_ankle",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_ankle",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.045096866631362274,
+      "direct": {
+        "rms_m": 0.0631210900554272,
+        "max_m": 0.06658349374133979,
+        "mean_m": 0.06309408381510663
+      },
+      "best_cyclic": {
+        "rms_m": 0.04690163340227082,
+        "max_m": 0.0506333445400865,
+        "mean_m": 0.04678313778460551,
+        "shift": 24,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_ankle",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.03248447167277313,
+      "direct": {
+        "rms_m": 0.0331265315692473,
+        "max_m": 0.03683223534279296,
+        "mean_m": 0.03300297030561505
+      },
+      "best_cyclic": {
+        "rms_m": 0.03302240988287854,
+        "max_m": 0.036593628582848224,
+        "mean_m": 0.03291982392053743,
+        "shift": 63,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "left_ankle",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.012810930431378318,
+      "direct": {
+        "rms_m": 0.04864626861064714,
+        "max_m": 0.05235781260255346,
+        "mean_m": 0.04859054070905232
+      },
+      "best_cyclic": {
+        "rms_m": 0.015028132898929741,
+        "max_m": 0.020255909755868228,
+        "mean_m": 0.014862952673980722,
+        "shift": 23,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_ankle",
+      "anchor_style": "初始",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.0,
+      "direct": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0
+      },
+      "best_cyclic": {
+        "rms_m": 0.0,
+        "max_m": 0.0,
+        "mean_m": 0.0,
+        "shift": 0,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_ankle",
+      "anchor_style": "初始",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.04546174497383667,
+      "direct": {
+        "rms_m": 0.04785225049277559,
+        "max_m": 0.05162618870825977,
+        "mean_m": 0.04774934597230073
+      },
+      "best_cyclic": {
+        "rms_m": 0.047218650308260716,
+        "max_m": 0.051355478990354114,
+        "mean_m": 0.047079139287704665,
+        "shift": 61,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_ankle",
+      "anchor_style": "久经沙场",
+      "moving_style": "初始",
+      "count": 64,
+      "center_distance_m": 0.03254227632363301,
+      "direct": {
+        "rms_m": 0.04978518114975928,
+        "max_m": 0.05351268799842645,
+        "mean_m": 0.049760765111490766
+      },
+      "best_cyclic": {
+        "rms_m": 0.03316548022378442,
+        "max_m": 0.03710572471149119,
+        "mean_m": 0.03304105999472885,
+        "shift": 41,
+        "reverse": false
+      }
+    },
+    {
+      "seam": "right_ankle",
+      "anchor_style": "久经沙场",
+      "moving_style": "久经沙场",
+      "count": 64,
+      "center_distance_m": 0.012934155411877398,
+      "direct": {
+        "rms_m": 0.05276087063012632,
+        "max_m": 0.05747702439432902,
+        "mean_m": 0.05269378135510853
+      },
+      "best_cyclic": {
+        "rms_m": 0.014782554694509217,
+        "max_m": 0.01990039076546198,
+        "mean_m": 0.014609206315665552,
+        "shift": 37,
+        "reverse": false
+      }
+    }
+  ]
+}

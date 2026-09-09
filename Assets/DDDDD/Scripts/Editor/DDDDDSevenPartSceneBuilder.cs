@@ -234,21 +234,69 @@ namespace DDDDD.Wardrobe.Editor
             Debug.Log("DDDDD_SEVEN_BUILD_PASS scene=" + ScenePath + " models=" + NewModels.Length);
         }
 
-        [MenuItem("Tools/DDDDD/扫描七组件UV2接缝数据")]
+        [MenuItem("Tools/DDDDD/完整预检七组件资源")]
         public static void ScanImportedMeshes()
         {
+            int passed = 0;
+            int failed = 0;
             foreach (string modelName in NewModels)
             {
                 GameObject prefab = Load(modelName);
-                SkinnedMeshRenderer renderer = prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
-                if (renderer == null || renderer.sharedMesh == null)
+                SkinnedMeshRenderer[] renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var problems = new List<string>();
+                if (renderers.Length != 1)
                 {
-                    Debug.LogError("DDDDD_UV2_SCAN missing renderer " + modelName);
+                    problems.Add("SkinnedMeshRenderer 数量应为 1，实际=" + renderers.Length);
+                    Debug.LogError($"DDDDD_PREFLIGHT_FAIL {modelName}: {string.Join(" | ", problems)}");
+                    failed++;
+                    continue;
+                }
+                SkinnedMeshRenderer renderer = renderers[0];
+                if (renderer.sharedMesh == null)
+                {
+                    Debug.LogError($"DDDDD_PREFLIGHT_FAIL {modelName}: 缺少 Mesh");
+                    failed++;
                     continue;
                 }
                 Mesh mesh = renderer.sharedMesh;
+                if (!mesh.isReadable) problems.Add("Mesh Read/Write 未开启");
+                if (mesh.bindposes.Length != renderer.bones.Length)
+                    problems.Add($"BindPose/Bone 数量不一致={mesh.bindposes.Length}/{renderer.bones.Length}");
+                if (renderer.bones.Length == 0) problems.Add("没有骨骼");
+                if (renderer.bones.Any(bone => bone == null)) problems.Add("包含空骨骼引用");
+                string[] boneKeys = renderer.bones.Where(bone => bone != null)
+                    .Select(bone => BoneKey(bone.name)).ToArray();
+                if (boneKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != boneKeys.Length)
+                    problems.Add("规范化骨名存在重复，无法安全重定向");
+
+                BoneWeight[] weights = mesh.boneWeights;
+                if (weights.Length != mesh.vertexCount)
+                {
+                    problems.Add($"BoneWeight/顶点数量不一致={weights.Length}/{mesh.vertexCount}");
+                }
+                else
+                {
+                    int invalidWeightCount = 0;
+                    for (int index = 0; index < weights.Length; index++)
+                    {
+                        BoneWeight value = weights[index];
+                        float sum = value.weight0 + value.weight1 + value.weight2 + value.weight3;
+                        bool badIndex =
+                            (value.weight0 > 0f && (value.boneIndex0 < 0 || value.boneIndex0 >= renderer.bones.Length)) ||
+                            (value.weight1 > 0f && (value.boneIndex1 < 0 || value.boneIndex1 >= renderer.bones.Length)) ||
+                            (value.weight2 > 0f && (value.boneIndex2 < 0 || value.boneIndex2 >= renderer.bones.Length)) ||
+                            (value.weight3 > 0f && (value.boneIndex3 < 0 || value.boneIndex3 >= renderer.bones.Length));
+                        if (badIndex || !float.IsFinite(sum) || Mathf.Abs(sum - 1f) > 0.002f)
+                            invalidWeightCount++;
+                    }
+                    if (invalidWeightCount > 0)
+                        problems.Add("无效或未归一化蒙皮顶点=" + invalidWeightCount);
+                }
+
                 var uv2 = new List<Vector2>();
                 mesh.GetUVs(1, uv2);
+                if (uv2.Count != mesh.vertexCount)
+                    problems.Add($"UV2/顶点数量不一致={uv2.Count}/{mesh.vertexCount}");
                 var byRole = new Dictionary<int, HashSet<int>>();
                 foreach (Vector2 value in uv2)
                 {
@@ -259,10 +307,52 @@ namespace DDDDD.Wardrobe.Editor
                         byRole.Add(role, ids = new HashSet<int>());
                     ids.Add(id);
                 }
+                Dictionary<int, int> expected = ExpectedRoles(modelName);
+                foreach (KeyValuePair<int, int> item in expected)
+                {
+                    if (!byRole.TryGetValue(item.Key, out HashSet<int> ids))
+                    {
+                        problems.Add($"缺少 Role {item.Key}");
+                        continue;
+                    }
+                    int[] missing = Enumerable.Range(1, item.Value).Where(id => !ids.Contains(id)).ToArray();
+                    int[] unexpected = ids.Where(id => id > item.Value).OrderBy(id => id).ToArray();
+                    if (ids.Count != item.Value || missing.Length > 0 || unexpected.Length > 0)
+                        problems.Add($"Role {item.Key} 应为1..{item.Value}，实际count={ids.Count}，缺失={string.Join(",", missing.Take(8))}，越界={string.Join(",", unexpected.Take(8))}");
+                }
+                foreach (int role in byRole.Keys.Where(role => !expected.ContainsKey(role)).OrderBy(role => role))
+                    problems.Add($"出现不属于该部件的 Role {role}");
+
                 string summary = string.Join("; ", byRole.OrderBy(item => item.Key)
                     .Select(item => $"R{item.Key}:count={item.Value.Count},min={item.Value.Min()},max={item.Value.Max()},missing={string.Join(",", Enumerable.Range(1, item.Value.Max()).Where(id => !item.Value.Contains(id)).Take(12))}"));
-                Debug.Log($"DDDDD_UV2_SCAN {modelName} vertices={mesh.vertexCount} uv2={uv2.Count} {summary}");
+                if (problems.Count == 0)
+                {
+                    passed++;
+                    Debug.Log($"DDDDD_PREFLIGHT_PASS {modelName} vertices={mesh.vertexCount} bones={renderer.bones.Length} bindposes={mesh.bindposes.Length} {summary}");
+                }
+                else
+                {
+                    failed++;
+                    Debug.LogError($"DDDDD_PREFLIGHT_FAIL {modelName}: {string.Join(" | ", problems)}; {summary}");
+                }
             }
+            string result = $"DDDDD_PREFLIGHT_SUMMARY pass={passed}/{NewModels.Length} fail={failed}";
+            if (failed == 0) Debug.Log(result);
+            else Debug.LogError(result);
+        }
+
+        static Dictionary<int, int> ExpectedRoles(string modelName)
+        {
+            if (modelName.Contains("_H_")) return new Dictionary<int, int> { { 1, 24 } };
+            if (modelName.Contains("_T_")) return new Dictionary<int, int>
+                { { 2, 24 }, { 3, 72 }, { 5, 64 }, { 7, 64 } };
+            if (modelName.Contains("_GL_")) return new Dictionary<int, int> { { 6, 64 } };
+            if (modelName.Contains("_GR_")) return new Dictionary<int, int> { { 8, 64 } };
+            if (modelName.Contains("_P_")) return new Dictionary<int, int>
+                { { 4, 72 }, { 9, 64 }, { 11, 64 } };
+            if (modelName.Contains("_SL_")) return new Dictionary<int, int> { { 10, 64 } };
+            if (modelName.Contains("_SR_")) return new Dictionary<int, int> { { 12, 64 } };
+            throw new InvalidOperationException("无法识别 DDDDD 部件后缀：" + modelName);
         }
 
         static DDDDDSevenPartWardrobeDemo.Outfit Outfit(string prefix, Material material)

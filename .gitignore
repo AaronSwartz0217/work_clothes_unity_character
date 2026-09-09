@@ -17,4 +17,5 @@ MemoryCaptures/
 *.pdb
 *.mdb
 sysinfo.txt
-
+__pycache__/
+*.py[cod]

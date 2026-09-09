@@ -129,21 +129,28 @@ namespace DDDDD.Wardrobe
                 ? DDDDDSevenPartAssembler.BuildOverFrames(subjectSkeletonPrefab, parts,
                     animatorController, code, (result, value) => { built = result; report = value; })
                 : BuildImmediate(parts, code, (result, value) => { built = result; report = value; });
-            while (true)
+            try
             {
-                object yielded;
-                try
+                while (true)
                 {
-                    if (!operation.MoveNext()) break;
-                    yielded = operation.Current;
-                    status = DDDDDSevenPartAssembler.LastRuntimeProgress;
+                    object yielded;
+                    try
+                    {
+                        if (!operation.MoveNext()) break;
+                        yielded = operation.Current;
+                        status = DDDDDSevenPartAssembler.LastRuntimeProgress;
+                    }
+                    catch (Exception exception)
+                    {
+                        failure = exception;
+                        break;
+                    }
+                    yield return yielded;
                 }
-                catch (Exception exception)
-                {
-                    failure = exception;
-                    break;
-                }
-                yield return yielded;
+            }
+            finally
+            {
+                (operation as IDisposable)?.Dispose();
             }
             if (failure != null)
             {

@@ -130,8 +130,12 @@ namespace DDDDD.Wardrobe
             LastSeamCorrespondenceRemapCount = 0;
             var stopwatch = Stopwatch.StartNew();
             var report = new DDDDDSevenPartBuildReport { combination = combination };
+            GameObject root = null;
+            bool handedOff = false;
+            try
+            {
             LastRuntimeProgress = combination + ":INSTANTIATE_SUBJECT:0ms";
-            var root = InstantiateSubject(subjectSkeletonPrefab);
+            root = InstantiateSubject(subjectSkeletonPrefab);
             LastRuntimeProgress = combination + ":SUBJECT_READY:" + stopwatch.ElapsedMilliseconds + "ms";
             yield return null;
 
@@ -181,7 +185,17 @@ namespace DDDDD.Wardrobe
             stopwatch.Stop();
             PopulateReport(report, combined, stopwatch.ElapsedMilliseconds);
             LastRuntimeProgress = combination + ":COMPLETE";
+            handedOff = true;
             completed?.Invoke(root, report);
+            }
+            finally
+            {
+                if (!handedOff && root != null)
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(root);
+                    else UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
         }
 
         public static GameObject Build(GameObject subjectSkeletonPrefab, DDDDDSevenPartParts parts,
@@ -354,6 +368,9 @@ namespace DDDDD.Wardrobe
                 targetBindposes[index] = targetBindpose;
                 corrections[index] = targetBindpose.inverse * sourceBindposes[index] * bakedToSource;
                 normalCorrections[index] = corrections[index].inverse.transpose;
+                if (!Finite(targetBindposes[index]) || !Finite(corrections[index]) ||
+                    !Finite(normalCorrections[index]))
+                    throw new InvalidOperationException($"DDDDD BindPose {index} 产生非有限矩阵。");
             }
 
             Vector3[] normals = mesh.normals;
@@ -361,8 +378,11 @@ namespace DDDDD.Wardrobe
             float maximum = 0f;
             for (int index = 0; index < vertices.Length; index++)
             {
+                ValidateWeightIndices(weights[index], corrections.Length, index);
                 Vector3 original = vertices[index];
                 Vector3 adapted = WeightedPoint(original, weights[index], corrections);
+                if (!Finite(adapted))
+                    throw new InvalidOperationException($"DDDDD 顶点 {index} 的 BindPose 适配结果无效。");
                 maximum = Mathf.Max(maximum, Vector3.Distance(original, adapted));
                 vertices[index] = adapted;
                 if (normals.Length == vertices.Length)

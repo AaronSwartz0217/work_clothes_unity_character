@@ -1,0 +1,279 @@
+{
+  "source_dir": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels",
+  "blender_version": "3.6.23",
+  "files_checked": 14,
+  "status": "PASS",
+  "errors": [],
+  "unreferenced_fbx": [
+    "久经沙场_BODY_主体.fbx",
+    "久经沙场_GL_左手.fbx",
+    "久经沙场_GR_右手.fbx",
+    "初始_BODY_主体.fbx",
+    "初始_GL_左手.fbx",
+    "初始_GR_右手.fbx"
+  ],
+  "files": [
+    {
+      "file": "初始_H_头部.fbx",
+      "style": "初始",
+      "slot": "H",
+      "vertices": 3410,
+      "polygons": 3704,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "1": 24
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_T_上衣.fbx",
+      "style": "初始",
+      "slot": "T",
+      "vertices": 1623,
+      "polygons": 1573,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "2": 24,
+        "3": 72,
+        "5": 64,
+        "7": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_GL_左手套.fbx",
+      "style": "初始",
+      "slot": "GL",
+      "vertices": 1287,
+      "polygons": 1324,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "6": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_GR_右手套.fbx",
+      "style": "初始",
+      "slot": "GR",
+      "vertices": 1076,
+      "polygons": 1111,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "8": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_P_裤子.fbx",
+      "style": "初始",
+      "slot": "P",
+      "vertices": 2108,
+      "polygons": 1983,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "4": 72,
+        "9": 64,
+        "11": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_SL_左鞋.fbx",
+      "style": "初始",
+      "slot": "SL",
+      "vertices": 1147,
+      "polygons": 1216,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "10": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "初始_SR_右鞋.fbx",
+      "style": "初始",
+      "slot": "SR",
+      "vertices": 1145,
+      "polygons": 1217,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "12": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_H_头部.fbx",
+      "style": "久经沙场",
+      "slot": "H",
+      "vertices": 4098,
+      "polygons": 4668,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "1": 24
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_T_上衣.fbx",
+      "style": "久经沙场",
+      "slot": "T",
+      "vertices": 1391,
+      "polygons": 1446,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "2": 24,
+        "3": 72,
+        "5": 64,
+        "7": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_GL_左手套.fbx",
+      "style": "久经沙场",
+      "slot": "GL",
+      "vertices": 854,
+      "polygons": 894,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "6": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_GR_右手套.fbx",
+      "style": "久经沙场",
+      "slot": "GR",
+      "vertices": 853,
+      "polygons": 894,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "8": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_P_裤子.fbx",
+      "style": "久经沙场",
+      "slot": "P",
+      "vertices": 1518,
+      "polygons": 1727,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "4": 72,
+        "9": 64,
+        "11": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_SL_左鞋.fbx",
+      "style": "久经沙场",
+      "slot": "SL",
+      "vertices": 1294,
+      "polygons": 1400,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "10": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    },
+    {
+      "file": "久经沙场_SR_右鞋.fbx",
+      "style": "久经沙场",
+      "slot": "SR",
+      "vertices": 1294,
+      "polygons": 1405,
+      "bones": 65,
+      "uv_layers": [
+        "属性",
+        "MODSEAM_ID"
+      ],
+      "roles": {
+        "12": 64
+      },
+      "unweighted_vertices": 0,
+      "non_normalized_vertices": 0,
+      "status": "PASS"
+    }
+  ]
+}
