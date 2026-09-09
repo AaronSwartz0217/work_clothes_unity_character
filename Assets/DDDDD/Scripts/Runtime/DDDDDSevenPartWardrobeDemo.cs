@@ -177,9 +177,14 @@ namespace DDDDD.Wardrobe
             lastReport = report;
             status = report == null ? "已应用 " + code : report.ToString();
             GetComponentInParent<DDDDDPlayerController>()?.RefreshAnimator(current);
-            if (old != null) Destroy(old);
+            if (old != null) DDDDDSevenPartAssembler.DestroyGeneratedCharacter(old);
             buildRoutine = null;
             Debug.Log("DDDDD_SEVEN_APPLY_PASS " + status);
+        }
+
+        void OnDestroy()
+        {
+            if (current != null) DDDDDSevenPartAssembler.ReleaseGeneratedMeshes(current);
         }
 
         IEnumerator BuildImmediate(DDDDDSevenPartParts parts, string code,

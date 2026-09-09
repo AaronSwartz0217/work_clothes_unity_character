@@ -191,10 +191,7 @@ namespace DDDDD.Wardrobe
             finally
             {
                 if (!handedOff && root != null)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(root);
-                    else UnityEngine.Object.DestroyImmediate(root);
-                }
+                    DestroyGeneratedCharacter(root);
             }
         }
 
@@ -238,7 +235,7 @@ namespace DDDDD.Wardrobe
             }
             catch
             {
-                if (root != null) UnityEngine.Object.DestroyImmediate(root);
+                if (root != null) DestroyGeneratedCharacter(root);
                 throw;
             }
         }
@@ -526,9 +523,9 @@ namespace DDDDD.Wardrobe
             renderer.sharedMesh.GetUVs(1, ids);
             if (ids.Count != renderer.sharedMesh.vertexCount)
                 throw new InvalidOperationException($"{renderer.name} 缺少完整 UV2 接缝数据：UV2={ids.Count}，顶点={renderer.sharedMesh.vertexCount}。");
-            var part = new Part { renderer = renderer, mesh = UnityEngine.Object.Instantiate(renderer.sharedMesh) };
-            part.mesh.name = renderer.sharedMesh.name + "_FiveSlotWelded";
-            renderer.sharedMesh = part.mesh;
+            // Attach already created a private _TargetSpace mesh for this build. Reusing it
+            // avoids a second full mesh allocation for every slot before welding.
+            var part = new Part { renderer = renderer, mesh = renderer.sharedMesh };
             var localKeys = new HashSet<(int role, int id)>();
             for (int index = 0; index < ids.Count; index++)
             {
@@ -1673,8 +1670,45 @@ namespace DDDDD.Wardrobe
             target.rootBone = hips;
             target.localBounds = combinedMesh.bounds;
             target.updateWhenOffscreen = true;
-            foreach (var renderer in renderers) renderer.enabled = false;
+            foreach (var renderer in renderers)
+            {
+                renderer.enabled = false;
+                Mesh obsolete = renderer.sharedMesh;
+                renderer.sharedMesh = null;
+                DestroyRuntimeObject(obsolete);
+                DestroyRuntimeObject(renderer.gameObject);
+            }
             return target;
+        }
+
+        public static void ReleaseGeneratedMeshes(GameObject root)
+        {
+            if (root == null) return;
+            var meshes = new HashSet<Mesh>();
+            foreach (SkinnedMeshRenderer renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Mesh mesh = renderer.sharedMesh;
+                if (mesh == null || (!mesh.name.EndsWith("_TargetSpace", StringComparison.Ordinal) &&
+                                     !mesh.name.EndsWith("_FiveSlotCombined", StringComparison.Ordinal)))
+                    continue;
+                renderer.sharedMesh = null;
+                meshes.Add(mesh);
+            }
+            foreach (Mesh mesh in meshes) DestroyRuntimeObject(mesh);
+        }
+
+        public static void DestroyGeneratedCharacter(GameObject root)
+        {
+            if (root == null) return;
+            ReleaseGeneratedMeshes(root);
+            DestroyRuntimeObject(root);
+        }
+
+        static void DestroyRuntimeObject(UnityEngine.Object value)
+        {
+            if (value == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(value);
+            else UnityEngine.Object.DestroyImmediate(value);
         }
 
         static void FinishAnimator(GameObject root, GameObject subjectPrefab, RuntimeAnimatorController controller)
