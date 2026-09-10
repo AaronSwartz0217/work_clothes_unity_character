@@ -1617,6 +1617,14 @@ namespace DDDDD.Wardrobe
 
             int total = parts.Sum(part => part.mesh.vertexCount);
             int cursor = 0;
+            foreach (Part part in parts)
+            {
+                part.offset = cursor;
+                cursor += part.mesh.vertexCount;
+            }
+            Dictionary<(SkinnedMeshRenderer renderer, int vertex), int> neckTriangleWeld =
+                BuildNeckTriangleWeldMap(parts);
+            cursor = 0;
             var vertices = new Vector3[total];
             var normals = new Vector3[total];
             var tangents = new Vector4[total];
@@ -1629,7 +1637,6 @@ namespace DDDDD.Wardrobe
 
             foreach (var part in parts)
             {
-                part.offset = cursor;
                 Mesh mesh = part.mesh;
                 Matrix4x4 positionMatrix = node.transform.worldToLocalMatrix * part.renderer.transform.localToWorldMatrix;
                 Matrix4x4 normalMatrix = positionMatrix.inverse.transpose;
@@ -1659,7 +1666,10 @@ namespace DDDDD.Wardrobe
                 }
                 for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
                 {
-                    triangles.Add(mesh.GetTriangles(subMesh).Select(value => value + part.offset).ToArray());
+                    triangles.Add(mesh.GetTriangles(subMesh).Select(value =>
+                        neckTriangleWeld.TryGetValue((part.renderer, value), out int welded)
+                            ? welded
+                            : value + part.offset).ToArray());
                     materials.Add(subMesh < part.renderer.sharedMaterials.Length ? part.renderer.sharedMaterials[subMesh] : null);
                 }
             }
@@ -1696,6 +1706,54 @@ namespace DDDDD.Wardrobe
                 DestroyRuntimeObject(renderer.gameObject);
             }
             return target;
+        }
+
+        static Dictionary<(SkinnedMeshRenderer renderer, int vertex), int> BuildNeckTriangleWeldMap(
+            IReadOnlyList<Part> parts)
+        {
+            var byRoleAndId = new Dictionary<(int role, int id), List<(Part part, int vertex)>>();
+            foreach (Part part in parts)
+            {
+                var seamIds = new List<Vector2>();
+                part.mesh.GetUVs(1, seamIds);
+                if (seamIds.Count != part.mesh.vertexCount)
+                    throw new InvalidOperationException(
+                        $"{part.renderer.name} 缺少完整 UV2 接缝数据，无法连接 Neck24。");
+
+                for (int vertex = 0; vertex < seamIds.Count; vertex++)
+                {
+                    int role = Mathf.RoundToInt(seamIds[vertex].x);
+                    int id = Mathf.RoundToInt(seamIds[vertex].y);
+                    if ((role != 1 && role != 2) || id < 1 || id > 24) continue;
+                    if (!byRoleAndId.TryGetValue((role, id), out List<(Part part, int vertex)> values))
+                        byRoleAndId[(role, id)] = values = new List<(Part part, int vertex)>();
+                    values.Add((part, vertex));
+                }
+            }
+
+            var result = new Dictionary<(SkinnedMeshRenderer renderer, int vertex), int>();
+            for (int id = 1; id <= 24; id++)
+            {
+                if (!byRoleAndId.TryGetValue((1, id), out List<(Part part, int vertex)> heads) ||
+                    !byRoleAndId.TryGetValue((2, id), out List<(Part part, int vertex)> tops) ||
+                    heads.Count == 0 || tops.Count == 0)
+                    throw new InvalidOperationException($"Neck24 缺少 Role 1/2 的 ID {id}，无法执行拓扑连接。");
+
+                // Unity can duplicate an authored seam vertex at a UV/normal split. Redirect
+                // every duplicate on both sides to one head-side index. Head and top triangles
+                // therefore share the same 24 indices after combining instead of merely using
+                // two coincident open boundaries.
+                int canonical = heads[0].part.offset + heads[0].vertex;
+                foreach ((Part part, int vertex) value in heads.Concat(tops))
+                    result[(value.part.renderer, value.vertex)] = canonical;
+            }
+            int sharedVertexCount = result.Values.Distinct().Count();
+            if (sharedVertexCount != 24)
+                throw new InvalidOperationException(
+                    $"Neck24 拓扑连接应生成 24 个共享索引，实际为 {sharedVertexCount}。");
+            UnityEngine.Debug.Log(
+                $"DDDDD_NECK_TOPOLOGY_WELD sharedVertices={sharedVertexCount} remappedVertices={result.Count}");
+            return result;
         }
 
         public static void ReleaseGeneratedMeshes(GameObject root)

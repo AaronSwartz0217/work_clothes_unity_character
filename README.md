@@ -110,7 +110,7 @@ Documentation/
 Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity
 ```
 
-进入 Play Mode 后按 `C` 打开换装面板。测试地面对象不得删除，否则角色会掉落，影响换装验证。
+进入 Play Mode 后按 `C` 打开换装面板。当前 DDDDD 场景使用和旧 CCCCC 物理实验相同的解耦交互：面板选择会调用正式算法构建右侧 T-Pose 预览，只有点击“应用到当前场景角色”才替换 `PlayerRoot/CharacterVisual`。测试地面对象不得删除，否则角色会掉落，影响换装验证。
 
 ## 当前 Unity 处理链
 

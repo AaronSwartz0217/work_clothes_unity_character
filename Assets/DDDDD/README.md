@@ -23,20 +23,24 @@ Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity
 进入 Play Mode 后：
 
 - `C`：打开/关闭换装面板。
-- `F1`：头部款式 1/2。
-- `F2`：上衣款式 1/2。
-- `F3`：左右手套款式 1/2。
-- `F4`：裤子款式 1/2。
-- `F5`：左右鞋款式 1/2。
-- `Enter`：正式应用当前选择。
-- `1`：选择 `11111`。
-- `2`：选择 `22222`。
-- `3`：选择 `22212`。
-- `4`：选择 `12121`。
+- 在面板中分别选择头部、上衣、手套、裤子和鞋子；手套、鞋子自动成对切换左右部件。
+- 每次改变选择都会通过正式 DDDDD 算法刷新右侧 T-Pose 预览。
+- 点击“应用到当前场景角色”后，才替换 `PlayerRoot/CharacterVisual` 中的正式角色。
 - `WASD`：移动。
 - `Left Shift`：奔跑。
 - `Space`：跳跃。
 - `Q / E`：拉近/拉远俯视跟随相机。
+
+当前场景采用与旧 CCCCC `七物理部件换装实验.unity` 相同的 Play Mode 解耦结构：
+
+```text
+DDDDDSevenPartWardrobeUI
+→ DDDDDSevenPartTPosePreview
+→ DDDDDSevenPartWardrobeProcessor
+→ DDDDDSevenPartAssembler
+```
+
+协议和网格处理仍完全使用 DDDDD：颈 24、腰 72、左右腕和左右踝各 64 点，并始终执行来源 BindPose 到主体 BindPose 的转换。没有调用旧 CCCCC Wrist40 组装器。
 
 面板底部会实时显示合并网格最低世界 Y、左右脚骨世界 Y 和地面 Y。网格最低点接近 `0` 表示鞋底总体贴地；左右脚骨高度用于区分正常步行动画抬脚与整个人物悬空。
 
@@ -88,6 +92,8 @@ Assets/CCCCC/CharacterController/SimpleLocomotion.controller
 - 离线模拟 Unity 最终映射的 32 种逻辑组合为 `32/32 PASS`，最差项是颈部 `0.075204901 m`。
 - Unity `Tools → DDDDD → 完整预检七组件资源` 真导入检查为 `14/14 PASS`；同 ID 导入拆点的最大位置离散为 `0.0 m`。
 - Unity Play Mode 全 32 组合真构建为 `32/32 PASS`；耗时 `290–457 ms`，平均 `348.56 ms`。
+- CCCCC Play Mode 架构移植后的 DDDDD 处理器再次完成 `32/32 PASS`；每个组合最终网格左右各有 15 根实际参与蒙皮的手指骨。
+- CCCCC 模式机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_CCCCC模式_32组合测试.tsv`。
 - 32 组合机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_32组合测试.tsv`。
 - `11111`、`22222`、`12121`、`22212` 已使用同步离屏相机重新生成完整全身截图，截图期间只临时关闭地面渲染器，地面 Collider 和场景对象保持不变。
 

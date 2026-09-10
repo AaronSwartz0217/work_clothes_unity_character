@@ -17,6 +17,7 @@ namespace DDDDD.Wardrobe.Editor
         const string Sources = Root + "/SourceModels";
         const string Scenes = Root + "/Scenes";
         const string Materials = Root + "/Materials";
+        const string AdjustmentTablePath = Root + "/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
         const string ScenePath = Scenes + "/DDDDD_七组件五槽位换装测试.unity";
         const string BuildMarker = Root + "/BuildSeven.once";
         const string RunMarker = Root + "/RunSeven.once";
@@ -60,7 +61,7 @@ namespace DDDDD.Wardrobe.Editor
                         select $"{h}{t}{g}{p}{s}");
                     batchResults = new List<string>
                     {
-                        "DDDDD 32-combination validation",
+                        "DDDDD CCCCC Play Mode architecture 32-combination validation",
                         "Date: 2026-09-10",
                         "Code\tResult"
                     };
@@ -69,28 +70,40 @@ namespace DDDDD.Wardrobe.Editor
                 }
                 if (batchCodes != null)
                 {
-                    DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
-                    if (demo != null && batchActiveCode != null && !demo.IsBuilding)
+                    DDDDDSevenPartWardrobeProcessor processor =
+                        UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeProcessor>();
+                    if (processor != null && batchActiveCode != null && !processor.IsProcessing)
                     {
-                        bool passed = demo.CurrentCode == batchActiveCode && demo.LastReport != null;
-                        batchResults.Add(batchActiveCode + "\t" + (passed ? "PASS\t" + demo.LastReport : "FAIL\t" + demo.Status));
+                        string fingerFailure = ValidateFingerSkinning(processor.CurrentCharacter,
+                            out string fingerSummary);
+                        bool passed = processor.CurrentCombination == batchActiveCode &&
+                                      processor.LastReport != null && fingerFailure == null;
+                        batchResults.Add(batchActiveCode + "\t" + (passed
+                            ? "PASS\t" + processor.LastReport + "\t" + fingerSummary
+                            : "FAIL\t" + processor.Status + "\t" + fingerFailure));
                         Debug.Log("DDDDD_BATCH_ITEM " + batchActiveCode + " " + (passed ? "PASS" : "FAIL"));
                         batchActiveCode = null;
                     }
-                    if (demo != null && batchActiveCode == null && !demo.IsBuilding && batchCodes.Count > 0)
+                    if (processor != null && batchActiveCode == null && !processor.IsProcessing && batchCodes.Count > 0)
                     {
                         batchActiveCode = batchCodes.Dequeue();
-                        demo.Apply(batchActiveCode[0] - '0', batchActiveCode[1] - '0',
-                            batchActiveCode[2] - '0', batchActiveCode[3] - '0', batchActiveCode[4] - '0');
+                        processor.Apply(batchActiveCode);
                     }
                     if (batchActiveCode == null && batchCodes.Count == 0)
                     {
-                        string reportPath = Absolute(Root + "/Validation/2026-09-10_DDDDD_32组合测试.tsv");
+                        int completedCount = batchResults.Count - 3;
+                        string reportPath = Absolute(Root +
+                            "/Validation/2026-09-10_DDDDD_CCCCC模式_32组合测试.tsv");
                         File.WriteAllLines(reportPath, batchResults);
-                        Debug.Log("DDDDD_BATCH_PASS count=" + (batchResults.Count - 3) + " path=" + reportPath);
+                        Debug.Log("DDDDD_BATCH_PASS count=" + completedCount + " path=" + reportPath);
                         batchCodes = null;
                         batchResults = null;
                         AssetDatabase.Refresh();
+                        if (Application.isBatchMode)
+                        {
+                            EditorApplication.isPlaying = false;
+                            EditorApplication.delayCall += () => EditorApplication.Exit(0);
+                        }
                     }
                     return;
                 }
@@ -99,13 +112,14 @@ namespace DDDDD.Wardrobe.Editor
                     string marker = Root + "/Apply" + code + ".once";
                     if (!File.Exists(Absolute(marker))) continue;
                     AssetDatabase.DeleteAsset(marker);
-                    DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
-                    if (demo == null)
+                    DDDDDSevenPartWardrobeProcessor processor =
+                        UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeProcessor>();
+                    if (processor == null)
                     {
-                        Debug.LogError("DDDDD_AUTOMATION_APPLY_FAIL missing demo code=" + code);
+                        Debug.LogError("DDDDD_AUTOMATION_APPLY_FAIL missing processor code=" + code);
                         return;
                     }
-                    demo.Apply(code[0] - '0', code[1] - '0', code[2] - '0', code[3] - '0', code[4] - '0');
+                    processor.Apply(code);
                     Debug.Log("DDDDD_AUTOMATION_APPLY_BEGIN code=" + code);
                     return;
                 }
@@ -113,8 +127,9 @@ namespace DDDDD.Wardrobe.Editor
                 if (File.Exists(Absolute(captureMarker)))
                 {
                     AssetDatabase.DeleteAsset(captureMarker);
-                    DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
-                    string code = demo == null ? "unknown" : demo.CurrentCode;
+                    DDDDDSevenPartWardrobeProcessor processor =
+                        UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeProcessor>();
+                    string code = processor == null ? "unknown" : processor.CurrentCombination;
                     Camera camera = PrepareValidationCamera();
                     string path = Absolute(Root + "/Validation/2026-09-10_" + code + ".png");
                     if (camera == null)
@@ -166,9 +181,6 @@ namespace DDDDD.Wardrobe.Editor
             SkinnedMeshRenderer[] renderers = UnityEngine.Object.FindObjectsOfType<SkinnedMeshRenderer>()
                 .Where(value => value.enabled && value.sharedMesh != null).ToArray();
             if (renderers.Length == 0) return null;
-            DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
-            if (demo != null && demo.transform.parent != null)
-                demo.transform.parent.rotation = Quaternion.identity;
             Bounds meshBounds = CalculateRenderedBounds(renderers);
             Bounds boneBounds = CalculateBoneBounds(renderers);
             Vector3 frameSize = new Vector3(
@@ -192,6 +204,71 @@ namespace DDDDD.Wardrobe.Editor
                 $"camera={camera.transform.position:F4} " +
                 $"renderers={renderers.Length}");
             return camera;
+        }
+
+        static string ValidateFingerSkinning(GameObject character, out string summary)
+        {
+            summary = "fingerAudit=unavailable";
+            if (character == null) return "没有当前角色，无法检查手指蒙皮";
+            SkinnedMeshRenderer renderer = character.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .FirstOrDefault(value => value.enabled && value.sharedMesh != null);
+            if (renderer == null) return "没有最终 SkinnedMeshRenderer";
+
+            bool[] left = renderer.bones.Select(value => IsFingerBone(value, true)).ToArray();
+            bool[] right = renderer.bones.Select(value => IsFingerBone(value, false)).ToArray();
+            var leftBoneIndices = new HashSet<int>();
+            var rightBoneIndices = new HashSet<int>();
+            int leftVertices = 0;
+            int rightVertices = 0;
+            foreach (BoneWeight weight in renderer.sharedMesh.boneWeights)
+            {
+                bool hasLeft = false;
+                bool hasRight = false;
+                AddFingerWeight(weight.boneIndex0, weight.weight0, left, right,
+                    leftBoneIndices, rightBoneIndices, ref hasLeft, ref hasRight);
+                AddFingerWeight(weight.boneIndex1, weight.weight1, left, right,
+                    leftBoneIndices, rightBoneIndices, ref hasLeft, ref hasRight);
+                AddFingerWeight(weight.boneIndex2, weight.weight2, left, right,
+                    leftBoneIndices, rightBoneIndices, ref hasLeft, ref hasRight);
+                AddFingerWeight(weight.boneIndex3, weight.weight3, left, right,
+                    leftBoneIndices, rightBoneIndices, ref hasLeft, ref hasRight);
+                if (hasLeft) leftVertices++;
+                if (hasRight) rightVertices++;
+            }
+            summary = $"fingerBones=L{leftBoneIndices.Count}/R{rightBoneIndices.Count}," +
+                      $"fingerVertices=L{leftVertices}/R{rightVertices}";
+            if (leftBoneIndices.Count < 15 || rightBoneIndices.Count < 15)
+                return "参与蒙皮的手指骨不足15/侧：" + summary;
+            if (leftVertices == 0 || rightVertices == 0)
+                return "手指骨存在但没有顶点权重：" + summary;
+            return null;
+        }
+
+        static bool IsFingerBone(Transform bone, bool left)
+        {
+            if (bone == null) return false;
+            string key = DDDDDSevenPartAssembler.NormalizeBoneName(bone.name);
+            string side = left ? "lefthand" : "righthand";
+            if (!key.Contains(side)) return false;
+            return key.Contains("thumb") || key.Contains("index") || key.Contains("middle") ||
+                   key.Contains("ring") || key.Contains("pinky");
+        }
+
+        static void AddFingerWeight(int index, float weight, bool[] left, bool[] right,
+            HashSet<int> leftIndices, HashSet<int> rightIndices,
+            ref bool hasLeft, ref bool hasRight)
+        {
+            if (weight <= 0f || (uint)index >= (uint)left.Length) return;
+            if (left[index])
+            {
+                leftIndices.Add(index);
+                hasLeft = true;
+            }
+            if (right[index])
+            {
+                rightIndices.Add(index);
+                hasRight = true;
+            }
         }
 
         static Bounds CalculateRenderedBounds(SkinnedMeshRenderer[] renderers)
@@ -294,23 +371,42 @@ namespace DDDDD.Wardrobe.Editor
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject player = new GameObject("PlayerRoot_DDDDD_SevenPart");
             CharacterController characterController = player.AddComponent<CharacterController>();
-            characterController.height = 1.55f;
-            characterController.radius = 0.24f;
-            characterController.center = new Vector3(0f, 0.775f, 0f);
+            // Match the proven CCCCC physical experiment player capsule.
+            characterController.height = 1.9f;
+            characterController.radius = 0.25f;
+            characterController.center = new Vector3(0f, 0.95f, 0f);
             characterController.stepOffset = 0.3f;
 
-            GameObject visual = new GameObject("CharacterVisual_DDDDD_SevenPart");
+            GameObject visual = new GameObject("CharacterVisual");
             visual.transform.SetParent(player.transform, false);
-            DDDDDSevenPartWardrobeDemo demo = visual.AddComponent<DDDDDSevenPartWardrobeDemo>();
             Material initialMaterial = EnsureMaterial("初始", Root + "/Textures/初始_basecolor.jpg");
             Material veteranMaterial = EnsureMaterial("久经沙场", Root + "/Textures/久经沙场_basecolor.jpg");
-            var initial = Outfit("初始", initialMaterial);
-            var veteran = Outfit("久经沙场", veteranMaterial);
-            demo.Configure(initial.top, initial, veteran,
-                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath));
+            DDDDDSevenPartOutfitSet initial = ProcessorOutfit("初始", initialMaterial);
+            DDDDDSevenPartOutfitSet veteran = ProcessorOutfit("久经沙场", veteranMaterial);
+
+            GameObject previewObject = new GameObject("SevenSlotPreviewRoot");
+            previewObject.transform.position = new Vector3(2.3f, 0f, 0f);
+
+            GameObject system = new GameObject("七物理部件换装实验系统_DDDDD");
+            DDDDDSevenPartWardrobeProcessor processor =
+                system.AddComponent<DDDDDSevenPartWardrobeProcessor>();
+            DDDDDSevenPartTPosePreview preview = system.AddComponent<DDDDDSevenPartTPosePreview>();
+            DDDDDSevenPartWardrobeUI ui = system.AddComponent<DDDDDSevenPartWardrobeUI>();
+            DDDDDSevenPartFootGroundMonitor monitor =
+                system.AddComponent<DDDDDSevenPartFootGroundMonitor>();
+
+            RuntimeAnimatorController runtimeController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
+            processor.Configure(initial.parts.top, visual.transform, null,
+                initial, veteran, runtimeController, true);
+            processor.ConfigureAdjustmentTable(
+                AssetDatabase.LoadAssetAtPath<DDDDDWardrobeAdjustmentTable>(AdjustmentTablePath));
+            preview.Configure(processor, previewObject.transform);
+            ui.Configure(processor, preview);
+            monitor.Configure(processor, 0f);
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground_保留地面";
+            ground.name = "WardrobeTestGround_禁止删除";
             ground.transform.position = Vector3.zero;
             ground.transform.localScale = new Vector3(4f, 1f, 4f);
             Material groundMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
@@ -321,7 +417,9 @@ namespace DDDDD.Wardrobe.Editor
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
             cameraObject.AddComponent<AudioListener>();
-            camera.fieldOfView = 46f;
+            // CCCCC uses 60 degrees so the player and the preview at X=2.3
+            // remain visible in the same Game view.
+            camera.fieldOfView = 60f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.12f, 0.14f, 0.18f, 1f);
             DDDDDTopDownCameraFollow cameraFollow = cameraObject.AddComponent<DDDDDTopDownCameraFollow>();
@@ -347,7 +445,8 @@ namespace DDDDD.Wardrobe.Editor
             AssetDatabase.Refresh();
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             Selection.activeGameObject = player;
-            Debug.Log("DDDDD_SEVEN_BUILD_PASS scene=" + ScenePath + " models=" + NewModels.Length);
+            Debug.Log("DDDDD_CCCCC_MODE_BUILD_PASS scene=" + ScenePath +
+                      " models=" + NewModels.Length + " processor=DDDDDSevenPartWardrobeProcessor");
         }
 
         [MenuItem("Tools/DDDDD/完整预检七组件资源")]
@@ -497,19 +596,23 @@ namespace DDDDD.Wardrobe.Editor
             throw new InvalidOperationException("无法识别 DDDDD 部件后缀：" + modelName);
         }
 
-        static DDDDDSevenPartWardrobeDemo.Outfit Outfit(string prefix, Material material)
+        static DDDDDSevenPartOutfitSet ProcessorOutfit(string prefix, Material material)
         {
-            return new DDDDDSevenPartWardrobeDemo.Outfit
+            return new DDDDDSevenPartOutfitSet
             {
                 displayName = prefix,
-                head = Load(prefix + "_H_头部"),
-                top = Load(prefix + "_T_上衣"),
-                gloveLeft = Load(prefix + "_GL_左手套"),
-                gloveRight = Load(prefix + "_GR_右手套"),
-                pants = Load(prefix + "_P_裤子"),
-                shoeLeft = Load(prefix + "_SL_左鞋"),
-                shoeRight = Load(prefix + "_SR_右鞋"),
                 material = material,
+                parts = new DDDDDSevenPartParts
+                {
+                    head = Load(prefix + "_H_头部"),
+                    top = Load(prefix + "_T_上衣"),
+                    gloveLeft = Load(prefix + "_GL_左手套"),
+                    gloveRight = Load(prefix + "_GR_右手套"),
+                    pants = Load(prefix + "_P_裤子"),
+                    shoeLeft = Load(prefix + "_SL_左鞋"),
+                    shoeRight = Load(prefix + "_SR_右鞋"),
+                    trackLimbPosition = true,
+                },
             };
         }
 

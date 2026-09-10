@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
+  m_Name: DDDDD_WardrobeAdjustmentTable
+  m_EditorClassIdentifier:
+  version: 1.0
+  rules:
+  - ruleId: WAIST_T1_P1
+    enabled: 0
+    firstSlot: 1
+    firstOutfit: 1
+    secondSlot: 3
+    secondOutfit: 1
+    action: 0
+    radialInsetMillimeters: 0
+    axialOffsetMillimeters: 0
+    transitionRings: 0
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 10
+    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u4E0D\u8C03\u6574"
+  - ruleId: WAIST_T1_P2
+    enabled: 0
+    firstSlot: 1
+    firstOutfit: 1
+    secondSlot: 3
+    secondOutfit: 2
+    action: 1
+    radialInsetMillimeters: 5
+    axialOffsetMillimeters: 0
+    transitionRings: 2
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u4E45\u7ECF\u6C99\u573A\u88E4\u5B50\uFF1B\u5EFA\u8BAE\u88E4\u8170\u5F84\u5411\u5185\u65365\u6BEB\u7C73\uFF1B\u5F53\u524D\u4EC5\u8BB0\u5F55\u4E0D\u6267\u884C"
+  - ruleId: WAIST_T2_P1
+    enabled: 0
+    firstSlot: 1
+    firstOutfit: 2
+    secondSlot: 3
+    secondOutfit: 1
+    action: 0
+    radialInsetMillimeters: 0
+    axialOffsetMillimeters: 0
+    transitionRings: 0
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 10
+    note: "\u4E45\u7ECF\u6C99\u573A\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u6682\u4E0D\u8C03\u6574"
+  - ruleId: WAIST_T2_P2
+    enabled: 0
+    firstSlot: 1
+    firstOutfit: 2
+    secondSlot: 3
+    secondOutfit: 2
+    action: 0
+    radialInsetMillimeters: 0
+    axialOffsetMillimeters: 0
+    transitionRings: 0
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 10
+    note: "\u4E45\u7ECF\u6C99\u573A\u5B8C\u6574\u4E0A\u4E0B\u88C5\uFF1B\u6682\u4E0D\u8C03\u6574"
