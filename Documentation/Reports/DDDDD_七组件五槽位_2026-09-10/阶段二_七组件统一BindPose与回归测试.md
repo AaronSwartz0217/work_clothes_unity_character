@@ -161,7 +161,7 @@ bl插件/源码与安装包/seam_cut_count_only/tools/validate_ddddd_blend.py
 - UV2 数量必须等于顶点数；
 - 部件只能携带自身规定的 Role；
 - Role ID 必须完整覆盖 `1..N`，不能缺失或越界。
-- 每个 Role/ID 在单个部件中必须只对应一个顶点，禁止重复占用后被平均。
+- Blender 源接缝中每个 Role/ID 必须唯一。Unity 导入器因 UV、法线或切线拆点产生的同 ID 副本允许参与同组处理，但同组局部位置离散不得超过 `0.0001 m`；空间分离的伪重复仍直接拒绝。
 
 修改后再次独立编译 `DDDDD.Wardrobe.Runtime.csproj` 与 `DDDDD.Wardrobe.Editor.csproj`，均为 `0 warning / 0 error`。
 
@@ -172,6 +172,8 @@ bl插件/源码与安装包/seam_cut_count_only/tools/validate_ddddd_blend.py
 最终结果验证新增：逐个检查合并顶点有限性、权重和与骨骼索引、全部 BindPose 有限性，以及整体 Bounds 是否落在合理人物尺度内。这样即使接缝环正常，但非接缝内部顶点发生 NaN、飞点或错误蒙皮，也不会被报告为成功。
 
 ## 本轮中断说明
+
+> 后续状态（2026-09-10 12:09，Asia/Shanghai）：许可证已恢复，并在独立的 `DDDDD_UnityBatchSandbox_20260910` 工程完成真导入预检和 Play Mode 32 组合闭环。最终结果见同目录的《阶段三_Unity真实导入与32组合闭环.md》；以下内容仅保留为阶段二当时的历史记录。
 
 准备运行全部 32 种组合时，Unity 2022.3.62f3c1 在脚本域重载后弹出：
 

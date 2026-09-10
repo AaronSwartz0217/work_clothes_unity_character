@@ -6,6 +6,7 @@ using DDDDD.Wardrobe;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace DDDDD.Wardrobe.Editor
@@ -22,6 +23,7 @@ namespace DDDDD.Wardrobe.Editor
         const string ScanMarker = Root + "/ScanSeven.once";
         const string BatchMarker = Root + "/BatchSeven.once";
         const string ControllerPath = "Assets/CCCCC/CharacterController/SimpleLocomotion.controller";
+        const float SeamSplitVertexTolerance = 0.0001f;
 
         static Queue<string> batchCodes;
         static List<string> batchResults;
@@ -113,10 +115,15 @@ namespace DDDDD.Wardrobe.Editor
                     AssetDatabase.DeleteAsset(captureMarker);
                     DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
                     string code = demo == null ? "unknown" : demo.CurrentCode;
-                    PrepareValidationCamera();
+                    Camera camera = PrepareValidationCamera();
                     string path = Absolute(Root + "/Validation/2026-09-10_" + code + ".png");
-                    ScreenCapture.CaptureScreenshot(path, 1);
-                    Debug.Log("DDDDD_AUTOMATION_CAPTURE path=" + path);
+                    if (camera == null)
+                    {
+                        Debug.LogError("DDDDD_AUTOMATION_CAPTURE_FAIL missing camera or renderer");
+                        return;
+                    }
+                    CaptureCameraPng(camera, path, 1024, 1024);
+                    Debug.Log("DDDDD_AUTOMATION_CAPTURE path=" + path + " bytes=" + new FileInfo(path).Length);
                     return;
                 }
             }
@@ -142,28 +149,137 @@ namespace DDDDD.Wardrobe.Editor
             Build();
         }
 
-        static void PrepareValidationCamera()
+        static Camera PrepareValidationCamera()
         {
-            Camera camera = Camera.main;
-            if (camera == null) return;
-            DDDDDTopDownCameraFollow follow = camera.GetComponent<DDDDDTopDownCameraFollow>();
-            if (follow != null) follow.enabled = false;
+            Camera sourceCamera = Camera.main;
+            if (sourceCamera == null) return null;
+            var cameraObject = new GameObject("__DDDDDValidationCamera");
+            cameraObject.hideFlags = HideFlags.HideAndDontSave;
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = sourceCamera.backgroundColor;
+            camera.cullingMask = sourceCamera.cullingMask;
+            camera.nearClipPlane = 0.01f;
+            camera.farClipPlane = 100f;
+            camera.rect = new Rect(0f, 0f, 1f, 1f);
 
-            SkinnedMeshRenderer[] renderers = UnityEngine.Object.FindObjectsOfType<SkinnedMeshRenderer>();
-            if (renderers.Length == 0) return;
+            SkinnedMeshRenderer[] renderers = UnityEngine.Object.FindObjectsOfType<SkinnedMeshRenderer>()
+                .Where(value => value.enabled && value.sharedMesh != null).ToArray();
+            if (renderers.Length == 0) return null;
             DDDDDSevenPartWardrobeDemo demo = UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeDemo>();
             if (demo != null && demo.transform.parent != null)
                 demo.transform.parent.rotation = Quaternion.identity;
-            Bounds bounds = renderers[0].bounds;
-            for (int index = 1; index < renderers.Length; index++)
-                bounds.Encapsulate(renderers[index].bounds);
+            Bounds meshBounds = CalculateRenderedBounds(renderers);
+            Bounds boneBounds = CalculateBoneBounds(renderers);
+            Vector3 frameSize = new Vector3(
+                Mathf.Max(meshBounds.size.x, boneBounds.size.x),
+                Mathf.Max(meshBounds.size.y, boneBounds.size.y),
+                Mathf.Max(meshBounds.size.z, boneBounds.size.z));
+            Bounds bounds = new Bounds(meshBounds.center, frameSize);
 
-            camera.fieldOfView = 34f;
-            float distance = Mathf.Max(1.8f,
-                bounds.extents.y / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.12f);
+            // A fresh validation camera avoids inheriting a custom runtime projection
+            // from the top-down gameplay camera.
+            camera.orthographic = true;
+            camera.orthographicSize = Mathf.Max(bounds.extents.y * 1.18f,
+                bounds.extents.x * 1.18f);
+            float distance = Mathf.Max(2.0f, bounds.extents.z + 1.5f);
+            Vector3 captureCenter = bounds.center - Vector3.up * bounds.extents.y;
             // Mixamo exports used by DDDDD face world +Z in their rest pose.
-            camera.transform.position = bounds.center + Vector3.forward * distance;
-            camera.transform.LookAt(bounds.center + Vector3.up * bounds.extents.y * 0.03f);
+            camera.transform.position = captureCenter + Vector3.forward * distance;
+            camera.transform.LookAt(captureCenter);
+            Debug.Log($"DDDDD_CAPTURE_FRAME meshCenter={meshBounds.center:F4} boneCenter={boneBounds.center:F4} " +
+                $"boundsMin={bounds.min:F4} boundsMax={bounds.max:F4} captureCenter={captureCenter:F4} " +
+                $"camera={camera.transform.position:F4} " +
+                $"renderers={renderers.Length}");
+            return camera;
+        }
+
+        static Bounds CalculateRenderedBounds(SkinnedMeshRenderer[] renderers)
+        {
+            bool initialized = false;
+            Bounds result = default;
+            foreach (SkinnedMeshRenderer renderer in renderers)
+            {
+                Mesh mesh = renderer.sharedMesh;
+                Vector3[] vertices = mesh.vertices;
+                BoneWeight[] weights = mesh.boneWeights;
+                Matrix4x4[] bindPoses = mesh.bindposes;
+                Transform[] bones = renderer.bones;
+                for (int index = 0; index < vertices.Length; index++)
+                {
+                    Vector3 world;
+                    if (weights.Length == vertices.Length)
+                    {
+                        BoneWeight weight = weights[index];
+                        world = Vector3.zero;
+                        AddSkinnedPoint(ref world, vertices[index], weight.boneIndex0, weight.weight0, bones, bindPoses);
+                        AddSkinnedPoint(ref world, vertices[index], weight.boneIndex1, weight.weight1, bones, bindPoses);
+                        AddSkinnedPoint(ref world, vertices[index], weight.boneIndex2, weight.weight2, bones, bindPoses);
+                        AddSkinnedPoint(ref world, vertices[index], weight.boneIndex3, weight.weight3, bones, bindPoses);
+                    }
+                    else world = renderer.transform.TransformPoint(vertices[index]);
+                    if (!initialized)
+                    {
+                        result = new Bounds(world, Vector3.zero);
+                        initialized = true;
+                    }
+                    else result.Encapsulate(world);
+                }
+            }
+            if (!initialized) throw new InvalidOperationException("DDDDD capture found no rendered vertices.");
+            return result;
+        }
+
+        static void AddSkinnedPoint(ref Vector3 result, Vector3 vertex, int boneIndex, float weight,
+            Transform[] bones, Matrix4x4[] bindPoses)
+        {
+            if (weight <= 0f || boneIndex < 0 || boneIndex >= bones.Length || boneIndex >= bindPoses.Length ||
+                bones[boneIndex] == null) return;
+            result += (bones[boneIndex].localToWorldMatrix * bindPoses[boneIndex]).MultiplyPoint3x4(vertex) * weight;
+        }
+
+        static Bounds CalculateBoneBounds(SkinnedMeshRenderer[] renderers)
+        {
+            Transform[] bones = renderers.SelectMany(value => value.bones)
+                .Where(value => value != null).Distinct().ToArray();
+            if (bones.Length == 0) throw new InvalidOperationException("DDDDD capture found no skin bones.");
+            Bounds result = new Bounds(bones[0].position, Vector3.zero);
+            for (int index = 1; index < bones.Length; index++) result.Encapsulate(bones[index].position);
+            return result;
+        }
+
+        static void CaptureCameraPng(Camera camera, string path, int width, int height)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            RenderTexture previousTarget = camera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            GameObject ground = GameObject.Find("Ground_保留地面");
+            Renderer groundRenderer = ground == null ? null : ground.GetComponent<Renderer>();
+            bool groundWasEnabled = groundRenderer != null && groundRenderer.enabled;
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                if (groundRenderer != null) groundRenderer.enabled = false;
+                RenderTexture.active = target;
+                RenderPipeline.SubmitRenderRequest(camera,
+                    new RenderPipeline.StandardRequest { destination = target });
+                RenderTexture.active = target;
+                texture.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                texture.Apply(false, false);
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                if (groundRenderer != null) groundRenderer.enabled = groundWasEnabled;
+                target.Release();
+                UnityEngine.Object.DestroyImmediate(texture);
+                UnityEngine.Object.DestroyImmediate(target);
+                if (camera != null && camera.gameObject.name == "__DDDDDValidationCamera")
+                    UnityEngine.Object.DestroyImmediate(camera.gameObject);
+            }
         }
 
         [MenuItem("Tools/DDDDD/重建七组件五槽位测试场景")]
@@ -298,9 +414,11 @@ namespace DDDDD.Wardrobe.Editor
                 if (uv2.Count != mesh.vertexCount)
                     problems.Add($"UV2/顶点数量不一致={uv2.Count}/{mesh.vertexCount}");
                 var byRole = new Dictionary<int, HashSet<int>>();
-                var roleIdOccurrences = new Dictionary<(int role, int id), int>();
-                foreach (Vector2 value in uv2)
+                var roleIdVertices = new Dictionary<(int role, int id), List<int>>();
+                int uvVertexCount = Mathf.Min(uv2.Count, mesh.vertexCount);
+                for (int vertexIndex = 0; vertexIndex < uvVertexCount; vertexIndex++)
                 {
+                    Vector2 value = uv2[vertexIndex];
                     int role = Mathf.RoundToInt(value.x);
                     int id = Mathf.RoundToInt(value.y);
                     if (role < 1 || role > 12 || id < 1) continue;
@@ -308,10 +426,14 @@ namespace DDDDD.Wardrobe.Editor
                         byRole.Add(role, ids = new HashSet<int>());
                     ids.Add(id);
                     var key = (role, id);
-                    roleIdOccurrences[key] = roleIdOccurrences.TryGetValue(key, out int occurrence)
-                        ? occurrence + 1 : 1;
+                    if (!roleIdVertices.TryGetValue(key, out List<int> vertices))
+                        roleIdVertices[key] = vertices = new List<int>();
+                    vertices.Add(vertexIndex);
                 }
                 Dictionary<int, int> expected = ExpectedRoles(modelName);
+                int splitRoleIdCount = 0;
+                float maximumSplitSpread = 0f;
+                Vector3[] meshVertices = mesh.vertices;
                 foreach (KeyValuePair<int, int> item in expected)
                 {
                     if (!byRole.TryGetValue(item.Key, out HashSet<int> ids))
@@ -323,11 +445,17 @@ namespace DDDDD.Wardrobe.Editor
                     int[] unexpected = ids.Where(id => id > item.Value).OrderBy(id => id).ToArray();
                     if (ids.Count != item.Value || missing.Length > 0 || unexpected.Length > 0)
                         problems.Add($"Role {item.Key} 应为1..{item.Value}，实际count={ids.Count}，缺失={string.Join(",", missing.Take(8))}，越界={string.Join(",", unexpected.Take(8))}");
-                    int[] nonUnique = Enumerable.Range(1, item.Value)
-                        .Where(id => roleIdOccurrences.TryGetValue((item.Key, id), out int occurrence) && occurrence != 1)
-                        .ToArray();
-                    if (nonUnique.Length > 0)
-                        problems.Add($"Role {item.Key} 有 ID 分配给多个顶点：{string.Join(",", nonUnique.Take(8))}");
+                    foreach (int id in Enumerable.Range(1, item.Value))
+                    {
+                        if (!roleIdVertices.TryGetValue((item.Key, id), out List<int> vertices) ||
+                            vertices.Count < 2) continue;
+                        splitRoleIdCount++;
+                        Vector3 first = meshVertices[vertices[0]];
+                        float spread = vertices.Max(index => Vector3.Distance(first, meshVertices[index]));
+                        maximumSplitSpread = Mathf.Max(maximumSplitSpread, spread);
+                        if (spread > SeamSplitVertexTolerance)
+                            problems.Add($"Role {item.Key}/ID {id} 的拆顶不共点：{spread:F7}m");
+                    }
                 }
                 foreach (int role in byRole.Keys.Where(role => !expected.ContainsKey(role)).OrderBy(role => role))
                     problems.Add($"出现不属于该部件的 Role {role}");
@@ -337,7 +465,7 @@ namespace DDDDD.Wardrobe.Editor
                 if (problems.Count == 0)
                 {
                     passed++;
-                    Debug.Log($"DDDDD_PREFLIGHT_PASS {modelName} vertices={mesh.vertexCount} bones={renderer.bones.Length} bindposes={mesh.bindposes.Length} {summary}");
+                    Debug.Log($"DDDDD_PREFLIGHT_PASS {modelName} vertices={mesh.vertexCount} bones={renderer.bones.Length} bindposes={mesh.bindposes.Length} splitIds={splitRoleIdCount} maxSplitSpread={maximumSplitSpread:F7}m {summary}");
                 }
                 else
                 {
@@ -347,7 +475,12 @@ namespace DDDDD.Wardrobe.Editor
             }
             string result = $"DDDDD_PREFLIGHT_SUMMARY pass={passed}/{NewModels.Length} fail={failed}";
             if (failed == 0) Debug.Log(result);
-            else Debug.LogError(result);
+            else
+            {
+                Debug.LogError(result);
+                if (Application.isBatchMode)
+                    throw new InvalidOperationException(result);
+            }
         }
 
         static Dictionary<int, int> ExpectedRoles(string modelName)

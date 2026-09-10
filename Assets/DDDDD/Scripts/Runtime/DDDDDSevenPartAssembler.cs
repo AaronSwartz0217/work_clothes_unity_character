@@ -77,6 +77,7 @@ namespace DDDDD.Wardrobe
         const float WristFirstRowPlanarizeLimit = 0.006f;
         const float AnkleFirstRowPlanarizeLimit = 0.012f;
         const float AnkleAdaptivePlaneMaximumOffset = 0.020f;
+        const float SeamSplitVertexTolerance = 0.0001f;
 
         sealed class Part
         {
@@ -526,17 +527,33 @@ namespace DDDDD.Wardrobe
             // Attach already created a private _TargetSpace mesh for this build. Reusing it
             // avoids a second full mesh allocation for every slot before welding.
             var part = new Part { renderer = renderer, mesh = renderer.sharedMesh };
-            var localKeys = new HashSet<(int role, int id)>();
+            var localIndices = new Dictionary<(int role, int id), List<int>>();
             for (int index = 0; index < ids.Count; index++)
             {
                 int role = Mathf.RoundToInt(ids[index].x);
                 int id = Mathf.RoundToInt(ids[index].y);
                 if (role < 1 || role > 12 || id < 1) continue;
-                if (!localKeys.Add((role, id)))
-                    throw new InvalidOperationException($"{renderer.name} 的 UV2 接缝 Role {role}/ID {id} 被多个顶点重复占用。");
+                if (!localIndices.TryGetValue((role, id), out List<int> indices))
+                    localIndices[(role, id)] = indices = new List<int>();
+                indices.Add(index);
                 if (!lookup.TryGetValue((role, id), out var values))
                     lookup[(role, id)] = values = new List<VertexReference>();
                 values.Add(new VertexReference(part, index));
+            }
+
+            // Unity may split one authored Blender vertex at UV/normal/tangent borders.
+            // Such copies intentionally keep the same MODSEAM_ID and must all be edited.
+            // Reject only a duplicated ID whose imported vertices are spatially different.
+            Vector3[] vertices = renderer.sharedMesh.vertices;
+            foreach (KeyValuePair<(int role, int id), List<int>> item in localIndices)
+            {
+                if (item.Value.Count < 2) continue;
+                Vector3 first = vertices[item.Value[0]];
+                float maximumSpread = item.Value.Max(index => Vector3.Distance(first, vertices[index]));
+                if (maximumSpread > SeamSplitVertexTolerance)
+                    throw new InvalidOperationException(
+                        $"{renderer.name} 的 UV2 接缝 Role {item.Key.role}/ID {item.Key.id} 指向不同位置，" +
+                        $"最大离散={maximumSpread:F7}m，允许={SeamSplitVertexTolerance:F7}m。");
             }
         }
 

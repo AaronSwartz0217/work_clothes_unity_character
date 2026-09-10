@@ -81,13 +81,15 @@ Assets/CCCCC/CharacterController/SimpleLocomotion.controller
 
 - Blender 3.6：14/14 部件结构检查通过。
 - 未蒙皮或非归一化骨骼权重点：0。
-- UV2 Role/ID：全部完整。
+- Blender 源 UV2 Role/ID：全部连续且唯一；Unity 导入拆点副本只有在同 ID 顶点位置离散不超过 `0.0001 m` 时才允许。
 - `11111`、`22222`、`12121`、`22212`：Unity 实际运行与截图通过。
 - 第二套模型的 FBX BindPose 差异已处理，不再发生四肢拉长、坍塌或爆炸。
 - 统一到初始主体骨架后的 24 种接缝配对已离线检查，全部低于 0.12 m 保护阈值。
-- 基于上述配对推导的 32 种逻辑组合离线检查为 `32/32 PASS`；最差项是颈部约 0.07716 m。
-- Unity 可通过 `Tools → DDDDD → 完整预检七组件资源` 检查 14 个 FBX 的渲染器、骨骼、BindPose、权重和 UV2 Role/ID。
-- 全 32 组合批测待 Unity Editor 许可证恢复后继续。
+- 离线模拟 Unity 最终映射的 32 种逻辑组合为 `32/32 PASS`，最差项是颈部 `0.075204901 m`。
+- Unity `Tools → DDDDD → 完整预检七组件资源` 真导入检查为 `14/14 PASS`；同 ID 导入拆点的最大位置离散为 `0.0 m`。
+- Unity Play Mode 全 32 组合真构建为 `32/32 PASS`；耗时 `290–457 ms`，平均 `348.56 ms`。
+- 32 组合机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_32组合测试.tsv`。
+- `11111`、`22222`、`12121`、`22212` 已使用同步离屏相机重新生成完整全身截图，截图期间只临时关闭地面渲染器，地面 Collider 和场景对象保持不变。
 
 详细报告位于 Git 仓库：
 
