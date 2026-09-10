@@ -4,6 +4,8 @@
   "target_skeleton": "初始绑定",
   "pairings": 24,
   "largest_best_max_m": 0.07715962500880093,
+  "largest_unity_selected_max_m": 0.07520490068312345,
+  "unity_correspondence_remaps": 13,
   "rows": [
     {
       "seam": "neck",
@@ -22,6 +24,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.0,
+        "best_score": 0.0,
+        "improvement_ratio": 0.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -41,6 +56,19 @@
         "mean_m": 0.043165365578933725,
         "shift": 4,
         "reverse": true
+      },
+      "unity_correspondence": {
+        "direct_score": 1.1802267370251216,
+        "best_score": 0.5997801238629441,
+        "improvement_ratio": 0.5081905917287972,
+        "shift": 3,
+        "reverse": true,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.04801420275630432,
+          "max_m": 0.07520490068312345,
+          "mean_m": 0.0436319070997511
+        }
       }
     },
     {
@@ -60,6 +88,19 @@
         "mean_m": 0.012800023205694983,
         "shift": 23,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.2733451391898222,
+        "best_score": 0.21000635207163068,
+        "improvement_ratio": 0.7682827384239439,
+        "shift": 21,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.021750748954898057,
+          "max_m": 0.03153341794566569,
+          "mean_m": 0.020555760470447642
+        }
       }
     },
     {
@@ -79,6 +120,19 @@
         "mean_m": 0.038811278917636895,
         "shift": 5,
         "reverse": true
+      },
+      "unity_correspondence": {
+        "direct_score": 1.0233700948981475,
+        "best_score": 0.6094324848508239,
+        "improvement_ratio": 0.5955152372431585,
+        "shift": 5,
+        "reverse": true,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.04603271732714662,
+          "max_m": 0.07470861876681081,
+          "mean_m": 0.038811278917636895
+        }
       }
     },
     {
@@ -98,6 +152,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.0,
+        "best_score": 0.0,
+        "improvement_ratio": 0.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -117,6 +184,19 @@
         "mean_m": 0.05730437042152971,
         "shift": 27,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.5315113473627346,
+        "best_score": 0.18044215420208873,
+        "improvement_ratio": 0.11781966520379392,
+        "shift": 29,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.058670874377139734,
+          "max_m": 0.06412838774612231,
+          "mean_m": 0.05859197256779368
+        }
       }
     },
     {
@@ -136,6 +216,19 @@
         "mean_m": 0.05473778804297141,
         "shift": 1,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.17652713600447364,
+        "best_score": 0.162554412703573,
+        "improvement_ratio": 0.9208465983351899,
+        "shift": 68,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.05547045775430676,
+          "max_m": 0.06350876735812745,
+          "mean_m": 0.055293055475457244
+        }
       }
     },
     {
@@ -155,6 +248,19 @@
         "mean_m": 0.01385912854490804,
         "shift": 28,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.6069907667050498,
+        "best_score": 0.17943984559284945,
+        "improvement_ratio": 0.1116620265098164,
+        "shift": 26,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.020435132078487267,
+          "max_m": 0.037692190863265446,
+          "mean_m": 0.018922079441335678
+        }
       }
     },
     {
@@ -174,6 +280,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.0,
+        "best_score": 0.0,
+        "improvement_ratio": 0.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -193,6 +312,19 @@
         "mean_m": 0.022916500656452368,
         "shift": 44,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.5072538269944147,
+        "best_score": 0.18807810093091595,
+        "improvement_ratio": 0.12478196940853606,
+        "shift": 43,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.02325284204627769,
+          "max_m": 0.029294287087812978,
+          "mean_m": 0.02298883779910423
+        }
       }
     },
     {
@@ -212,6 +344,19 @@
         "mean_m": 0.022916575746071224,
         "shift": 20,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.354000716334298,
+        "best_score": 0.17025927623704587,
+        "improvement_ratio": 0.12574533689907552,
+        "shift": 22,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.02351775687825333,
+          "max_m": 0.029165334210623953,
+          "mean_m": 0.023309581494527092
+        }
       }
     },
     {
@@ -231,6 +376,19 @@
         "mean_m": 8.18325471901141e-08,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 2.1585163542164394e-06,
+        "best_score": 2.1585163542164394e-06,
+        "improvement_ratio": 1.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 8.831159197541031e-08,
+          "max_m": 1.6895741925311934e-07,
+          "mean_m": 8.18325471901141e-08
+        }
       }
     },
     {
@@ -250,6 +408,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.0,
+        "best_score": 0.0,
+        "improvement_ratio": 0.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -269,6 +440,19 @@
         "mean_m": 0.020124982765474437,
         "shift": 5,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.2214841897193188,
+        "best_score": 0.18606448888583815,
+        "improvement_ratio": 0.8400802293004881,
+        "shift": 6,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.020520542261248807,
+          "max_m": 0.023705945743417636,
+          "mean_m": 0.020407570424148196
+        }
       }
     },
     {
@@ -288,6 +472,19 @@
         "mean_m": 0.020124907167130657,
         "shift": 59,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.19797031370849152,
+        "best_score": 0.1683330879636422,
+        "improvement_ratio": 0.8502945962469417,
+        "shift": 60,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.023254335435102386,
+          "max_m": 0.030042855324588103,
+          "mean_m": 0.022897868271445247
+        }
       }
     },
     {
@@ -307,6 +504,19 @@
         "mean_m": 7.98693257849124e-08,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 2.918359977788053e-06,
+        "best_score": 2.918359977788053e-06,
+        "improvement_ratio": 1.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 9.781021081505867e-08,
+          "max_m": 1.4902325301594742e-07,
+          "mean_m": 7.98693257849124e-08
+        }
       }
     },
     {
@@ -326,6 +536,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.007132674862387e-08,
+        "best_score": 1.007132674862387e-08,
+        "improvement_ratio": 1.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -345,6 +568,19 @@
         "mean_m": 0.04678313778460551,
         "shift": 24,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 2.17583274571938,
+        "best_score": 0.6801446776957503,
+        "improvement_ratio": 0.312590514612776,
+        "shift": 20,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.04767692034740435,
+          "max_m": 0.0519773840940585,
+          "mean_m": 0.04754155372375497
+        }
       }
     },
     {
@@ -364,6 +600,19 @@
         "mean_m": 0.03291982392053743,
         "shift": 63,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.30338160880279147,
+        "best_score": 0.23909551532472312,
+        "improvement_ratio": 0.7881015473160848,
+        "shift": 58,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.03427526936686299,
+          "max_m": 0.036328716438659106,
+          "mean_m": 0.034244689006549055
+        }
       }
     },
     {
@@ -383,6 +632,19 @@
         "mean_m": 0.014862952673980722,
         "shift": 23,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.8234783909410937,
+        "best_score": 0.3444274877137956,
+        "improvement_ratio": 0.18888487487698566,
+        "shift": 18,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.01901705004811425,
+          "max_m": 0.021342977733445036,
+          "mean_m": 0.018982726832708158
+        }
       }
     },
     {
@@ -402,6 +664,19 @@
         "mean_m": 0.0,
         "shift": 0,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.0,
+        "best_score": 0.0,
+        "improvement_ratio": 0.0,
+        "shift": 0,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.0,
+          "max_m": 0.0,
+          "mean_m": 0.0
+        }
       }
     },
     {
@@ -421,6 +696,19 @@
         "mean_m": 0.047079139287704665,
         "shift": 61,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 0.7435389856462585,
+        "best_score": 0.6589157014621547,
+        "improvement_ratio": 0.8861885041433945,
+        "shift": 56,
+        "reverse": false,
+        "applied": false,
+        "selected_distance": {
+          "rms_m": 0.04785225049277559,
+          "max_m": 0.05162618870825977,
+          "mean_m": 0.04774934597230073
+        }
       }
     },
     {
@@ -440,6 +728,19 @@
         "mean_m": 0.03304105999472885,
         "shift": 41,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 1.4229273406514606,
+        "best_score": 0.2457559671433253,
+        "improvement_ratio": 0.1727115363675636,
+        "shift": 45,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.03413614596309247,
+          "max_m": 0.038039922295079576,
+          "mean_m": 0.03403451882001742
+        }
       }
     },
     {
@@ -459,6 +760,19 @@
         "mean_m": 0.014609206315665552,
         "shift": 37,
         "reverse": false
+      },
+      "unity_correspondence": {
+        "direct_score": 2.019788211823419,
+        "best_score": 0.299949067944144,
+        "improvement_ratio": 0.1485052077184651,
+        "shift": 42,
+        "reverse": false,
+        "applied": true,
+        "selected_distance": {
+          "rms_m": 0.018858983836150506,
+          "max_m": 0.020959303221898783,
+          "mean_m": 0.018826263315362433
+        }
       }
     }
   ]

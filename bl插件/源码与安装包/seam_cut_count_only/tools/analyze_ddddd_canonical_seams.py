@@ -6,7 +6,7 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 
 
 CHARACTERS = ("初始", "久经沙场")
@@ -112,6 +112,93 @@ def best_mapping(source, target):
     return best
 
 
+def ring_plane_normal(points):
+    center = sum(points, Vector()) / len(points)
+    normal = Vector()
+    for index, point in enumerate(points):
+        normal += (point - center).cross(points[(index + 1) % len(points)] - center)
+    return Vector() if normal.length_squared < 1.0e-10 else normal.normalized()
+
+
+def ring_frame(points):
+    center = sum(points, Vector()) / len(points)
+    radial = points[0] - center
+    if radial.length_squared < 1.0e-10:
+        radial = max((point - center for point in points), key=lambda value: value.length_squared)
+    forward = ring_plane_normal(points)
+    if forward.length_squared < 1.0e-10:
+        return Quaternion()
+    upward = radial - forward * radial.dot(forward)
+    if upward.length_squared < 1.0e-10:
+        return Quaternion()
+    upward.normalize()
+    right = upward.cross(forward).normalized()
+    upward = forward.cross(right).normalized()
+    # Unity Quaternion.LookRotation uses right/up/forward as matrix columns.
+    return Matrix((
+        (right.x, upward.x, forward.x),
+        (right.y, upward.y, forward.y),
+        (right.z, upward.z, forward.z),
+    )).to_quaternion()
+
+
+def clamp_rotation(rotation, maximum_degrees=25.0):
+    rotation.normalize()
+    if rotation.w < 0.0:
+        rotation = Quaternion((-rotation.w, -rotation.x, -rotation.y, -rotation.z))
+    angle = math.degrees(rotation.angle)
+    if angle <= maximum_degrees or angle < 1.0e-8:
+        return rotation
+    return Quaternion().slerp(rotation, maximum_degrees / angle)
+
+
+def unity_correspondence_score(source, target):
+    source_center = sum(source, Vector()) / len(source)
+    target_center = sum(target, Vector()) / len(target)
+    rotation = clamp_rotation(ring_frame(target) @ ring_frame(source).inverted())
+    squared = 0.0
+    radius_squared = 0.0
+    for source_point, target_point in zip(source, target):
+        aligned = rotation @ (source_point - source_center)
+        expected = target_point - target_center
+        squared += (aligned - expected).length_squared
+        radius_squared += expected.length_squared
+    return math.sqrt(squared / len(source)) / max(
+        1.0e-6, math.sqrt(radius_squared / len(target)))
+
+
+def unity_best_mapping(source, target):
+    direct = unity_correspondence_score(source, target)
+    best_score = direct
+    best_shift = 0
+    best_reverse = False
+    count = len(source)
+    for reverse in (False, True):
+        for shift in range(count):
+            candidate = [source[(shift - index) % count] if reverse
+                         else source[(shift + index) % count]
+                         for index in range(count)]
+            score = unity_correspondence_score(candidate, target)
+            if score + 1.0e-8 >= best_score:
+                continue
+            best_score = score
+            best_shift = shift
+            best_reverse = reverse
+    applied = (best_shift != 0 or best_reverse) and direct > 1.0e-8 and best_score <= direct * 0.85
+    selected_shift = best_shift if applied else 0
+    selected_reverse = best_reverse if applied else False
+    return {
+        "direct_score": direct,
+        "best_score": best_score,
+        "improvement_ratio": 0.0 if direct <= 1.0e-12 else best_score / direct,
+        "shift": best_shift,
+        "reverse": best_reverse,
+        "applied": applied,
+        "selected_distance": distance_stats(
+            source, target, selected_reverse, selected_shift),
+    }
+
+
 def main():
     report_path = None
     if "--" in sys.argv:
@@ -147,6 +234,7 @@ def main():
                     "center_distance_m": (anchor_center - moving_center).length,
                     "direct": distance_stats(moving, anchor, False, 0),
                     "best_cyclic": best_mapping(moving, anchor),
+                    "unity_correspondence": unity_best_mapping(moving, anchor),
                 })
 
     report = {
@@ -155,6 +243,11 @@ def main():
         "target_skeleton": target_armature.name,
         "pairings": len(rows),
         "largest_best_max_m": max(row["best_cyclic"]["max_m"] for row in rows),
+        "largest_unity_selected_max_m": max(
+            row["unity_correspondence"]["selected_distance"]["max_m"]
+            for row in rows),
+        "unity_correspondence_remaps": sum(
+            1 for row in rows if row["unity_correspondence"]["applied"]),
         "rows": rows,
     }
     text = json.dumps(report, ensure_ascii=False, indent=2)

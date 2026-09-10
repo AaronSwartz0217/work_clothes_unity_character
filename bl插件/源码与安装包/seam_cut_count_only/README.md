@@ -39,8 +39,8 @@ Blender 3.6 插件。它只负责：
 
 `tools/analyze_ddddd_seams.py`：计算两套服装各六组接缝的中心距离、直接 ID 误差和最佳循环重映射误差。
 
-`tools/analyze_ddddd_canonical_seams.py`：按来源 BindPose 加权转换到初始主体骨架，检查六组接缝的 24 种款式配对。
+`tools/analyze_ddddd_canonical_seams.py`：按来源 BindPose 加权转换到初始主体骨架，检查六组接缝的 24 种款式配对；同时复现 Unity 的环坐标架、25° 旋转限制、循环移位/反向搜索与 15% 采用阈值，输出实际会采用的 ID 重映射。
 
-`tools/summarize_ddddd_32_combinations.py`：根据统一骨架后的 24 种配对生成全部 32 套逻辑搭配的离线接缝风险表。
+`tools/summarize_ddddd_32_combinations.py`：根据统一骨架后的 24 种配对生成全部 32 套逻辑搭配的离线接缝风险表；优先使用 Unity 阈值判断后实际选中的映射，而非无条件使用理论最佳循环。
 
 `tools/validate_ddddd_fbx_exports.py`：用 Blender 3.6 重新导入 Unity 实际引用的 14 个 FBX，检查网格/骨架数量、对象缩放、双 UV、Role/ID、骨骼权重与有限坐标；目录内其他 FBX 只列为未引用提示。

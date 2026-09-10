@@ -36,7 +36,9 @@ def main():
         metrics = {}
         for seam, (anchor_slot, moving_slot) in SEAM_SLOTS.items():
             row = lookup[(seam, STYLES[digits[anchor_slot]], STYLES[digits[moving_slot]])]
-            metrics[seam] = row["best_cyclic"]["max_m"]
+            correspondence = row.get("unity_correspondence", {})
+            selected = correspondence.get("selected_distance")
+            metrics[seam] = (selected or row["best_cyclic"])["max_m"]
         worst_seam = max(metrics, key=metrics.get)
         worst_value = metrics[worst_seam]
         rows.append((code, worst_seam, worst_value, metrics,
