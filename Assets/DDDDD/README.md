@@ -93,6 +93,9 @@ Assets/CCCCC/CharacterController/SimpleLocomotion.controller
 - Unity `Tools → DDDDD → 完整预检七组件资源` 真导入检查为 `14/14 PASS`；同 ID 导入拆点的最大位置离散为 `0.0 m`。
 - Unity Play Mode 全 32 组合真构建为 `32/32 PASS`；耗时 `290–457 ms`，平均 `348.56 ms`。
 - CCCCC Play Mode 架构移植后的 DDDDD 处理器再次完成 `32/32 PASS`；每个组合最终网格左右各有 15 根实际参与蒙皮的手指骨。
+- 搭配规则 `WAIST_T1_P2` 已启用：命中 `Top1 + Pants2` 的 8 个组合会对久经沙场裤子 Waist72 邻近两圈及接缝几何带执行最大 `10 mm` 径向内收；算法会覆盖 UV/法线分裂产生的碎片网格岛和独立腰带配饰，其他 24 个组合不执行搭配形变。
+- 启用规则后的 Unity Play Mode 回归为 `32/32 PASS`；8 个命中组合均报告 `搭配修正=0.010000m`，其余 24 个组合为默认尺寸。
+- 按 `C` 打开的换装界面会直接显示当前组合命中的尺寸规则，预览与正式应用共用同一解析结果。
 - CCCCC 模式机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_CCCCC模式_32组合测试.tsv`。
 - 32 组合机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_32组合测试.tsv`。
 - `11111`、`22222`、`12121`、`22212` 已使用同步离屏相机重新生成完整全身截图，截图期间只临时关闭地面渲染器，地面 Collider 和场景对象保持不变。

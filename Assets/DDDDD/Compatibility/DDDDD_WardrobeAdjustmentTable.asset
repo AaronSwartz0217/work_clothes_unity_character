@@ -29,19 +29,19 @@ MonoBehaviour:
     priority: 10
     note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u4E0D\u8C03\u6574"
   - ruleId: WAIST_T1_P2
-    enabled: 0
+    enabled: 1
     firstSlot: 1
     firstOutfit: 1
     secondSlot: 3
     secondOutfit: 2
     action: 1
-    radialInsetMillimeters: 5
+    radialInsetMillimeters: 10
     axialOffsetMillimeters: 0
     transitionRings: 2
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u4E45\u7ECF\u6C99\u573A\u88E4\u5B50\uFF1B\u5EFA\u8BAE\u88E4\u8170\u5F84\u5411\u5185\u65365\u6BEB\u7C73\uFF1B\u5F53\u524D\u4EC5\u8BB0\u5F55\u4E0D\u6267\u884C"
+    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u4E45\u7ECF\u6C99\u573A\u88E4\u5B50\uFF1B\u88E4\u8170\u5F84\u5411\u5185\u653610\u6BEB\u7C73\uFF1B\u5305\u542B\u788E\u7247\u7F51\u683C\u4E0E\u8170\u5E26\u914D\u9970\uFF1B\u9884\u89C8\u548C\u6B63\u5F0F\u5E94\u7528\u5747\u542F\u7528"
   - ruleId: WAIST_T2_P1
     enabled: 0
     firstSlot: 1

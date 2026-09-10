@@ -54,6 +54,20 @@ namespace DDDDD.Wardrobe
         public string LastResolvedAdjustmentSummary { get; private set; } = "未配置搭配修正规则";
         public event Action<GameObject> CharacterReplaced;
 
+        public string DescribeAdjustment(string combination, bool forPreview)
+        {
+            ValidateCombination(combination);
+            if (adjustmentTable == null) return combination + "：未配置尺寸表";
+            DDDDDWardrobeAdjustmentRule[] active = adjustmentTable.Resolve(combination, forPreview)
+                .Where(rule => rule != null && rule.action != DDDDDWardrobeAdjustmentAction.None)
+                .ToArray();
+            if (active.Length == 0) return combination + "：默认尺寸（不调整）";
+            return combination + "：" + string.Join("；", active.Select(rule =>
+                rule.action == DDDDDWardrobeAdjustmentAction.RadialInset
+                    ? $"{rule.ruleId} 径向内收 {rule.radialInsetMillimeters:F1} mm/{rule.transitionRings}圈"
+                    : $"{rule.ruleId} {rule.action}"));
+        }
+
         public void Configure(GameObject skeleton, Transform parent, GameObject initial,
             DDDDDSevenPartOutfitSet first, DDDDDSevenPartOutfitSet second,
             RuntimeAnimatorController controller, bool autoApplyInitial = true)
@@ -67,8 +81,12 @@ namespace DDDDD.Wardrobe
             applyInitialOnStart = autoApplyInitial;
         }
 
-        public void ConfigureAdjustmentTable(DDDDDWardrobeAdjustmentTable table) =>
+        public void ConfigureAdjustmentTable(DDDDDWardrobeAdjustmentTable table)
+        {
+            if (adjustmentTable == table) return;
             adjustmentTable = table;
+            ClearCache();
+        }
 
         void Start()
         {
@@ -77,7 +95,11 @@ namespace DDDDD.Wardrobe
                 exception => Debug.LogError("DDDDD_CCCCC_MODE_INITIAL_FAIL " + exception));
         }
 
-        public DDDDDSevenPartParts Resolve(string combination)
+        public DDDDDSevenPartParts Resolve(string combination) =>
+            Resolve(combination, Array.Empty<DDDDDWardrobeAdjustmentRule>());
+
+        DDDDDSevenPartParts Resolve(string combination,
+            DDDDDWardrobeAdjustmentRule[] adjustmentRules)
         {
             ValidateCombination(combination);
             return new DDDDDSevenPartParts
@@ -90,6 +112,7 @@ namespace DDDDD.Wardrobe
                 shoeLeft = Select(combination[4], outfit1.parts.shoeLeft, outfit2.parts.shoeLeft),
                 shoeRight = Select(combination[4], outfit1.parts.shoeRight, outfit2.parts.shoeRight),
                 trackLimbPosition = true,
+                adjustmentRules = adjustmentRules ?? Array.Empty<DDDDDWardrobeAdjustmentRule>(),
             };
         }
 
@@ -115,8 +138,8 @@ namespace DDDDD.Wardrobe
                 failed?.Invoke(new InvalidOperationException("DDDDD 七组件处理器正在工作。"));
                 return;
             }
-            ResolveAdjustmentRules(combination, true);
-            StartCoroutine(BuildInstanceRoutine(combination, completed, failed));
+            DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, true);
+            StartCoroutine(BuildInstanceRoutine(combination, rules, completed, failed));
         }
 
         public void Apply(string combination)
@@ -133,17 +156,17 @@ namespace DDDDD.Wardrobe
                 failed?.Invoke(new InvalidOperationException("DDDDD 七组件处理器正在工作。"));
                 return;
             }
-            ResolveAdjustmentRules(combination, false);
-            StartCoroutine(ApplyRoutine(combination, completed, failed));
+            DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, false);
+            StartCoroutine(ApplyRoutine(combination, rules, completed, failed));
         }
 
-        IEnumerator ApplyRoutine(string combination,
+        IEnumerator ApplyRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             GameObject next = null;
             DDDDDSevenPartBuildReport report = null;
             Exception error = null;
-            IEnumerator build = BuildInstanceRoutine(combination,
+            IEnumerator build = BuildInstanceRoutine(combination, rules,
                 (value, valueReport) => { next = value; report = valueReport; },
                 exception => error = exception);
             while (build.MoveNext()) yield return build.Current;
@@ -183,7 +206,7 @@ namespace DDDDD.Wardrobe
             Debug.Log("DDDDD_CCCCC_MODE_APPLY_PASS " + Status);
         }
 
-        IEnumerator BuildInstanceRoutine(string combination,
+        IEnumerator BuildInstanceRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             IsProcessing = true;
@@ -204,7 +227,8 @@ namespace DDDDD.Wardrobe
                 yield break;
             }
 
-            if (cache.TryGetValue(combination, out CacheEntry cached) && cached.template != null)
+            string cacheKey = BuildCacheKey(combination, rules);
+            if (cache.TryGetValue(cacheKey, out CacheEntry cached) && cached.template != null)
             {
                 Touch(cached);
                 yield return null;
@@ -223,7 +247,7 @@ namespace DDDDD.Wardrobe
             try
             {
                 assembler = DDDDDSevenPartAssembler.BuildOverFrames(subjectSkeletonPrefab,
-                    Resolve(combination), animatorController, combination,
+                    Resolve(combination, rules), animatorController, combination,
                     (value, valueReport) => { built = value; report = valueReport; });
             }
             catch (Exception exception) { error = exception; }
@@ -268,8 +292,8 @@ namespace DDDDD.Wardrobe
                 built.hideFlags = HideFlags.HideInHierarchy;
                 built.SetActive(false);
                 var entry = new CacheEntry { template = built, report = report };
-                entry.lruNode = cacheLru.AddLast(combination);
-                cache[combination] = entry;
+                entry.lruNode = cacheLru.AddLast(cacheKey);
+                cache[cacheKey] = entry;
                 result = Instantiate(built);
                 result.hideFlags = HideFlags.None;
                 result.SetActive(false);
@@ -375,6 +399,20 @@ namespace DDDDD.Wardrobe
             node.hideFlags = HideFlags.HideInHierarchy;
             node.SetActive(false);
             cacheRoot = node.transform;
+        }
+
+        static string BuildCacheKey(string combination,
+            IEnumerable<DDDDDWardrobeAdjustmentRule> rules)
+        {
+            string adjustmentKey = string.Join(";", (rules ??
+                    Array.Empty<DDDDDWardrobeAdjustmentRule>())
+                .Where(rule => rule != null && rule.enabled)
+                .OrderBy(rule => rule.ruleId, StringComparer.Ordinal)
+                .Select(rule => $"{rule.ruleId}:{(int)rule.action}:" +
+                                $"{rule.radialInsetMillimeters:F4}:" +
+                                $"{rule.axialOffsetMillimeters:F4}:" +
+                                $"{rule.transitionRings}"));
+            return combination + "|" + adjustmentKey;
         }
 
         DDDDDSevenPartOutfitSet SelectSet(char style) => style == '1' ? outfit1 : outfit2;

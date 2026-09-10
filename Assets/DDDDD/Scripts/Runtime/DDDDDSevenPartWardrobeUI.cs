@@ -58,6 +58,9 @@ namespace DDDDD.Wardrobe
             GUILayout.Label("组合顺序：头部－上衣－手套－裤子－鞋子");
             GUILayout.Label("当前选择：" + Combination);
             GUILayout.Label("正式角色：" + (processor == null ? "无处理器" : processor.CurrentCombination));
+            GUILayout.Label("尺寸规则：" + (processor == null
+                ? "无处理器"
+                : processor.DescribeAdjustment(Combination, true)));
 
             for (int index = 0; index < selections.Length; index++)
             {

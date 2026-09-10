@@ -24,6 +24,8 @@ namespace DDDDD.Wardrobe
         public bool alreadyCanonicalHumanRig;
         [Tooltip("根据左右手腕和脚踝接缝坐标架，刚性追踪手套与鞋的整体位置和方向。不会修改拓扑或缩放部件。")]
         public bool trackLimbPosition = true;
+        [NonSerialized] public DDDDDWardrobeAdjustmentRule[] adjustmentRules =
+            Array.Empty<DDDDDWardrobeAdjustmentRule>();
 
         public bool UsesSplitLimbs => gloveLeft != null && gloveRight != null && shoeLeft != null && shoeRight != null;
         public GameObject[] ToArray() => UsesSplitLimbs
@@ -44,6 +46,8 @@ namespace DDDDD.Wardrobe
         public float maximumSkeletonScaleDelta;
         public float maximumRestPoseCorrection;
         public float maximumLimbTrackingCorrection;
+        public float maximumWardrobeAdjustment;
+        public string wardrobeAdjustmentSummary;
         public int seamCorrespondenceRemapCount;
         public string seamCorrespondenceSummary;
         public long elapsedMilliseconds;
@@ -53,6 +57,7 @@ namespace DDDDD.Wardrobe
             $"接缝最大校正量={maximumSeamError:F7}m，骨架比例最大偏差={maximumSkeletonScaleDelta:F6}，" +
             $"接缝平滑最大位移={maximumSeamSmoothingDisplacement:F7}m，" +
             $"静止位最大适配={maximumRestPoseCorrection:F6}m，手脚位置追踪={maximumLimbTrackingCorrection:F6}m，" +
+            $"搭配修正={maximumWardrobeAdjustment:F6}m，" +
             $"耗时={elapsedMilliseconds}ms，循环重映射={seamCorrespondenceRemapCount}";
     }
 
@@ -167,6 +172,11 @@ namespace DDDDD.Wardrobe
             float seamError = 0f;
             float smoothingDisplacement = 0f;
             float limbTrackingCorrection = 0f;
+            LastRuntimeProgress = combination + ":ADJUST_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
+            report.maximumWardrobeAdjustment = ApplyAdjustmentRules(parts, renderers,
+                out report.wardrobeAdjustmentSummary);
+            LastRuntimeProgress = combination + ":ADJUST_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
+            yield return null;
             LastRuntimeProgress = combination + ":WELD_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
             IEnumerator weld = WeldAllOverFrames(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
                 (error, smoothing, tracking) => { seamError = error; smoothingDisplacement = smoothing;
@@ -223,6 +233,8 @@ namespace DDDDD.Wardrobe
                     report.maximumSkeletonScaleDelta = Mathf.Max(report.maximumSkeletonScaleDelta, Mathf.Abs(1f - skeletonScale));
                     report.maximumRestPoseCorrection = Mathf.Max(report.maximumRestPoseCorrection, restCorrection);
                 }
+                report.maximumWardrobeAdjustment = ApplyAdjustmentRules(parts, renderers,
+                    out report.wardrobeAdjustmentSummary);
                 report.maximumSeamError = WeldAll(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
                     out float smoothingDisplacement, out float trackingCorrection);
                 report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
@@ -1350,6 +1362,210 @@ namespace DDDDD.Wardrobe
                 maximum = Mathf.Max(maximum, SmoothPartTopologyBand(part, boundary, ringCount));
             }
             return maximum;
+        }
+
+        static float ApplyAdjustmentRules(DDDDDSevenPartParts parts,
+            SkinnedMeshRenderer[] renderers, out string summary)
+        {
+            DDDDDWardrobeAdjustmentRule[] rules = parts.adjustmentRules ??
+                Array.Empty<DDDDDWardrobeAdjustmentRule>();
+            if (rules.Length == 0)
+            {
+                summary = "无启用的搭配修正";
+                return 0f;
+            }
+
+            int pantsIndex = parts.UsesSplitLimbs ? 4 : 3;
+            if (pantsIndex < 0 || pantsIndex >= renderers.Length)
+                throw new InvalidOperationException("搭配修正无法找到裤子渲染器。");
+
+            float maximum = 0f;
+            var applied = new List<string>();
+            foreach (DDDDDWardrobeAdjustmentRule rule in rules)
+            {
+                if (rule == null || !rule.enabled ||
+                    rule.action == DDDDDWardrobeAdjustmentAction.None)
+                    continue;
+
+                switch (rule.action)
+                {
+                    case DDDDDWardrobeAdjustmentAction.RadialInset:
+                    {
+                        bool targetsPants = rule.firstSlot == DDDDDWardrobeSlot.Pants ||
+                                            rule.secondSlot == DDDDDWardrobeSlot.Pants;
+                        if (!targetsPants)
+                            throw new InvalidOperationException(
+                                $"规则 {rule.ruleId} 的 RadialInset 当前仅支持裤腰。");
+                        float millimeters = Mathf.Clamp(rule.radialInsetMillimeters, 0f, 20f);
+                        int rings = Mathf.Clamp(rule.transitionRings, 1, 8);
+                        float moved = ApplyWaistRadialInset(renderers[pantsIndex],
+                            millimeters * 0.001f, rings);
+                        maximum = Mathf.Max(maximum, moved);
+                        applied.Add($"{rule.ruleId}:裤腰内收{millimeters:F2}mm/{rings}圈/实际最大{moved * 1000f:F2}mm");
+                        break;
+                    }
+                    default:
+                        throw new InvalidOperationException(
+                            $"规则 {rule.ruleId} 的动作 {rule.action} 尚未实现，已阻止静默忽略。");
+                }
+            }
+
+            summary = applied.Count == 0 ? "规则已匹配但没有可执行动作" : string.Join("；", applied);
+            UnityEngine.Debug.Log("DDDDD_WARDROBE_ADJUSTMENT " + summary);
+            return maximum;
+        }
+
+        static float ApplyWaistRadialInset(SkinnedMeshRenderer pants, float insetMeters,
+            int transitionRings)
+        {
+            if (pants == null || pants.sharedMesh == null || insetMeters <= 0f) return 0f;
+            Mesh mesh = pants.sharedMesh;
+            var seamIds = new List<Vector2>();
+            mesh.GetUVs(1, seamIds);
+            if (seamIds.Count != mesh.vertexCount)
+                throw new InvalidOperationException(
+                    $"{pants.name} 缺少完整 UV2，无法执行裤腰内收。");
+
+            Vector3[] original = mesh.vertices;
+            var boundary = new HashSet<int>();
+            var orderedRing = new Vector3[72];
+            for (int id = 1; id <= orderedRing.Length; id++)
+            {
+                var indices = new List<int>();
+                for (int vertex = 0; vertex < seamIds.Count; vertex++)
+                    if (Mathf.RoundToInt(seamIds[vertex].x) == 4 &&
+                        Mathf.RoundToInt(seamIds[vertex].y) == id)
+                    {
+                        indices.Add(vertex);
+                        boundary.Add(vertex);
+                    }
+                if (indices.Count == 0)
+                    throw new InvalidOperationException(
+                        $"{pants.name} 缺少 Waist72 Role 4/ID {id}，无法执行裤腰内收。");
+                orderedRing[id - 1] = indices.Aggregate(Vector3.zero,
+                    (sum, index) => sum + original[index]) / indices.Count;
+            }
+
+            Vector3 center = orderedRing.Aggregate(Vector3.zero,
+                (sum, value) => sum + value) / orderedRing.Length;
+            Vector3 axis = Vector3.zero;
+            for (int index = 0; index < orderedRing.Length; index++)
+            {
+                Vector3 current = orderedRing[index] - center;
+                Vector3 next = orderedRing[(index + 1) % orderedRing.Length] - center;
+                axis += Vector3.Cross(current, next);
+            }
+            if (axis.sqrMagnitude < 1e-10f)
+                throw new InvalidOperationException(
+                    $"{pants.name} 的 Waist72 无法计算稳定截面方向。");
+            axis.Normalize();
+
+            HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
+            var distance = new Dictionary<int, int>();
+            var frontier = new HashSet<int>(boundary);
+            foreach (int index in boundary) distance[index] = 0;
+            for (int ring = 1; ring <= transitionRings; ring++)
+            {
+                var next = new HashSet<int>();
+                foreach (int index in frontier)
+                    foreach (int neighbor in adjacency[index])
+                        if (!distance.ContainsKey(neighbor))
+                        {
+                            distance[neighbor] = ring;
+                            next.Add(neighbor);
+                        }
+                frontier = next;
+                if (frontier.Count == 0) break;
+            }
+
+            Vector3[] positions = (Vector3[])original.Clone();
+            var affected = new HashSet<int>();
+            float maximum = 0f;
+            foreach (KeyValuePair<int, int> item in distance)
+            {
+                if (item.Value <= 0 || item.Value > transitionRings) continue;
+                Vector3 fromCenter = original[item.Key] - center;
+                Vector3 radial = fromCenter - Vector3.Dot(fromCenter, axis) * axis;
+                if (radial.sqrMagnitude < 1e-10f) continue;
+                float falloff = (transitionRings - item.Value + 1f) / transitionRings;
+                Vector3 displacement = -radial.normalized * (insetMeters * falloff);
+                positions[item.Key] = original[item.Key] + displacement;
+                affected.Add(item.Key);
+                maximum = Mathf.Max(maximum, displacement.magnitude);
+            }
+
+            // AI/DCC exported meshes frequently duplicate vertices at every UV, normal or
+            // material split. Their index topology can therefore contain hundreds of tiny
+            // islands even though the rendered garment is visually continuous. A pure BFS
+            // from Waist72 only reaches one of those islands and leaves belts/buckles in
+            // place. Supplement it with a seam-frame geometric band while keeping every
+            // authored boundary position locked.
+            float averageRingEdge = 0f;
+            for (int index = 0; index < orderedRing.Length; index++)
+                averageRingEdge += Vector3.Distance(orderedRing[index],
+                    orderedRing[(index + 1) % orderedRing.Length]);
+            averageRingEdge /= orderedRing.Length;
+            float axialBand = Mathf.Max(0.02f,
+                averageRingEdge * transitionRings * 4f);
+            float maximumRingRadius = orderedRing.Max(value =>
+            {
+                Vector3 offset = value - center;
+                return (offset - Vector3.Dot(offset, axis) * axis).magnitude;
+            });
+            float radialLimit = maximumRingRadius + Mathf.Max(0.025f, averageRingEdge * 4f);
+            int geometricFallbackVertices = 0;
+            for (int index = 0; index < original.Length; index++)
+            {
+                if (boundary.Contains(index)) continue;
+                bool duplicatesBoundary = boundary.Any(boundaryIndex =>
+                    Vector3.SqrMagnitude(original[index] - original[boundaryIndex]) <=
+                    SeamSplitVertexTolerance * SeamSplitVertexTolerance);
+                if (duplicatesBoundary) continue;
+
+                Vector3 fromCenter = original[index] - center;
+                float axialDistance = Mathf.Abs(Vector3.Dot(fromCenter, axis));
+                if (axialDistance >= axialBand) continue;
+                Vector3 radial = fromCenter - Vector3.Dot(fromCenter, axis) * axis;
+                if (radial.sqrMagnitude < 1e-10f || radial.magnitude > radialLimit) continue;
+
+                float geometricFalloff = 1f - axialDistance / axialBand;
+                if (distance.TryGetValue(index, out int topologyRing) &&
+                    topologyRing > 0 && topologyRing <= transitionRings)
+                    geometricFalloff = Mathf.Max(geometricFalloff,
+                        (transitionRings - topologyRing + 1f) / transitionRings);
+                Vector3 displacement = -radial.normalized * (insetMeters * geometricFalloff);
+                positions[index] = original[index] + displacement;
+                if (affected.Add(index) && !distance.ContainsKey(index))
+                    geometricFallbackVertices++;
+                maximum = Mathf.Max(maximum, displacement.magnitude);
+            }
+
+            mesh.vertices = positions;
+            RecalculateBandNormals(mesh, affected);
+            ReorthogonalizeBandTangents(mesh, affected);
+            mesh.RecalculateBounds();
+            UnityEngine.Debug.Log($"DDDDD_WAIST_GEOMETRIC_FALLBACK moved={affected.Count} " +
+                                  $"fragmented={geometricFallbackVertices} axialBand={axialBand:F5}m " +
+                                  $"radialLimit={radialLimit:F5}m");
+            return maximum;
+        }
+
+        static void ReorthogonalizeBandTangents(Mesh mesh, IEnumerable<int> band)
+        {
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            if (normals.Length != mesh.vertexCount || tangents.Length != mesh.vertexCount) return;
+            foreach (int index in band)
+            {
+                Vector3 tangent = new Vector3(tangents[index].x, tangents[index].y,
+                    tangents[index].z);
+                tangent -= normals[index] * Vector3.Dot(normals[index], tangent);
+                if (tangent.sqrMagnitude < 1e-10f) continue;
+                tangent.Normalize();
+                tangents[index] = new Vector4(tangent.x, tangent.y, tangent.z,
+                    tangents[index].w);
+            }
+            mesh.tangents = tangents;
         }
 
         static float SmoothPartTopologyBand(Part part, HashSet<int> boundary, int ringCount)
