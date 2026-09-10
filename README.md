@@ -2,6 +2,14 @@
 
 面向 Unity 2022.3 LTS 的模块化角色换装系统。当前主线采用五个逻辑槽位、七个物理组件以及一套主体 Mixamo/Humanoid 骨架。
 
+## 项目简介与完整教程
+
+当前 DDDDD 主线的系统边界、输入规范、六组接缝协议、Blender 制作、FBX 导出、Unity 接入、C 键换装测试、32 组合验证、故障排查与新服装验收步骤，统一记录在：
+
+- [DDDDD Mixamo 七组件换装系统：项目介绍与完整流程](Documentation/DDDDD_Mixamo七组件换装系统_项目介绍与完整流程.md)
+
+新成员或需要接入新服装时，请先完整阅读该文档。历史“三段换装”“Scale Factor 1.85”“Wrist40”和固定公共模板说明仅用于回溯，不再作为当前 DDDDD 制作标准。
+
 最近更新时间：`2026-09-10（Asia/Shanghai）`
 
 ## 当前正式版本
@@ -75,7 +83,7 @@ Unity 负责：
 
 ```text
 Assets/CCCCC_FiveSlot/
-    当前运行时核心、界面及测试脚本
+    历史五槽位运行时与测试脚本，保留回溯
 
 Assets/CCCCC_SevenSlot_Experiment/
     上一代七组件实验，保留回溯
