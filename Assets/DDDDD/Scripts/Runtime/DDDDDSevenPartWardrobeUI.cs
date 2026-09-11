@@ -14,6 +14,7 @@ namespace DDDDD.Wardrobe
         [SerializeField] DDDDDSevenPartTPosePreview preview;
         [SerializeField] KeyCode toggleKey = KeyCode.C;
         [SerializeField] bool visible;
+        [SerializeField] DDDDDCharacterGender selectedGender = DDDDDCharacterGender.Male;
 
         readonly int[] selections = { 1, 1, 1, 1, 1 };
         readonly string[] labels = { "头部", "上衣", "手套（左右）", "裤子", "鞋子（左右）" };
@@ -27,6 +28,7 @@ namespace DDDDD.Wardrobe
         {
             processor = value;
             preview = previewer;
+            if (processor != null) selectedGender = processor.SelectedGender;
         }
 
         public void SetCombination(string value, bool refreshPreview = true)
@@ -53,11 +55,26 @@ namespace DDDDD.Wardrobe
         void OnGUI()
         {
             if (!visible) return;
-            GUILayout.BeginArea(new Rect(15f, 15f, 380f, 440f),
-                "DDDDD 五槽位服装系统", GUI.skin.window);
+            if (processor != null) selectedGender = processor.SelectedGender;
+            GUILayout.BeginArea(new Rect(15f, 15f, 420f, 500f),
+                "DDDDD FULL 男女主五槽位服装系统", GUI.skin.window);
+            GUILayout.Label("主角模板（男女资源与尺寸标准相互独立）");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Toggle(selectedGender == DDDDDCharacterGender.Male,
+                    "男性主角", GUI.skin.button))
+                SelectGender(DDDDDCharacterGender.Male);
+            if (GUILayout.Toggle(selectedGender == DDDDDCharacterGender.Female,
+                    processor != null && processor.FemaleProfileReady ? "女性主角" : "女性主角（待导入）",
+                    GUI.skin.button))
+                SelectGender(DDDDDCharacterGender.Female);
+            GUILayout.EndHorizontal();
+            if (processor != null)
+                GUILayout.Label(processor.DescribeGenderAvailability(selectedGender));
             GUILayout.Label("组合顺序：头部－上衣－手套－裤子－鞋子");
             GUILayout.Label("当前选择：" + Combination);
-            GUILayout.Label("正式角色：" + (processor == null ? "无处理器" : processor.CurrentCombination));
+            GUILayout.Label("正式角色：" + (processor == null
+                ? "无处理器"
+                : processor.AppliedGenderName + " / " + processor.CurrentCombination));
             GUILayout.Label("尺寸规则：" + (processor == null
                 ? "无处理器"
                 : processor.DescribeAdjustment(Combination, true)));
@@ -66,8 +83,10 @@ namespace DDDDD.Wardrobe
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(labels[index], GUILayout.Width(105f));
-                if (GUILayout.Toggle(selections[index] == 1, "初始", GUI.skin.button)) Set(index, 1);
-                if (GUILayout.Toggle(selections[index] == 2, "久经沙场", GUI.skin.button)) Set(index, 2);
+                string firstName = processor == null ? "服装1" : processor.Outfit1Name;
+                string secondName = processor == null ? "服装2" : processor.Outfit2Name;
+                if (GUILayout.Toggle(selections[index] == 1, firstName, GUI.skin.button)) Set(index, 1);
+                if (GUILayout.Toggle(selections[index] == 2, secondName, GUI.skin.button)) Set(index, 2);
                 GUILayout.EndHorizontal();
             }
 
@@ -81,6 +100,20 @@ namespace DDDDD.Wardrobe
             if (processor != null)
                 GUILayout.Label($"缓存：{processor.CacheCount}/{processor.CacheCapacity}\n{processor.Status}");
             GUILayout.EndArea();
+        }
+
+        void SelectGender(DDDDDCharacterGender gender)
+        {
+            if (selectedGender == gender || processor == null) return;
+            if (!processor.TrySelectGender(gender, out string reason))
+            {
+                status = reason;
+                return;
+            }
+            selectedGender = gender;
+            for (int index = 0; index < selections.Length; index++) selections[index] = 1;
+            status = "已选择" + processor.SelectedGenderName + "主角模板";
+            RefreshPreview();
         }
 
         void Set(int slot, int value)

@@ -6,12 +6,40 @@ using UnityEngine;
 
 namespace DDDDD.Wardrobe
 {
+    public enum DDDDDCharacterGender
+    {
+        Male = 0,
+        Female = 1,
+    }
+
     [Serializable]
     public sealed class DDDDDSevenPartOutfitSet
     {
         public string displayName = "服装";
         public DDDDDSevenPartParts parts = new DDDDDSevenPartParts();
         public Material material;
+    }
+
+    [Serializable]
+    public sealed class DDDDDGenderWardrobeProfile
+    {
+        public string displayName = "女性主角";
+        public GameObject subjectSkeletonPrefab;
+        public DDDDDSevenPartOutfitSet outfit1 = new DDDDDSevenPartOutfitSet { displayName = "女性初始" };
+        public DDDDDSevenPartOutfitSet outfit2 = new DDDDDSevenPartOutfitSet { displayName = "女性服装2" };
+        public RuntimeAnimatorController animatorController;
+        public DDDDDWardrobeAdjustmentTable adjustmentTable;
+
+        public bool IsReady => subjectSkeletonPrefab != null && IsComplete(outfit1);
+        public bool HasAlternativeOutfit => IsComplete(outfit2);
+
+        static bool IsComplete(DDDDDSevenPartOutfitSet outfit)
+        {
+            DDDDDSevenPartParts parts = outfit?.parts;
+            return parts != null && parts.head != null && parts.top != null &&
+                   parts.gloveLeft != null && parts.gloveRight != null && parts.pants != null &&
+                   parts.shoeLeft != null && parts.shoeRight != null;
+        }
     }
 
     /// <summary>
@@ -28,6 +56,9 @@ namespace DDDDD.Wardrobe
         [SerializeField] DDDDDSevenPartOutfitSet outfit1 = new DDDDDSevenPartOutfitSet { displayName = "初始" };
         [SerializeField] DDDDDSevenPartOutfitSet outfit2 = new DDDDDSevenPartOutfitSet { displayName = "久经沙场" };
         [SerializeField] DDDDDWardrobeAdjustmentTable adjustmentTable;
+        [Header("FULL 男女主模板预留")]
+        [SerializeField] DDDDDCharacterGender selectedGender = DDDDDCharacterGender.Male;
+        [SerializeField] DDDDDGenderWardrobeProfile femaleProfile = new DDDDDGenderWardrobeProfile();
         [SerializeField] bool applyInitialOnStart = true;
         [SerializeField, Min(1)] int maximumCachedCombinations = 8;
 
@@ -42,7 +73,8 @@ namespace DDDDD.Wardrobe
         readonly LinkedList<string> cacheLru = new LinkedList<string>();
         Transform cacheRoot;
 
-        public GameObject SubjectSkeletonPrefab => subjectSkeletonPrefab;
+        public GameObject SubjectSkeletonPrefab => SelectedSkeleton;
+        public GameObject MaleSubjectSkeletonPrefab => subjectSkeletonPrefab;
         public GameObject CurrentCharacter => currentCharacter;
         public string CurrentCombination { get; private set; } = "未应用";
         public string Status { get; private set; } = "等待应用";
@@ -50,15 +82,40 @@ namespace DDDDD.Wardrobe
         public bool IsProcessing { get; private set; }
         public int CacheCount => cache.Count;
         public int CacheCapacity => Mathf.Max(1, maximumCachedCombinations);
-        public DDDDDWardrobeAdjustmentTable AdjustmentTable => adjustmentTable;
+        public DDDDDCharacterGender SelectedGender => selectedGender;
+        public DDDDDCharacterGender AppliedGender { get; private set; } = DDDDDCharacterGender.Male;
+        public string SelectedGenderName => GenderName(selectedGender);
+        public string AppliedGenderName => GenderName(AppliedGender);
+        public bool FemaleProfileReady => femaleProfile != null && femaleProfile.IsReady;
+        public DDDDDGenderWardrobeProfile FemaleProfile => femaleProfile;
+        public string Outfit1Name => SelectedOutfit1?.displayName ?? "服装1";
+        public string Outfit2Name => selectedGender == DDDDDCharacterGender.Female &&
+                                     (femaleProfile == null || !femaleProfile.HasAlternativeOutfit)
+            ? "服装2（初始占位）"
+            : SelectedOutfit2?.displayName ?? "服装2";
+        public DDDDDWardrobeAdjustmentTable AdjustmentTable => SelectedAdjustmentTable;
         public string LastResolvedAdjustmentSummary { get; private set; } = "未配置搭配修正规则";
         public event Action<GameObject> CharacterReplaced;
+
+        DDDDDSevenPartOutfitSet SelectedOutfit1 => selectedGender == DDDDDCharacterGender.Female
+            ? femaleProfile?.outfit1 : outfit1;
+        DDDDDSevenPartOutfitSet SelectedOutfit2 => selectedGender == DDDDDCharacterGender.Female
+            ? (femaleProfile != null && femaleProfile.HasAlternativeOutfit
+                ? femaleProfile.outfit2 : femaleProfile?.outfit1)
+            : outfit2;
+        GameObject SelectedSkeleton => selectedGender == DDDDDCharacterGender.Female
+            ? femaleProfile?.subjectSkeletonPrefab : subjectSkeletonPrefab;
+        RuntimeAnimatorController SelectedAnimatorController => selectedGender == DDDDDCharacterGender.Female
+            ? femaleProfile?.animatorController : animatorController;
+        DDDDDWardrobeAdjustmentTable SelectedAdjustmentTable => selectedGender == DDDDDCharacterGender.Female
+            ? femaleProfile?.adjustmentTable : adjustmentTable;
 
         public string DescribeAdjustment(string combination, bool forPreview)
         {
             ValidateCombination(combination);
-            if (adjustmentTable == null) return combination + "：未配置尺寸表";
-            DDDDDWardrobeAdjustmentRule[] active = adjustmentTable.Resolve(combination, forPreview)
+            DDDDDWardrobeAdjustmentTable table = SelectedAdjustmentTable;
+            if (table == null) return combination + "：未配置尺寸表";
+            DDDDDWardrobeAdjustmentRule[] active = table.Resolve(combination, forPreview)
                 .Where(rule => rule != null && rule.action != DDDDDWardrobeAdjustmentAction.None)
                 .ToArray();
             if (active.Length == 0) return combination + "：默认尺寸（不调整）";
@@ -66,6 +123,37 @@ namespace DDDDD.Wardrobe
                 rule.action == DDDDDWardrobeAdjustmentAction.RadialInset
                     ? $"{rule.ruleId} 径向内收 {rule.radialInsetMillimeters:F1} mm/{rule.transitionRings}圈"
                     : $"{rule.ruleId} {rule.action}"));
+        }
+
+        public string DescribeGenderAvailability(DDDDDCharacterGender gender)
+        {
+            if (gender == DDDDDCharacterGender.Male)
+                return IsGenderReady(gender, out string reason) ? "男性模板：已就绪" : "男性模板：" + reason;
+            if (!FemaleProfileReady) return "女性模板：资源待导入";
+            return femaleProfile.HasAlternativeOutfit
+                ? "女性模板：初始服装与服装2均已就绪"
+                : "女性模板：初始服装已就绪；服装2暂时回退到初始服装";
+        }
+
+        public bool TrySelectGender(DDDDDCharacterGender gender, out string reason)
+        {
+            if (IsProcessing)
+            {
+                reason = "换装处理器正在工作，暂时不能切换主角模板。";
+                return false;
+            }
+            if (!IsGenderReady(gender, out reason)) return false;
+            if (selectedGender == gender) return true;
+            selectedGender = gender;
+            ClearCache();
+            LastResolvedAdjustmentSummary = GenderName(gender) + "模板已选择";
+            return true;
+        }
+
+        public void ConfigureFemaleProfile(DDDDDGenderWardrobeProfile profile)
+        {
+            femaleProfile = profile ?? new DDDDDGenderWardrobeProfile();
+            if (selectedGender == DDDDDCharacterGender.Female) ClearCache();
         }
 
         public void Configure(GameObject skeleton, Transform parent, GameObject initial,
@@ -104,13 +192,13 @@ namespace DDDDD.Wardrobe
             ValidateCombination(combination);
             return new DDDDDSevenPartParts
             {
-                head = Select(combination[0], outfit1.parts.head, outfit2.parts.head),
-                top = Select(combination[1], outfit1.parts.top, outfit2.parts.top),
-                gloveLeft = Select(combination[2], outfit1.parts.gloveLeft, outfit2.parts.gloveLeft),
-                gloveRight = Select(combination[2], outfit1.parts.gloveRight, outfit2.parts.gloveRight),
-                pants = Select(combination[3], outfit1.parts.pants, outfit2.parts.pants),
-                shoeLeft = Select(combination[4], outfit1.parts.shoeLeft, outfit2.parts.shoeLeft),
-                shoeRight = Select(combination[4], outfit1.parts.shoeRight, outfit2.parts.shoeRight),
+                head = Select(combination[0], SelectedOutfit1.parts.head, SelectedOutfit2.parts.head),
+                top = Select(combination[1], SelectedOutfit1.parts.top, SelectedOutfit2.parts.top),
+                gloveLeft = Select(combination[2], SelectedOutfit1.parts.gloveLeft, SelectedOutfit2.parts.gloveLeft),
+                gloveRight = Select(combination[2], SelectedOutfit1.parts.gloveRight, SelectedOutfit2.parts.gloveRight),
+                pants = Select(combination[3], SelectedOutfit1.parts.pants, SelectedOutfit2.parts.pants),
+                shoeLeft = Select(combination[4], SelectedOutfit1.parts.shoeLeft, SelectedOutfit2.parts.shoeLeft),
+                shoeRight = Select(combination[4], SelectedOutfit1.parts.shoeRight, SelectedOutfit2.parts.shoeRight),
                 trackLimbPosition = true,
                 adjustmentRules = adjustmentRules ?? Array.Empty<DDDDDWardrobeAdjustmentRule>(),
             };
@@ -118,12 +206,13 @@ namespace DDDDD.Wardrobe
 
         public DDDDDWardrobeAdjustmentRule[] ResolveAdjustmentRules(string combination, bool forPreview)
         {
-            if (adjustmentTable == null)
+            DDDDDWardrobeAdjustmentTable table = SelectedAdjustmentTable;
+            if (table == null)
             {
                 LastResolvedAdjustmentSummary = "未配置搭配修正规则";
                 return Array.Empty<DDDDDWardrobeAdjustmentRule>();
             }
-            DDDDDWardrobeAdjustmentRule[] rules = adjustmentTable.Resolve(combination, forPreview);
+            DDDDDWardrobeAdjustmentRule[] rules = table.Resolve(combination, forPreview);
             LastResolvedAdjustmentSummary = rules.Length == 0
                 ? $"{combination} 无启用的搭配修正"
                 : $"{combination} 匹配规则：{string.Join(", ", rules.Select(rule => rule.ruleId))}";
@@ -185,7 +274,7 @@ namespace DDDDD.Wardrobe
             }
 
             Transform parent = outputParent == null ? transform : outputParent;
-            next.name = "当前DDDDD换装角色_" + combination;
+            next.name = "当前DDDDD换装角色_" + SelectedGenderName + "_" + combination;
             next.transform.SetParent(parent, false);
             next.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             next.transform.localScale = Vector3.one;
@@ -199,6 +288,7 @@ namespace DDDDD.Wardrobe
             movement?.RefreshAnimator(currentCharacter);
 
             CurrentCombination = combination;
+            AppliedGender = selectedGender;
             LastReport = report;
             Status = report == null ? "已应用 " + combination : report.ToString();
             CharacterReplaced?.Invoke(currentCharacter);
@@ -215,8 +305,10 @@ namespace DDDDD.Wardrobe
             try
             {
                 ValidateCombination(combination);
-                ValidateOutfit(outfit1);
-                ValidateOutfit(outfit2);
+                if (!IsGenderReady(selectedGender, out string reason))
+                    throw new InvalidOperationException(reason);
+                ValidateOutfit(SelectedOutfit1);
+                ValidateOutfit(SelectedOutfit2);
             }
             catch (Exception exception) { error = exception; }
             if (error != null)
@@ -227,7 +319,7 @@ namespace DDDDD.Wardrobe
                 yield break;
             }
 
-            string cacheKey = BuildCacheKey(combination, rules);
+            string cacheKey = BuildCacheKey(selectedGender, combination, rules);
             if (cache.TryGetValue(cacheKey, out CacheEntry cached) && cached.template != null)
             {
                 Touch(cached);
@@ -246,8 +338,8 @@ namespace DDDDD.Wardrobe
             IEnumerator assembler = null;
             try
             {
-                assembler = DDDDDSevenPartAssembler.BuildOverFrames(subjectSkeletonPrefab,
-                    Resolve(combination, rules), animatorController, combination,
+                assembler = DDDDDSevenPartAssembler.BuildOverFrames(SelectedSkeleton,
+                    Resolve(combination, rules), SelectedAnimatorController, combination,
                     (value, valueReport) => { built = value; report = valueReport; });
             }
             catch (Exception exception) { error = exception; }
@@ -401,7 +493,7 @@ namespace DDDDD.Wardrobe
             cacheRoot = node.transform;
         }
 
-        static string BuildCacheKey(string combination,
+        static string BuildCacheKey(DDDDDCharacterGender gender, string combination,
             IEnumerable<DDDDDWardrobeAdjustmentRule> rules)
         {
             string adjustmentKey = string.Join(";", (rules ??
@@ -412,11 +504,43 @@ namespace DDDDD.Wardrobe
                                 $"{rule.radialInsetMillimeters:F4}:" +
                                 $"{rule.axialOffsetMillimeters:F4}:" +
                                 $"{rule.transitionRings}"));
-            return combination + "|" + adjustmentKey;
+            return gender + "|" + combination + "|" + adjustmentKey;
         }
 
-        DDDDDSevenPartOutfitSet SelectSet(char style) => style == '1' ? outfit1 : outfit2;
+        DDDDDSevenPartOutfitSet SelectSet(char style) =>
+            style == '1' ? SelectedOutfit1 : SelectedOutfit2;
         static GameObject Select(char style, GameObject first, GameObject second) => style == '1' ? first : second;
+
+        bool IsGenderReady(DDDDDCharacterGender gender, out string reason)
+        {
+            if (gender == DDDDDCharacterGender.Female)
+            {
+                if (femaleProfile == null || !femaleProfile.IsReady)
+                {
+                    reason = "女性模板资源尚未完整导入。";
+                    return false;
+                }
+                reason = null;
+                return true;
+            }
+            try
+            {
+                if (subjectSkeletonPrefab == null)
+                    throw new InvalidOperationException("男性初始骨架未配置。");
+                ValidateOutfit(outfit1);
+                ValidateOutfit(outfit2);
+                reason = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                reason = exception.Message;
+                return false;
+            }
+        }
+
+        static string GenderName(DDDDDCharacterGender gender) =>
+            gender == DDDDDCharacterGender.Female ? "女性" : "男性";
 
         static void ValidateOutfit(DDDDDSevenPartOutfitSet outfit)
         {
