@@ -1,5 +1,5 @@
-RuleId,Enabled,FirstSlot,FirstOutfit,SecondSlot,SecondOutfit,Action,RadialInsetMm,AxialOffsetMm,TransitionRings,ApplyInPreview,ApplyOnFinal,Priority,Note
-WAIST_T1_P1,false,Top,1,Pants,1,None,0,0,0,true,true,10,初始上衣搭配初始裤子；不调整
-WAIST_T1_P2,true,Top,1,Pants,2,RadialInset,10,0,2,true,true,100,初始上衣搭配久经沙场裤子；裤腰径向内收10毫米；包含碎片网格与腰带配饰；预览和正式应用均启用
-WAIST_T2_P1,false,Top,2,Pants,1,None,0,0,0,true,true,10,久经沙场上衣搭配初始裤子；暂不调整
-WAIST_T2_P2,false,Top,2,Pants,2,None,0,0,0,true,true,10,久经沙场完整上下装；暂不调整
+Gender,RuleId,Enabled,FirstSlot,FirstOutfit,SecondSlot,SecondOutfit,Action,RadialInsetMm,AxialOffsetMm,TransitionRings,ApplyInPreview,ApplyOnFinal,Priority,Note
+Male,WAIST_T1_P1,false,Top,1,Pants,1,None,0,0,0,true,true,10,男性初始上衣搭配初始裤子；不调整
+Male,WAIST_T1_P2,true,Top,1,Pants,2,RadialInset,10,0,2,true,true,100,男性初始上衣搭配久经沙场裤子；裤腰径向内收10毫米；包含碎片网格与腰带配饰；预览和正式应用均启用
+Male,WAIST_T2_P1,false,Top,2,Pants,1,None,0,0,0,true,true,10,男性久经沙场上衣搭配初始裤子；暂不调整
+Male,WAIST_T2_P2,false,Top,2,Pants,2,None,0,0,0,true,true,10,男性久经沙场完整上下装；暂不调整

@@ -11,21 +11,25 @@ namespace DDDDD.Wardrobe.Editor
 {
     public static class DDDDDWardrobeAdjustmentCsvImporter
     {
-        const string DefaultAssetPath = "Assets/DDDDD/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
+        const string MaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
+        const string FemaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_Female_WardrobeAdjustmentTable.asset";
 
         [MenuItem("Tools/DDDDD/导入服装搭配修正 CSV")]
         public static void ImportFromMenu()
         {
             string csvPath = EditorUtility.OpenFilePanel("选择 DDDDD 搭配修正 CSV", "", "csv");
             if (string.IsNullOrEmpty(csvPath)) return;
-            Import(csvPath, DefaultAssetPath);
+            Import(csvPath, null);
         }
 
         public static void ImportDefaultForBatch()
         {
-            string csvPath = Path.GetFullPath(
+            string maleCsvPath = Path.GetFullPath(
                 "Assets/DDDDD/Compatibility/DDDDD_服装搭配修正表_v1.csv");
-            Import(csvPath, DefaultAssetPath);
+            string femaleCsvPath = Path.GetFullPath(
+                "Assets/DDDDD/Compatibility/DDDDD_女性服装搭配修正表_v1.csv");
+            Import(maleCsvPath, MaleAssetPath);
+            Import(femaleCsvPath, FemaleAssetPath);
         }
 
         public static DDDDDWardrobeAdjustmentTable Import(string csvPath, string assetPath)
@@ -39,7 +43,7 @@ namespace DDDDD.Wardrobe.Editor
                 .ToDictionary(value => value.name, value => value.index, StringComparer.OrdinalIgnoreCase);
             string[] required =
             {
-                "RuleId", "Enabled", "FirstSlot", "FirstOutfit", "SecondSlot", "SecondOutfit",
+                "Gender", "RuleId", "Enabled", "FirstSlot", "FirstOutfit", "SecondSlot", "SecondOutfit",
                 "Action", "RadialInsetMm", "AxialOffsetMm", "TransitionRings",
                 "ApplyInPreview", "ApplyOnFinal", "Priority", "Note",
             };
@@ -47,11 +51,17 @@ namespace DDDDD.Wardrobe.Editor
                 if (!columns.ContainsKey(name)) throw new InvalidDataException("CSV 缺少列：" + name);
 
             var imported = new List<DDDDDWardrobeAdjustmentRule>();
+            DDDDDCharacterGender? importedGender = null;
             for (int rowIndex = 1; rowIndex < rows.Count; rowIndex++)
             {
                 string[] row = rows[rowIndex];
                 if (row.All(string.IsNullOrWhiteSpace)) continue;
                 string Get(string name) => columns[name] < row.Length ? row[columns[name]].Trim() : "";
+                DDDDDCharacterGender rowGender =
+                    ParseEnum<DDDDDCharacterGender>(Get("Gender"), rowIndex + 1);
+                if (importedGender.HasValue && importedGender.Value != rowGender)
+                    throw new InvalidDataException("单个 CSV 只能包含一种性别的规则。");
+                importedGender = rowGender;
                 imported.Add(new DDDDDWardrobeAdjustmentRule
                 {
                     ruleId = Get("RuleId"),
@@ -71,6 +81,12 @@ namespace DDDDD.Wardrobe.Editor
                 });
             }
 
+            if (!importedGender.HasValue)
+                throw new InvalidDataException("搭配修正 CSV 没有可导入的数据行。");
+            if (string.IsNullOrWhiteSpace(assetPath))
+                assetPath = importedGender.Value == DDDDDCharacterGender.Female
+                    ? FemaleAssetPath : MaleAssetPath;
+
             string directory = Path.GetDirectoryName(assetPath)?.Replace('\\', '/');
             EnsureAssetFolders(directory);
             DDDDDWardrobeAdjustmentTable table =
@@ -80,11 +96,12 @@ namespace DDDDD.Wardrobe.Editor
                 table = ScriptableObject.CreateInstance<DDDDDWardrobeAdjustmentTable>();
                 AssetDatabase.CreateAsset(table, assetPath);
             }
-            table.ReplaceImportedRules("1.0", imported);
+            table.ReplaceImportedRules("2.0", importedGender.Value, imported);
             EditorUtility.SetDirty(table);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"DDDDD_ADJUSTMENT_TABLE_IMPORTED rules={imported.Count} asset={assetPath}");
+            Debug.Log($"DDDDD_ADJUSTMENT_TABLE_IMPORTED gender={importedGender.Value} " +
+                      $"rules={imported.Count} asset={assetPath}");
             return table;
         }
 

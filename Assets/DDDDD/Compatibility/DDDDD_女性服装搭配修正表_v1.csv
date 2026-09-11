@@ -1,0 +1,5 @@
+Gender,RuleId,Enabled,FirstSlot,FirstOutfit,SecondSlot,SecondOutfit,Action,RadialInsetMm,AxialOffsetMm,TransitionRings,ApplyInPreview,ApplyOnFinal,Priority,Note
+Female,WAIST_T1_P1,false,Top,1,Pants,1,None,0,0,0,true,true,10,女性服装1上衣搭配服装1裤子；默认不调整
+Female,WAIST_T1_P2,false,Top,1,Pants,2,None,0,0,0,true,true,10,女性服装1上衣搭配服装2裤子；待组合测试
+Female,WAIST_T2_P1,false,Top,2,Pants,1,None,0,0,0,true,true,10,女性服装2上衣搭配服装1裤子；待组合测试
+Female,WAIST_T2_P2,false,Top,2,Pants,2,None,0,0,0,true,true,10,女性服装2上衣搭配服装2裤子；默认不调整

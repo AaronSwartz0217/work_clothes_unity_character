@@ -61,11 +61,13 @@ namespace DDDDD.Wardrobe
         menuName = "DDDDD Wardrobe/Adjustment Table")]
     public sealed class DDDDDWardrobeAdjustmentTable : ScriptableObject
     {
-        [SerializeField] string version = "1.0";
+        [SerializeField] string version = "2.0";
+        [SerializeField] DDDDDCharacterGender gender = DDDDDCharacterGender.Male;
         [SerializeField] List<DDDDDWardrobeAdjustmentRule> rules =
             new List<DDDDDWardrobeAdjustmentRule>();
 
         public string Version => version;
+        public DDDDDCharacterGender Gender => gender;
         public IReadOnlyList<DDDDDWardrobeAdjustmentRule> Rules => rules;
 
         public DDDDDWardrobeAdjustmentRule[] Resolve(string combination, bool forPreview)
@@ -87,10 +89,11 @@ namespace DDDDD.Wardrobe
             return rule != null;
         }
 
-        public void ReplaceImportedRules(string importedVersion,
+        public void ReplaceImportedRules(string importedVersion, DDDDDCharacterGender importedGender,
             IEnumerable<DDDDDWardrobeAdjustmentRule> importedRules)
         {
             version = string.IsNullOrWhiteSpace(importedVersion) ? "1.0" : importedVersion.Trim();
+            gender = importedGender;
             rules = importedRules?.Where(rule => rule != null).ToList() ??
                     new List<DDDDDWardrobeAdjustmentRule>();
         }

@@ -54,6 +54,9 @@ def inspect_file(path, style, slot, errors):
         fail(errors, name, f"expected one armature, got {len(armatures)}")
     obj = meshes[0]
     mesh = obj.data
+    materials = [slot.material.name for slot in obj.material_slots if slot.material]
+    if not materials:
+        fail(errors, name, "no material slot survived FBX export")
     modifiers = [modifier for modifier in obj.modifiers
                  if modifier.type == "ARMATURE" and modifier.object]
     if len(modifiers) != 1:
@@ -115,6 +118,7 @@ def inspect_file(path, style, slot, errors):
         "vertices": len(mesh.vertices),
         "polygons": len(mesh.polygons),
         "bones": len(armature.data.bones) if armature else 0,
+        "materials": materials,
         "uv_layers": [value.name for value in mesh.uv_layers],
         "roles": {str(role): len(ids) for role, ids in sorted(roles.items())},
         "unweighted_vertices": unweighted,
@@ -124,10 +128,32 @@ def inspect_file(path, style, slot, errors):
 
 
 def main():
+    global EXPECTED, STYLES
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if len(args) != 2:
-        raise RuntimeError("usage: blender -b --python validate_ddddd_fbx_exports.py -- SOURCE_DIR REPORT.json")
-    source_dir, report_path = args
+    if len(args) not in (2, 3):
+        raise RuntimeError(
+            "usage: blender -b --python validate_ddddd_fbx_exports.py -- SOURCE_DIR REPORT.json [CONFIG.json]")
+    source_dir, report_path = args[:2]
+    if len(args) == 3:
+        with open(args[2], "r", encoding="utf-8") as stream:
+            config = json.load(stream)
+        counts = config.get("target_counts", {})
+        neck = int(counts.get("head_top", 24))
+        waist = int(counts.get("top_pants", 72))
+        wrist_l = int(counts.get("top_left_arm", counts.get("wrist", 64)))
+        wrist_r = int(counts.get("top_right_arm", counts.get("wrist", 64)))
+        ankle_l = int(counts.get("pants_left_foot", counts.get("ankle", 64)))
+        ankle_r = int(counts.get("pants_right_foot", counts.get("ankle", 64)))
+        EXPECTED = {
+            "H": {1: neck},
+            "T": {2: neck, 3: waist, 5: wrist_l, 7: wrist_r},
+            "GL": {6: wrist_l},
+            "GR": {8: wrist_r},
+            "P": {4: waist, 9: ankle_l, 11: ankle_r},
+            "SL": {10: ankle_l},
+            "SR": {12: ankle_r},
+        }
+        STYLES = tuple(item["label"] for item in config["characters"])
     errors = []
     rows = []
     referenced = set()

@@ -30,7 +30,9 @@ namespace DDDDD.Wardrobe
         public RuntimeAnimatorController animatorController;
         public DDDDDWardrobeAdjustmentTable adjustmentTable;
 
-        public bool IsReady => subjectSkeletonPrefab != null && IsComplete(outfit1);
+        public bool IsReady => subjectSkeletonPrefab != null && IsComplete(outfit1) &&
+                               adjustmentTable != null &&
+                               adjustmentTable.Gender == DDDDDCharacterGender.Female;
         public bool HasAlternativeOutfit => IsComplete(outfit2);
 
         static bool IsComplete(DDDDDSevenPartOutfitSet outfit)
@@ -94,6 +96,9 @@ namespace DDDDD.Wardrobe
             ? "服装2（初始占位）"
             : SelectedOutfit2?.displayName ?? "服装2";
         public DDDDDWardrobeAdjustmentTable AdjustmentTable => SelectedAdjustmentTable;
+        public string AdjustmentTableName => SelectedAdjustmentTable == null
+            ? "未配置"
+            : GenderName(SelectedAdjustmentTable.Gender) + " / v" + SelectedAdjustmentTable.Version;
         public string LastResolvedAdjustmentSummary { get; private set; } = "未配置搭配修正规则";
         public event Action<GameObject> CharacterReplaced;
 
@@ -115,6 +120,8 @@ namespace DDDDD.Wardrobe
             ValidateCombination(combination);
             DDDDDWardrobeAdjustmentTable table = SelectedAdjustmentTable;
             if (table == null) return combination + "：未配置尺寸表";
+            if (table.Gender != selectedGender)
+                return combination + "：尺寸表性别不匹配（已阻止使用）";
             DDDDDWardrobeAdjustmentRule[] active = table.Resolve(combination, forPreview)
                 .Where(rule => rule != null && rule.action != DDDDDWardrobeAdjustmentAction.None)
                 .ToArray();
@@ -212,6 +219,9 @@ namespace DDDDD.Wardrobe
                 LastResolvedAdjustmentSummary = "未配置搭配修正规则";
                 return Array.Empty<DDDDDWardrobeAdjustmentRule>();
             }
+            if (table.Gender != selectedGender)
+                throw new InvalidOperationException($"{SelectedGenderName}主角不能使用" +
+                    $"{GenderName(table.Gender)}尺寸表（{table.name}）。");
             DDDDDWardrobeAdjustmentRule[] rules = table.Resolve(combination, forPreview);
             LastResolvedAdjustmentSummary = rules.Length == 0
                 ? $"{combination} 无启用的搭配修正"
@@ -517,7 +527,7 @@ namespace DDDDD.Wardrobe
             {
                 if (femaleProfile == null || !femaleProfile.IsReady)
                 {
-                    reason = "女性模板资源尚未完整导入。";
+                    reason = "女性模板、七部件或女性尺寸表尚未完整配置。";
                     return false;
                 }
                 reason = null;
@@ -529,6 +539,10 @@ namespace DDDDD.Wardrobe
                     throw new InvalidOperationException("男性初始骨架未配置。");
                 ValidateOutfit(outfit1);
                 ValidateOutfit(outfit2);
+                if (adjustmentTable == null)
+                    throw new InvalidOperationException("男性尺寸表未配置。");
+                if (adjustmentTable.Gender != DDDDDCharacterGender.Male)
+                    throw new InvalidOperationException("男性模板错误引用了女性尺寸表。");
                 reason = null;
                 return true;
             }

@@ -33,9 +33,9 @@ Blender 3.6 插件。它只负责：
 
 ## DDDDD 工具
 
-`tools/build_ddddd_seven_parts.py`：把完整无绑定模型的人工顶点组按同拓扑顶点索引迁移到完整蒙皮模型，补点、分件并导出 14 个 FBX。
+`tools/build_ddddd_seven_parts.py`：把完整无绑定模型的人工顶点组按同拓扑顶点索引迁移到完整蒙皮模型，补点、分件并导出 FBX。无配置运行时继续使用男性旧路径与 Neck24、Waist72、Wrist64、Ankle64；通过 Blender `--` 后传入 JSON 配置时，可分别指定对象、默认顶点组名称、输出目录、闭环选择策略和该性别独立的六项目标点数。
 
-`tools/validate_ddddd_blend.py`：检查 14 个部件的 Armature、骨骼权重、有限顶点坐标、UV2 Role/ID 和闭合边界。
+`tools/validate_ddddd_blend.py`：检查部件的 Armature、骨骼权重、有限顶点坐标、UV2 Role/ID 和闭合边界；可使用同一 JSON 配置验证男性或女性各自的接缝标准。
 
 `tools/analyze_ddddd_seams.py`：计算两套服装各六组接缝的中心距离、直接 ID 误差和最佳循环重映射误差。
 
@@ -43,4 +43,4 @@ Blender 3.6 插件。它只负责：
 
 `tools/summarize_ddddd_32_combinations.py`：根据统一骨架后的 24 种配对生成全部 32 套逻辑搭配的离线接缝风险表；优先使用 Unity 阈值判断后实际选中的映射，而非无条件使用理论最佳循环。
 
-`tools/validate_ddddd_fbx_exports.py`：用 Blender 3.6 重新导入 Unity 实际引用的 14 个 FBX，检查网格/骨架数量、对象缩放、双 UV、Role/ID、骨骼权重与有限坐标；目录内其他 FBX 只列为未引用提示。
+`tools/validate_ddddd_fbx_exports.py`：用 Blender 3.6 重新导入实际导出的 FBX，检查网格/骨架数量、对象缩放、双 UV、Role/ID、骨骼权重、材质与有限坐标；支持从同一 JSON 配置读取服装标签和独立目标点数。

@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 1.0
+  version: 2.0
+  gender: 0
   rules:
   - ruleId: WAIST_T1_P1
     enabled: 0

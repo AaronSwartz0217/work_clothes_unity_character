@@ -69,7 +69,10 @@ namespace DDDDD.Wardrobe
                 SelectGender(DDDDDCharacterGender.Female);
             GUILayout.EndHorizontal();
             if (processor != null)
+            {
                 GUILayout.Label(processor.DescribeGenderAvailability(selectedGender));
+                GUILayout.Label("当前尺寸表：" + processor.AdjustmentTableName);
+            }
             GUILayout.Label("组合顺序：头部－上衣－手套－裤子－鞋子");
             GUILayout.Label("当前选择：" + Combination);
             GUILayout.Label("正式角色：" + (processor == null

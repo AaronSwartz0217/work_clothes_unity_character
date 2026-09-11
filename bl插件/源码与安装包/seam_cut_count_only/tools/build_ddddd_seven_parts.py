@@ -3,6 +3,7 @@ import bmesh
 import heapq
 import importlib.util
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -46,6 +47,53 @@ TRANSFER_SPECS = (
     (PANTS_LEFT_FOOT, "DDDDD_ANKLE_L", 9, 64),
     (PANTS_RIGHT_FOOT, "DDDDD_ANKLE_R", 11, 64),
 )
+
+
+def load_external_config():
+    """Optional Blender CLI configuration after ``-- <config.json>``.
+
+    With no configuration the historical male DDDDD paths and object names above
+    remain unchanged.  A configured run can point at another same-topology pair
+    and map arbitrary/manual vertex-group names onto the six semantic seams.
+    """
+    if "--" not in sys.argv:
+        return {}
+    arguments = sys.argv[sys.argv.index("--") + 1:]
+    if not arguments:
+        return {}
+    path = Path(arguments[0])
+    if not path.is_file():
+        raise RuntimeError(f"DDDDD config does not exist: {path}")
+    with path.open("r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+EXTERNAL_CONFIG = load_external_config()
+if EXTERNAL_CONFIG:
+    UNITY_OUT = Path(EXTERNAL_CONFIG["fbx_output"])
+    WORK_OUT = Path(EXTERNAL_CONFIG["work_output"])
+    OUTPUT_BLEND = Path(EXTERNAL_CONFIG["output_blend"])
+    REPORT = Path(EXTERNAL_CONFIG["report"])
+    CHARACTERS = tuple(EXTERNAL_CONFIG["characters"])
+    source_groups = EXTERNAL_CONFIG.get("source_groups", {})
+    target_counts = EXTERNAL_CONFIG.get("target_counts", {})
+    TRANSFER_SPECS = (
+        (source_groups.get("head_top", HEAD_TOP), "DDDDD_NECK", 1,
+         int(target_counts.get("head_top", 24))),
+        (source_groups.get("top_pants", TOP_PANTS), "DDDDD_WAIST", 3,
+         int(target_counts.get("top_pants", 72))),
+        (source_groups.get("top_left_arm", TOP_LEFT_ARM), "DDDDD_WRIST_L", 5,
+         int(target_counts.get("top_left_arm", target_counts.get("wrist", 64)))),
+        (source_groups.get("top_right_arm", TOP_RIGHT_ARM), "DDDDD_WRIST_R", 7,
+         int(target_counts.get("top_right_arm", target_counts.get("wrist", 64)))),
+        (source_groups.get("pants_left_foot", PANTS_LEFT_FOOT), "DDDDD_ANKLE_L", 9,
+         int(target_counts.get("pants_left_foot", target_counts.get("ankle", 64)))),
+        (source_groups.get("pants_right_foot", PANTS_RIGHT_FOOT), "DDDDD_ANKLE_R", 11,
+         int(target_counts.get("pants_right_foot", target_counts.get("ankle", 64)))),
+    )
+
+TARGET_COUNT_BY_GROUP = {work_group: target_count
+                         for _, work_group, _, target_count in TRANSFER_SPECS}
 
 
 def group_members(obj, name, threshold=0.5):
@@ -182,6 +230,29 @@ def source_indices(source, group_name):
         promoted_selection = bool(indices)
     if not indices:
         raise RuntimeError(f"{source.name}: source group {group_name} is empty")
+    policy = EXTERNAL_CONFIG.get("source_group_component_policy", {}).get(group_name)
+    if policy:
+        components = []
+        for component, adjacency in induced_components(source, indices):
+            if len(component) >= 3 and all(len(adjacency[index]) == 2 for index in component):
+                points = [source.matrix_world @ source.data.vertices[index].co for index in component]
+                center = sum(points[1:], points[0].copy()) / len(points)
+                components.append((component, center))
+        if not components:
+            raise RuntimeError(f"{source.name}: source group {group_name} has no closed component")
+        if policy == "highest_world_z":
+            indices = list(max(components, key=lambda item: item[1].z)[0])
+        elif policy == "lowest_world_z":
+            indices = list(min(components, key=lambda item: item[1].z)[0])
+        elif policy == "largest":
+            indices = list(max(components, key=lambda item: len(item[0]))[0])
+        elif policy == "single":
+            if len(components) != 1:
+                raise RuntimeError(
+                    f"{source.name}: source group {group_name} has {len(components)} closed components")
+            indices = list(components[0][0])
+        else:
+            raise RuntimeError(f"Unknown component policy {policy!r} for {group_name}")
     return indices, promoted_selection
 
 
@@ -582,6 +653,12 @@ for character in CHARACTERS:
     work.name = f"DDDDD_WORK_{label}_\u5b8c\u6574\u7ed1\u9aa8_\u4e03\u4ef6"
     bound.users_collection[0].objects.link(work)
     work.hide_set(False)
+    if EXTERNAL_CONFIG.get("copy_materials_from_source", False):
+        work.data.materials.clear()
+        for material in source.data.materials:
+            work.data.materials.append(material)
+        for polygon_index, polygon in enumerate(work.data.polygons):
+            polygon.material_index = source.data.polygons[polygon_index].material_index
 
     transfers = []
     for source_group, work_group, role, target_count in TRANSFER_SPECS:
@@ -618,18 +695,18 @@ for character in CHARACTERS:
     }
 
     recovery_checks = {
-        "H_neck": ensure_part_cycle(objects["H"], "DDDDD_NECK", 1, 24, centers["DDDDD_NECK"]),
-        "T_neck": ensure_part_cycle(objects["T"], "DDDDD_NECK", 1, 24, centers["DDDDD_NECK"]),
-        "T_waist": ensure_part_cycle(objects["T"], "DDDDD_WAIST", 3, 72, centers["DDDDD_WAIST"]),
-        "P_waist": ensure_part_cycle(objects["P"], "DDDDD_WAIST", 3, 72, centers["DDDDD_WAIST"]),
-        "T_wrist_l": ensure_part_cycle(objects["T"], "DDDDD_WRIST_L", 5, 64, centers["DDDDD_WRIST_L"]),
-        "GL_wrist_l": ensure_part_cycle(objects["GL"], "DDDDD_WRIST_L", 5, 64, centers["DDDDD_WRIST_L"]),
-        "T_wrist_r": ensure_part_cycle(objects["T"], "DDDDD_WRIST_R", 7, 64, centers["DDDDD_WRIST_R"]),
-        "GR_wrist_r": ensure_part_cycle(objects["GR"], "DDDDD_WRIST_R", 7, 64, centers["DDDDD_WRIST_R"]),
-        "P_ankle_l": ensure_part_cycle(objects["P"], "DDDDD_ANKLE_L", 9, 64, centers["DDDDD_ANKLE_L"]),
-        "SL_ankle_l": ensure_part_cycle(objects["SL"], "DDDDD_ANKLE_L", 9, 64, centers["DDDDD_ANKLE_L"]),
-        "P_ankle_r": ensure_part_cycle(objects["P"], "DDDDD_ANKLE_R", 11, 64, centers["DDDDD_ANKLE_R"]),
-        "SR_ankle_r": ensure_part_cycle(objects["SR"], "DDDDD_ANKLE_R", 11, 64, centers["DDDDD_ANKLE_R"]),
+        "H_neck": ensure_part_cycle(objects["H"], "DDDDD_NECK", 1, TARGET_COUNT_BY_GROUP["DDDDD_NECK"], centers["DDDDD_NECK"]),
+        "T_neck": ensure_part_cycle(objects["T"], "DDDDD_NECK", 1, TARGET_COUNT_BY_GROUP["DDDDD_NECK"], centers["DDDDD_NECK"]),
+        "T_waist": ensure_part_cycle(objects["T"], "DDDDD_WAIST", 3, TARGET_COUNT_BY_GROUP["DDDDD_WAIST"], centers["DDDDD_WAIST"]),
+        "P_waist": ensure_part_cycle(objects["P"], "DDDDD_WAIST", 3, TARGET_COUNT_BY_GROUP["DDDDD_WAIST"], centers["DDDDD_WAIST"]),
+        "T_wrist_l": ensure_part_cycle(objects["T"], "DDDDD_WRIST_L", 5, TARGET_COUNT_BY_GROUP["DDDDD_WRIST_L"], centers["DDDDD_WRIST_L"]),
+        "GL_wrist_l": ensure_part_cycle(objects["GL"], "DDDDD_WRIST_L", 5, TARGET_COUNT_BY_GROUP["DDDDD_WRIST_L"], centers["DDDDD_WRIST_L"]),
+        "T_wrist_r": ensure_part_cycle(objects["T"], "DDDDD_WRIST_R", 7, TARGET_COUNT_BY_GROUP["DDDDD_WRIST_R"], centers["DDDDD_WRIST_R"]),
+        "GR_wrist_r": ensure_part_cycle(objects["GR"], "DDDDD_WRIST_R", 7, TARGET_COUNT_BY_GROUP["DDDDD_WRIST_R"], centers["DDDDD_WRIST_R"]),
+        "P_ankle_l": ensure_part_cycle(objects["P"], "DDDDD_ANKLE_L", 9, TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_L"], centers["DDDDD_ANKLE_L"]),
+        "SL_ankle_l": ensure_part_cycle(objects["SL"], "DDDDD_ANKLE_L", 9, TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_L"], centers["DDDDD_ANKLE_L"]),
+        "P_ankle_r": ensure_part_cycle(objects["P"], "DDDDD_ANKLE_R", 11, TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_R"], centers["DDDDD_ANKLE_R"]),
+        "SR_ankle_r": ensure_part_cycle(objects["SR"], "DDDDD_ANKLE_R", 11, TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_R"], centers["DDDDD_ANKLE_R"]),
     }
 
     rename_role(objects["H"], "DDDDD_NECK", 1, "\u4e0a\u4e2d_\u4e0a", 1)
@@ -646,15 +723,18 @@ for character in CHARACTERS:
     rename_role(objects["SR"], "DDDDD_ANKLE_R", 11, "\u811a\u8e1d\u53f3_\u978b\u5b50", 12)
 
     role_specs = {
-        "H": ((1, "\u4e0a\u4e2d_\u4e0a", 24),),
-        "T": ((2, "\u4e0a\u4e2d_\u4e2d", 24), (3, "\u4e2d\u4e0b_\u4e2d", 72),
-              (5, "\u624b\u5de6_\u4e0a\u8863", 64), (7, "\u624b\u53f3_\u4e0a\u8863", 64)),
-        "P": ((4, "\u4e2d\u4e0b_\u4e0b", 72), (9, "\u811a\u8e1d\u5de6_\u88e4\u5b50", 64),
-              (11, "\u811a\u8e1d\u53f3_\u88e4\u5b50", 64)),
-        "GL": ((6, "\u624b\u5de6_\u624b", 64),),
-        "GR": ((8, "\u624b\u53f3_\u624b", 64),),
-        "SL": ((10, "\u811a\u8e1d\u5de6_\u978b\u5b50", 64),),
-        "SR": ((12, "\u811a\u8e1d\u53f3_\u978b\u5b50", 64),),
+        "H": ((1, "\u4e0a\u4e2d_\u4e0a", TARGET_COUNT_BY_GROUP["DDDDD_NECK"]),),
+        "T": ((2, "\u4e0a\u4e2d_\u4e2d", TARGET_COUNT_BY_GROUP["DDDDD_NECK"]),
+              (3, "\u4e2d\u4e0b_\u4e2d", TARGET_COUNT_BY_GROUP["DDDDD_WAIST"]),
+              (5, "\u624b\u5de6_\u4e0a\u8863", TARGET_COUNT_BY_GROUP["DDDDD_WRIST_L"]),
+              (7, "\u624b\u53f3_\u4e0a\u8863", TARGET_COUNT_BY_GROUP["DDDDD_WRIST_R"])),
+        "P": ((4, "\u4e2d\u4e0b_\u4e0b", TARGET_COUNT_BY_GROUP["DDDDD_WAIST"]),
+              (9, "\u811a\u8e1d\u5de6_\u88e4\u5b50", TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_L"]),
+              (11, "\u811a\u8e1d\u53f3_\u88e4\u5b50", TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_R"])),
+        "GL": ((6, "\u624b\u5de6_\u624b", TARGET_COUNT_BY_GROUP["DDDDD_WRIST_L"]),),
+        "GR": ((8, "\u624b\u53f3_\u624b", TARGET_COUNT_BY_GROUP["DDDDD_WRIST_R"]),),
+        "SL": ((10, "\u811a\u8e1d\u5de6_\u978b\u5b50", TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_L"]),),
+        "SR": ((12, "\u811a\u8e1d\u53f3_\u978b\u5b50", TARGET_COUNT_BY_GROUP["DDDDD_ANKLE_R"]),),
     }
     suffixes = {
         "H": "\u5934\u90e8",

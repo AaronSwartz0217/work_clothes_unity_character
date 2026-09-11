@@ -123,15 +123,40 @@ def validate_object(obj, slot, errors):
 
 
 def main():
+    global EXPECTED
     report_path = None
+    characters = ("初始", "久经沙场")
+    expected = EXPECTED
     if "--" in sys.argv:
         args = sys.argv[sys.argv.index("--") + 1:]
         if args:
             report_path = args[0]
+        if len(args) > 1:
+            with open(args[1], "r", encoding="utf-8") as stream:
+                config = json.load(stream)
+            counts = config.get("target_counts", {})
+            neck = int(counts.get("head_top", 24))
+            waist = int(counts.get("top_pants", 72))
+            wrist_l = int(counts.get("top_left_arm", counts.get("wrist", 64)))
+            wrist_r = int(counts.get("top_right_arm", counts.get("wrist", 64)))
+            ankle_l = int(counts.get("pants_left_foot", counts.get("ankle", 64)))
+            ankle_r = int(counts.get("pants_right_foot", counts.get("ankle", 64)))
+            expected = {
+                "H": {1: neck},
+                "T": {2: neck, 3: waist, 5: wrist_l, 7: wrist_r},
+                "GL": {6: wrist_l},
+                "GR": {8: wrist_r},
+                "P": {4: waist, 9: ankle_l, 11: ankle_r},
+                "SL": {10: ankle_l},
+                "SR": {12: ankle_r},
+            }
+            characters = tuple(item["label"] for item in config["characters"])
+
+    EXPECTED = expected
 
     errors = []
     results = []
-    for character in ("初始", "久经沙场"):
+    for character in characters:
         for slot in EXPECTED:
             name = f"{character}_{slot}_" 
             matches = [obj for obj in bpy.data.objects if obj.type == "MESH" and obj.name.startswith(name)]
