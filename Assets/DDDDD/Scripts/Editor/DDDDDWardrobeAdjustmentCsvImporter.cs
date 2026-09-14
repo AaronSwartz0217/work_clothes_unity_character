@@ -31,9 +31,9 @@ namespace DDDDD.Wardrobe.Editor
             DDDDDWardrobeAdjustmentTable male = Import(maleCsvPath, MaleAssetPath);
             DDDDDWardrobeAdjustmentTable female = Import(femaleCsvPath, FemaleAssetPath);
             ImportSeamRules(Path.GetFullPath(
-                "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_1.csv"), male);
+                "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_2.csv"), male);
             ImportSeamRules(Path.GetFullPath(
-                "Assets/DDDDD/Compatibility/DDDDD_Female_SeamRules_v2_1.csv"), female);
+                "Assets/DDDDD/Compatibility/DDDDD_Female_SeamRules_v2_2.csv"), female);
         }
 
         [MenuItem("Tools/DDDDD/Import Seam Rules CSV")]
@@ -61,7 +61,7 @@ namespace DDDDD.Wardrobe.Editor
                 "Gender", "RuleId", "Enabled", "Seam", "FirstOutfit", "SecondOutfit",
                 "CorrespondenceMode", "ForcedShift", "ForcedReverse", "MinimumImprovementRatio",
                 "EnableLimbTracking", "MaximumTrackingCorrectionMm", "MaximumTrackingRotationDeg",
-                "MinimumPcaAnisotropy", "TransitionMode", "TransitionRings", "TransitionRadiusMm",
+                "MinimumPcaAnisotropy", "TransitionMode", "MeetingMode", "TransitionRings", "TransitionRadiusMm",
                 "EnableSmoothing", "SmoothingRings", "EnablePlanarize", "PlanarizeLimitMm",
                 "MaximumSnapDistanceMm", "SyncBoundaryWeights", "ApplyInPreview", "ApplyOnFinal",
                 "Priority", "Note",
@@ -102,6 +102,8 @@ namespace DDDDD.Wardrobe.Editor
                     minimumPcaAnisotropy = ParseFloat(Get("MinimumPcaAnisotropy"), rowIndex + 1),
                     transitionMode = ParseEnum<DDDDDSeamTransitionMode>(
                         Get("TransitionMode"), rowIndex + 1),
+                    meetingMode = ParseEnum<DDDDDSeamMeetingMode>(
+                        Get("MeetingMode"), rowIndex + 1),
                     transitionRings = ParseInt(Get("TransitionRings"), rowIndex + 1),
                     transitionRadiusMillimeters = ParseFloat(Get("TransitionRadiusMm"), rowIndex + 1),
                     enableSmoothing = ParseBool(Get("EnableSmoothing")),
@@ -129,7 +131,7 @@ namespace DDDDD.Wardrobe.Editor
             }
             if (table.Gender != importedGender.Value)
                 throw new InvalidDataException("Seam CSV gender does not match the target table.");
-            table.ReplaceImportedSeamRules("2.1", importedGender.Value, imported);
+            table.ReplaceImportedSeamRules("2.2", importedGender.Value, imported);
             EditorUtility.SetDirty(table);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

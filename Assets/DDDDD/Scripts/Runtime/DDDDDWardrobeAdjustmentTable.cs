@@ -47,6 +47,13 @@ namespace DDDDD.Wardrobe
         SpatialRadius,
     }
 
+    public enum DDDDDSeamMeetingMode
+    {
+        FirstPartAnchor,
+        SecondPartAnchor,
+        SymmetricMidpoint,
+    }
+
     [Serializable]
     public sealed class DDDDDSeamConnectionRule
     {
@@ -65,6 +72,7 @@ namespace DDDDD.Wardrobe
         [Range(0f, 180f)] public float maximumTrackingRotationDegrees = 25f;
         [Min(0f)] public float minimumPcaAnisotropy = 0.015f;
         public DDDDDSeamTransitionMode transitionMode = DDDDDSeamTransitionMode.None;
+        public DDDDDSeamMeetingMode meetingMode = DDDDDSeamMeetingMode.FirstPartAnchor;
         [Range(0, 8)] public int transitionRings;
         [Min(0f)] public float transitionRadiusMillimeters;
         public bool enableSmoothing;
@@ -143,7 +151,7 @@ namespace DDDDD.Wardrobe
         menuName = "DDDDD Wardrobe/Adjustment Table")]
     public sealed class DDDDDWardrobeAdjustmentTable : ScriptableObject
     {
-        [SerializeField] string version = "2.1";
+        [SerializeField] string version = "2.2";
         [SerializeField] DDDDDCharacterGender gender = DDDDDCharacterGender.Male;
         [SerializeField] List<DDDDDWardrobeAdjustmentRule> rules =
             new List<DDDDDWardrobeAdjustmentRule>();
@@ -199,7 +207,7 @@ namespace DDDDD.Wardrobe
             DDDDDCharacterGender importedGender,
             IEnumerable<DDDDDSeamConnectionRule> importedRules)
         {
-            version = string.IsNullOrWhiteSpace(importedVersion) ? "2.1" : importedVersion.Trim();
+            version = string.IsNullOrWhiteSpace(importedVersion) ? "2.2" : importedVersion.Trim();
             gender = importedGender;
             seamRules = importedRules?.Where(rule => rule != null).ToList() ??
                         new List<DDDDDSeamConnectionRule>();

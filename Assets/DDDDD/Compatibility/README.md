@@ -9,6 +9,9 @@
 - `DDDDD_Female_WardrobeAdjustmentTable.asset`：女性运行时尺寸表。
 - `DDDDD_Male_SeamRules_v2_1.csv`：男性颈部与左右腕接缝规则导入源。
 - `DDDDD_Female_SeamRules_v2_1.csv`：女性颈部与左右腕接缝规则导入源。
+- `DDDDD_Male_SeamRules_v2_2.csv`：男性 v2.2 接缝规则；男性手腕采用独立的 `20 mm` 过渡标准。
+- `DDDDD_Female_SeamRules_v2_2.csv`：女性 v2.2 接缝规则；女性交叉颈部采用“上衣固定、头部刚体定位、颈根 15 mm 过渡”。
+- `DDDDD_男女服装搭配修正规则_v2_2.xlsx`：人工查看用的 v2.2 男女分表，新增 `MeetingMode` 列。
 
 CSV 的 `Gender` 列必须为 `Male` 或 `Female`，一个 CSV 只允许包含一种性别。Editor 菜单 `Tools/DDDDD/导入服装搭配修正 CSV` 会按该列自动选择目标 `.asset`。批处理入口会同时导入男女两份 CSV。
 
@@ -19,3 +22,11 @@ CSV 的 `Gender` 列必须为 `Male` 或 `Female`，一个 CSV 只允许包含�
 从 v2.1 开始，接缝协议仍由 Unity 基础组装器执行，但参数由同一份男女分表资产中的 `seamRules` 决定。匹配键为性别、接缝类型和相邻服装来源；未配置的腰部与脚踝继续使用兼容回退算法。
 
 接缝规则可设置 `AuthoredIds`、`Adaptive` 或 `Forced` 映射模式。`ForcedShift` 与 `ForcedReverse` 用于已经实测确认的特定服装组合；追踪、过渡、平滑和平面化参数也逐行存储，不再共用一个全局阈值。使用 `Tools/DDDDD/Import Seam Rules CSV` 导入接缝 CSV。
+
+v2.2 新增 `MeetingMode`：
+
+- `FirstPartAnchor`：第一部件固定，第二部件向第一部件闭合。男性手腕与已验证的女性手腕使用此模式。
+- `SecondPartAnchor`：第二部件固定，第一部件向第二部件闭合。女性交叉颈部使用此模式，因此上衣保持不动、头部对齐上衣。
+- `SymmetricMidpoint`：双方在中点闭合。当前男女正式规则未启用，仅保留为后续特殊配对选项。
+
+CSV 匹配键是 `Gender + Seam + FirstOutfit + SecondOutfit`。运行时缓存键包含 `MeetingMode` 以及全部接缝参数，修改某一性别的表不会复用另一性别或旧参数生成的缓存角色。

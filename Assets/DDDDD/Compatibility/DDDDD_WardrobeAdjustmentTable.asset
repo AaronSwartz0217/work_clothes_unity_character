@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.1
+  version: 2.2
   gender: 0
   rules:
   - ruleId: WAIST_T1_P1
@@ -28,7 +28,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 10
-    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u4E0D\u8C03\u6574"
+    note: "\u7537\u6027\u521D\u59CB\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u4E0D\u8C03\u6574"
   - ruleId: WAIST_T1_P2
     enabled: 1
     firstSlot: 1
@@ -42,7 +42,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "\u521D\u59CB\u4E0A\u8863\u642D\u914D\u4E45\u7ECF\u6C99\u573A\u88E4\u5B50\uFF1B\u88E4\u8170\u5F84\u5411\u5185\u653610\u6BEB\u7C73\uFF1B\u5305\u542B\u788E\u7247\u7F51\u683C\u4E0E\u8170\u5E26\u914D\u9970\uFF1B\u9884\u89C8\u548C\u6B63\u5F0F\u5E94\u7528\u5747\u542F\u7528"
+    note: "\u7537\u6027\u521D\u59CB\u4E0A\u8863\u642D\u914D\u4E45\u7ECF\u6C99\u573A\u88E4\u5B50\uFF1B\u88E4\u8170\u5F84\u5411\u5185\u653610\u6BEB\u7C73\uFF1B\u5305\u542B\u788E\u7247\u7F51\u683C\u4E0E\u8170\u5E26\u914D\u9970\uFF1B\u9884\u89C8\u548C\u6B63\u5F0F\u5E94\u7528\u5747\u542F\u7528"
   - ruleId: WAIST_T2_P1
     enabled: 0
     firstSlot: 1
@@ -56,7 +56,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 10
-    note: "\u4E45\u7ECF\u6C99\u573A\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u6682\u4E0D\u8C03\u6574"
+    note: "\u7537\u6027\u4E45\u7ECF\u6C99\u573A\u4E0A\u8863\u642D\u914D\u521D\u59CB\u88E4\u5B50\uFF1B\u6682\u4E0D\u8C03\u6574"
   - ruleId: WAIST_T2_P2
     enabled: 0
     firstSlot: 1
@@ -70,8 +70,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 10
-    note: "\u4E45\u7ECF\u6C99\u573A\u5B8C\u6574\u4E0A\u4E0B\u88C5\uFF1B\u6682\u4E0D\u8C03\u6574"
-
+    note: "\u7537\u6027\u4E45\u7ECF\u6C99\u573A\u5B8C\u6574\u4E0A\u4E0B\u88C5\uFF1B\u6682\u4E0D\u8C03\u6574"
   seamRules:
   - ruleId: SEAM_NECK_H1_T1
     enabled: 1
@@ -87,6 +86,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 0
+    meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 0
     enableSmoothing: 0
@@ -98,7 +98,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male neck: preserve authored IDs."
+    note: Male neck verified baseline; locked
   - ruleId: SEAM_NECK_H1_T2
     enabled: 1
     seam: 0
@@ -113,6 +113,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 1
+    meetingMode: 0
     transitionRings: 3
     transitionRadiusMillimeters: 0
     enableSmoothing: 1
@@ -124,7 +125,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male neck verified mapping; preserve the currently correct head-top result."
+    note: Male neck verified cross mapping; locked
   - ruleId: SEAM_NECK_H2_T1
     enabled: 1
     seam: 0
@@ -139,6 +140,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 1
+    meetingMode: 0
     transitionRings: 3
     transitionRadiusMillimeters: 0
     enableSmoothing: 1
@@ -150,7 +152,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male neck verified mapping; preserve the currently correct head-top result."
+    note: Male neck verified cross mapping; locked
   - ruleId: SEAM_NECK_H2_T2
     enabled: 1
     seam: 0
@@ -165,6 +167,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 1
+    meetingMode: 0
     transitionRings: 3
     transitionRadiusMillimeters: 0
     enableSmoothing: 1
@@ -176,7 +179,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male neck verified mapping for outfit 2."
+    note: Male neck verified outfit 2 mapping; locked
   - ruleId: SEAM_LW_T1_G1
     enabled: 1
     seam: 2
@@ -191,6 +194,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 0
+    meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 0
     enableSmoothing: 0
@@ -202,7 +206,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male left wrist same-outfit baseline."
+    note: Male left wrist same-outfit baseline
   - ruleId: SEAM_LW_T1_G2
     enabled: 1
     seam: 2
@@ -216,11 +220,12 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
-    transitionRings: 4
-    transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 2
+    transitionMode: 2
+    meetingMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 20
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
@@ -228,7 +233,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male left wrist cross-outfit correction; topology transition replaces global wrist settings."
+    note: Male left wrist uses a male-only 20 mm transition after rigid glove tracking
   - ruleId: SEAM_LW_T2_G1
     enabled: 1
     seam: 2
@@ -242,11 +247,12 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
-    transitionRings: 4
-    transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 2
+    transitionMode: 2
+    meetingMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 20
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
@@ -254,7 +260,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male left wrist cross-outfit correction; topology transition replaces global wrist settings."
+    note: Male left wrist uses a male-only 20 mm transition after rigid glove tracking
   - ruleId: SEAM_LW_T2_G2
     enabled: 1
     seam: 2
@@ -269,6 +275,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 0
+    meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 0
     enableSmoothing: 0
@@ -280,7 +287,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male left wrist same-outfit baseline."
+    note: Male left wrist same-outfit baseline
   - ruleId: SEAM_RW_T1_G1
     enabled: 1
     seam: 3
@@ -295,6 +302,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 0
+    meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 0
     enableSmoothing: 0
@@ -306,7 +314,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male right wrist same-outfit baseline."
+    note: Male right wrist same-outfit baseline
   - ruleId: SEAM_RW_T1_G2
     enabled: 1
     seam: 3
@@ -320,11 +328,12 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
-    transitionRings: 4
-    transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 2
+    transitionMode: 2
+    meetingMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 20
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
@@ -332,7 +341,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male right wrist cross-outfit correction."
+    note: Male right wrist uses a male-only 20 mm transition after rigid glove tracking
   - ruleId: SEAM_RW_T2_G1
     enabled: 1
     seam: 3
@@ -346,11 +355,12 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
-    transitionRings: 4
-    transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 2
+    transitionMode: 2
+    meetingMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 20
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
@@ -358,7 +368,7 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male right wrist forced mapping; old global threshold rejected this by 0.5 percent."
+    note: Male right wrist uses a male-only 20 mm transition after rigid glove tracking
   - ruleId: SEAM_RW_T2_G2
     enabled: 1
     seam: 3
@@ -373,6 +383,7 @@ MonoBehaviour:
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
     transitionMode: 0
+    meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 0
     enableSmoothing: 0
@@ -384,4 +395,4 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: "Male right wrist same-outfit baseline."
+    note: Male right wrist same-outfit baseline

@@ -203,6 +203,22 @@ Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity
 
 真实 32 组合报告位于 `Assets/DDDDD/Validation/2026-09-10_DDDDD_32组合测试.tsv`。构建耗时为 `290–457 ms`，平均 `348.56 ms`；全部结果均为一个合并蒙皮、7 个 SubMesh、65 根骨骼和 65 个 BindPose。
 
+## 男女独立接缝规则 v2.2（2026-09-14）
+
+v2.2 不再假设男性与女性可以共享同一套接缝过渡参数。运行时按 `Gender + Seam + FirstOutfit + SecondOutfit` 选择规则，并把闭合策略与全部参数写入组合缓存键。
+
+- 男性正确基准：保留男性四种头部—上衣规则。男性两种交叉手腕使用各自的循环映射，手套刚体追踪后只在腕口 `20 mm` 内过渡，上衣保持不动。
+- 女性正确基准：保留女性四种上衣—手套规则。女性两种交叉颈部均以上衣为固定基准，头部先做受限刚体平移，再在颈根 `15 mm` 内处理位置和蒙皮权重。
+- 新增 `FirstPartAnchor`、`SecondPartAnchor`、`SymmetricMidpoint` 三种接缝闭合策略；正式男女规则分别选择适合自己的基准侧。
+- 法线修复会合并考虑同位置的 UV/材质拆分顶点，避免同一空间点生成不同法线后形成黑色三角片。
+- 预览与正式应用继续共用同一组装入口、同一性别规则表和同一缓存键。
+
+本轮定向视觉与数值检查通过，随后完成男女各 32 种、合计 `64/64 PASS` 的运行时构建回归。详见：
+
+- [阶段十六：男女独立接缝调试 v2.2](Documentation/Reports/DDDDD_七组件五槽位_2026-09-10/阶段十六_男女独立接缝调试_v2.2_2026-09-14.md)
+- [v2.2 定向接缝报告](Assets/DDDDD/Validation/2026-09-14_GenderSeamTargeted_v2_2/gender_seam_targeted_v2_2.tsv)
+- [v2.2 男女 64 组合报告](Assets/DDDDD/Validation/2026-09-14_GenderSeamTargeted_v2_2/gender_full64_v2_2.tsv)
+
 ## 更新与提交管理规则
 
 每次功能更新必须同时修改更新说明，代码与报告在同一次提交中完成。更新报告至少包含：

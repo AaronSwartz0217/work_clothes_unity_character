@@ -549,7 +549,7 @@ namespace DDDDD.Wardrobe
                                 $"{rule.minimumImprovementRatio:F4}:{rule.enableLimbTracking}:" +
                                 $"{rule.maximumTrackingCorrectionMillimeters:F3}:" +
                                 $"{rule.maximumTrackingRotationDegrees:F3}:" +
-                                $"{(int)rule.transitionMode}:{rule.transitionRings}:" +
+                                $"{(int)rule.transitionMode}:{(int)rule.meetingMode}:{rule.transitionRings}:" +
                                 $"{rule.transitionRadiusMillimeters:F3}:" +
                                 $"{rule.enableSmoothing}:{rule.smoothingRings}:" +
                                 $"{rule.enablePlanarize}:{rule.planarizeLimitMillimeters:F3}:" +

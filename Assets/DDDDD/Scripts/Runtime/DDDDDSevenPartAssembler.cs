@@ -127,6 +127,7 @@ namespace DDDDD.Wardrobe
             public readonly float maximumTrackingRotation;
             public readonly float minimumPcaAnisotropy;
             public readonly DDDDDSeamTransitionMode transitionMode;
+            public readonly DDDDDSeamMeetingMode meetingMode;
             public readonly int transitionRings;
             public readonly float transitionRadius;
             public readonly bool smooth;
@@ -159,6 +160,7 @@ namespace DDDDD.Wardrobe
                     ? DDDDDSeamTransitionMode.TopologyRings
                     : wrist || ankle ? DDDDDSeamTransitionMode.SpatialRadius
                     : DDDDDSeamTransitionMode.None);
+                meetingMode = rule?.meetingMode ?? DDDDDSeamMeetingMode.FirstPartAnchor;
                 transitionRings = Mathf.Max(0, rule?.transitionRings ??
                     (neck ? NeckTransitionRings : SeamSmoothingRings));
                 transitionRadius = Mathf.Max(0f,
@@ -1053,21 +1055,44 @@ namespace DDDDD.Wardrobe
             bool requiresBlend = maximumError > 1e-5f || maximumLimbTrackingCorrection > 1e-5f;
             if (requiresBlend && config.transitionMode != DDDDDSeamTransitionMode.None)
             {
-                if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
-                    BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
-                        config.transitionRings);
-                else
-                    BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
-                        config.transitionRadius);
+                if (DeformMovingSide(config))
+                {
+                    if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
+                        BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
+                            config.transitionRings, MeetingRetention(config), BlendTransitionWeights(config));
+                    else
+                        BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
+                            config.transitionRadius, MeetingRetention(config), BlendTransitionWeights(config));
+                }
+                if (DeformAnchorSide(config))
+                {
+                    if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
+                        BlendMovingTransitionTopologyBand(lookup, movingRole, anchorRole, count,
+                            config.transitionRings, AnchorRetention(config), BlendTransitionWeights(config));
+                    else
+                        BlendMovingTransitionBand(lookup, movingRole, anchorRole, count,
+                            config.transitionRadius, AnchorRetention(config), BlendTransitionWeights(config));
+                }
             }
             if (requiresBlend && config.smooth && config.smoothingRings > 0)
-                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, config.smoothingRings);
+            {
+                if (DeformMovingSide(config))
+                    maximumSmoothingDisplacement = SmoothSeamTopologyBand(
+                        lookup, movingRole, count, config.smoothingRings);
+                if (DeformAnchorSide(config))
+                    maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement,
+                        SmoothSeamTopologyBand(lookup, anchorRole, count, config.smoothingRings));
+            }
             if (requiresBlend && config.planarize && config.planarizeLimit > 0f)
-                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                    config.planarizeLimit);
-            SnapWeldBoundary(lookup, anchorRole, movingRole, count,
-                config.syncBoundaryWeights);
+            {
+                if (DeformMovingSide(config))
+                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                        config.planarizeLimit);
+                if (DeformAnchorSide(config))
+                    PlanarizeFirstTransitionRows(lookup, movingRole, anchorRole, count,
+                        config.planarizeLimit);
+            }
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count, config);
             return maximumError;
         }
 
@@ -1085,32 +1110,51 @@ namespace DDDDD.Wardrobe
             bool requiresBlend = maximumError > 1e-5f || tracking > 1e-5f;
             if (requiresBlend && config.transitionMode != DDDDDSeamTransitionMode.None)
             {
-                if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
-                    BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
-                        config.transitionRings);
-                else
-                    BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
-                        config.transitionRadius);
+                if (DeformMovingSide(config))
+                {
+                    if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
+                        BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
+                            config.transitionRings, MeetingRetention(config), BlendTransitionWeights(config));
+                    else
+                        BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
+                            config.transitionRadius, MeetingRetention(config), BlendTransitionWeights(config));
+                }
+                if (DeformAnchorSide(config))
+                {
+                    if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
+                        BlendMovingTransitionTopologyBand(lookup, movingRole, anchorRole, count,
+                            config.transitionRings, AnchorRetention(config), BlendTransitionWeights(config));
+                    else
+                        BlendMovingTransitionBand(lookup, movingRole, anchorRole, count,
+                            config.transitionRadius, AnchorRetention(config), BlendTransitionWeights(config));
+                }
                 LastRuntimeProgress = "WELD_PAIR_TRANSITION_DONE:" + label;
                 yield return null;
             }
             if (requiresBlend && config.smooth && config.smoothingRings > 0)
             {
-                smoothing = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, config.smoothingRings);
+                if (DeformMovingSide(config))
+                    smoothing = SmoothSeamTopologyBand(
+                        lookup, movingRole, count, config.smoothingRings);
+                if (DeformAnchorSide(config))
+                    smoothing = Mathf.Max(smoothing, SmoothSeamTopologyBand(
+                        lookup, anchorRole, count, config.smoothingRings));
                 LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
                 yield return null;
             }
             if (requiresBlend && config.planarize && config.planarizeLimit > 0f)
             {
-                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                    config.planarizeLimit);
+                if (DeformMovingSide(config))
+                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                        config.planarizeLimit);
+                if (DeformAnchorSide(config))
+                    PlanarizeFirstTransitionRows(lookup, movingRole, anchorRole, count,
+                        config.planarizeLimit);
                 LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
                 yield return null;
             }
 
-            SnapWeldBoundary(lookup, anchorRole, movingRole, count,
-                config.syncBoundaryWeights);
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count, config);
             LastRuntimeProgress = "WELD_PAIR_SNAP_DONE:" + label;
             yield return null;
             completed?.Invoke(maximumError, smoothing, tracking);
@@ -1139,10 +1183,21 @@ namespace DDDDD.Wardrobe
             // also true for recovered neck/waist boundaries, not only limbs.
             ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count, config);
 
-            maximumLimbTrackingCorrection = config.trackLimb && movingRole >= 6
-                ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label,
+            maximumLimbTrackingCorrection = 0f;
+            if (config.trackLimb)
+            {
+                int trackingTargetRole = anchorRole;
+                int trackingMovingRole = movingRole;
+                if (config.meetingMode == DDDDDSeamMeetingMode.SecondPartAnchor)
+                {
+                    trackingTargetRole = movingRole;
+                    trackingMovingRole = anchorRole;
+                }
+                maximumLimbTrackingCorrection = TrackMovingPartBySeamFrame(lookup,
+                    trackingTargetRole, trackingMovingRole, count, label,
                     config.maximumTrackingCorrection, config.maximumTrackingRotation,
-                    config.minimumPcaAnisotropy) : 0f;
+                    config.minimumPcaAnisotropy);
+            }
 
             float maximumError = 0f;
             for (int id = 1; id <= count; id++)
@@ -1167,9 +1222,26 @@ namespace DDDDD.Wardrobe
             var config = new SeamRuntimeConfig(selected, fallbackTrack, seam);
             UnityEngine.Debug.Log($"WARDROBE_SEAM_RULE seam={seam},rule={config.ruleId}," +
                                   $"mapping={config.correspondenceMode},tracking={config.trackLimb}," +
-                                  $"transition={config.transitionMode},smooth={config.smooth}");
+                                  $"transition={config.transitionMode},meeting={config.meetingMode}," +
+                                  $"smooth={config.smooth}");
             return config;
         }
+
+        static float MeetingRetention(SeamRuntimeConfig config) =>
+            config.meetingMode == DDDDDSeamMeetingMode.SecondPartAnchor ? 1f :
+            config.meetingMode == DDDDDSeamMeetingMode.SymmetricMidpoint ? 0.5f : 0f;
+
+        static float AnchorRetention(SeamRuntimeConfig config) =>
+            config.meetingMode == DDDDDSeamMeetingMode.SymmetricMidpoint ? 0.5f : 0f;
+
+        static bool DeformMovingSide(SeamRuntimeConfig config) =>
+            config.meetingMode != DDDDDSeamMeetingMode.SecondPartAnchor;
+
+        static bool DeformAnchorSide(SeamRuntimeConfig config) =>
+            config.meetingMode != DDDDDSeamMeetingMode.FirstPartAnchor;
+
+        static bool BlendTransitionWeights(SeamRuntimeConfig config) =>
+            config.syncBoundaryWeights;
 
         static void AdaptAnklePlaneToSelectedGeometry(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
@@ -1440,21 +1512,37 @@ namespace DDDDD.Wardrobe
         }
 
         static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, bool syncWeights)
+            int anchorRole, int movingRole, int count, SeamRuntimeConfig config)
         {
             var editsByPart = new Dictionary<Part, List<BoundaryEdit>>();
             for (int id = 1; id <= count; id++)
             {
                 var anchors = lookup[(anchorRole, id)];
                 var movers = lookup[(movingRole, id)];
-                Vector3 position = Average(anchors);
+                Vector3 position = Vector3.Lerp(Average(anchors), Average(movers),
+                    MeetingRetention(config));
                 var source = anchors[0];
 
-                foreach (var moving in movers)
+                if (DeformMovingSide(config))
                 {
-                    if (!editsByPart.TryGetValue(moving.part, out List<BoundaryEdit> edits))
-                        editsByPart[moving.part] = edits = new List<BoundaryEdit>();
-                    edits.Add(new BoundaryEdit(moving.index, position, source));
+                    foreach (var moving in movers)
+                    {
+                        if (!editsByPart.TryGetValue(moving.part, out List<BoundaryEdit> edits))
+                            editsByPart[moving.part] = edits = new List<BoundaryEdit>();
+                        edits.Add(new BoundaryEdit(moving.index, position, source));
+                    }
+                }
+                if (DeformAnchorSide(config))
+                {
+                    VertexReference anchorWeightSource =
+                        config.meetingMode == DDDDDSeamMeetingMode.SecondPartAnchor
+                            ? movers[0] : anchors[0];
+                    foreach (var anchor in anchors)
+                    {
+                        if (!editsByPart.TryGetValue(anchor.part, out List<BoundaryEdit> edits))
+                            editsByPart[anchor.part] = edits = new List<BoundaryEdit>();
+                        edits.Add(new BoundaryEdit(anchor.index, position, anchorWeightSource));
+                    }
                 }
             }
 
@@ -1468,10 +1556,14 @@ namespace DDDDD.Wardrobe
                 Mesh mesh = part.mesh;
                 Vector3[] vertices = mesh.vertices;
                 BoneWeight[] weights = mesh.boneWeights;
-                bool writeWeights = syncWeights && weights.Length == vertices.Length;
+                bool writeWeights = config.syncBoundaryWeights && weights.Length == vertices.Length;
+                var geometryChanged = new HashSet<int>();
                 foreach (BoundaryEdit edit in value.Value)
                 {
-                    vertices[edit.index] = part.renderer.transform.InverseTransformPoint(edit.worldPosition);
+                    Vector3 localPosition = part.renderer.transform.InverseTransformPoint(edit.worldPosition);
+                    if ((vertices[edit.index] - localPosition).sqrMagnitude > 1e-12f)
+                        geometryChanged.Add(edit.index);
+                    vertices[edit.index] = localPosition;
                     if (writeWeights)
                     {
                         BoneWeight[] sourceWeights = edit.weightSource.part.mesh.boneWeights;
@@ -1482,6 +1574,15 @@ namespace DDDDD.Wardrobe
                 }
                 mesh.vertices = vertices;
                 if (writeWeights) mesh.boneWeights = weights;
+                if (geometryChanged.Count > 0)
+                {
+                    HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
+                    var normalBand = new HashSet<int>(geometryChanged);
+                    foreach (int index in geometryChanged)
+                        foreach (int neighbor in adjacency[index]) normalBand.Add(neighbor);
+                    RecalculateBandNormals(mesh, normalBand);
+                    ReorthogonalizeBandTangents(mesh, normalBand);
+                }
                 mesh.RecalculateBounds();
             }
         }
@@ -1755,6 +1856,8 @@ namespace DDDDD.Wardrobe
             foreach (int index in active)
                 maximum = Mathf.Max(maximum, Vector3.Distance(original[index], positions[index]));
             mesh.vertices = positions;
+            RecalculateBandNormals(mesh, active);
+            ReorthogonalizeBandTangents(mesh, active);
             mesh.RecalculateBounds();
             return maximum;
         }
@@ -1827,8 +1930,40 @@ namespace DDDDD.Wardrobe
             Vector3[] vertices = mesh.vertices;
             Vector3[] normals = mesh.normals;
             if (normals.Length != vertices.Length) normals = new Vector3[vertices.Length];
-            var sums = new Dictionary<int, Vector3>();
-            foreach (int index in affected) sums[index] = Vector3.zero;
+
+            // FBX meshes commonly duplicate one geometric vertex at UV, material and
+            // imported-normal boundaries. Recalculating each duplicate independently
+            // creates visible black triangular shards after a seam band moves. Expand the
+            // requested band to every coincident split vertex, then give the whole spatial
+            // group one area-weighted normal.
+            float cellSize = SeamSplitVertexTolerance;
+            var spatial = new Dictionary<Vector3Int, List<int>>();
+            for (int index = 0; index < vertices.Length; index++)
+            {
+                Vector3Int cell = new Vector3Int(
+                    Mathf.RoundToInt(vertices[index].x / cellSize),
+                    Mathf.RoundToInt(vertices[index].y / cellSize),
+                    Mathf.RoundToInt(vertices[index].z / cellSize));
+                if (!spatial.TryGetValue(cell, out List<int> indices))
+                    spatial[cell] = indices = new List<int>();
+                indices.Add(index);
+            }
+
+            var expanded = new HashSet<int>(affected);
+            foreach (int index in affected.ToArray())
+            {
+                Vector3Int cell = new Vector3Int(
+                    Mathf.RoundToInt(vertices[index].x / cellSize),
+                    Mathf.RoundToInt(vertices[index].y / cellSize),
+                    Mathf.RoundToInt(vertices[index].z / cellSize));
+                if (!spatial.TryGetValue(cell, out List<int> candidates)) continue;
+                foreach (int candidate in candidates)
+                    if ((vertices[candidate] - vertices[index]).sqrMagnitude <=
+                        cellSize * cellSize)
+                        expanded.Add(candidate);
+            }
+
+            var sums = new Vector3[vertices.Length];
             for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
             {
                 int[] triangles = mesh.GetTriangles(subMesh);
@@ -1838,13 +1973,37 @@ namespace DDDDD.Wardrobe
                     int b = triangles[index + 1];
                     int c = triangles[index + 2];
                     Vector3 face = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
-                    if (sums.ContainsKey(a)) sums[a] += face;
-                    if (sums.ContainsKey(b)) sums[b] += face;
-                    if (sums.ContainsKey(c)) sums[c] += face;
+                    sums[a] += face;
+                    sums[b] += face;
+                    sums[c] += face;
                 }
             }
-            foreach (var value in sums)
-                if (value.Value.sqrMagnitude > 1e-12f) normals[value.Key] = value.Value.normalized;
+
+            var visited = new HashSet<int>();
+            foreach (int index in expanded)
+            {
+                if (!visited.Add(index)) continue;
+                Vector3Int cell = new Vector3Int(
+                    Mathf.RoundToInt(vertices[index].x / cellSize),
+                    Mathf.RoundToInt(vertices[index].y / cellSize),
+                    Mathf.RoundToInt(vertices[index].z / cellSize));
+                var group = new List<int>();
+                if (spatial.TryGetValue(cell, out List<int> candidates))
+                    foreach (int candidate in candidates)
+                        if (expanded.Contains(candidate) &&
+                            (vertices[candidate] - vertices[index]).sqrMagnitude <=
+                            cellSize * cellSize)
+                        {
+                            group.Add(candidate);
+                            visited.Add(candidate);
+                        }
+                if (group.Count == 0) group.Add(index);
+                Vector3 normal = Vector3.zero;
+                foreach (int candidate in group) normal += sums[candidate];
+                if (normal.sqrMagnitude <= 1e-12f) continue;
+                normal.Normalize();
+                foreach (int candidate in group) normals[candidate] = normal;
+            }
             mesh.normals = normals;
         }
 
@@ -1856,7 +2015,8 @@ namespace DDDDD.Wardrobe
         }
 
         static void BlendMovingTransitionBand(Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, float bandWidth)
+            int anchorRole, int movingRole, int count, float bandWidth, float sourceRetention,
+            bool blendWeights)
         {
             var movingParts = Enumerable.Range(1, count)
                 .SelectMany(id => lookup[(movingRole, id)])
@@ -1871,7 +2031,8 @@ namespace DDDDD.Wardrobe
                     BoneWeight[] anchorWeights = anchor.part.mesh.boneWeights;
                     BoneWeight targetWeight = RemapWeight(anchorWeights[anchor.index],
                         anchor.part.renderer.bones, part.renderer.bones);
-                    Vector3 target = Average(lookup[(anchorRole, id)]);
+                    Vector3 target = Vector3.Lerp(Average(lookup[(anchorRole, id)]),
+                        Average(lookup[(movingRole, id)]), sourceRetention);
                     foreach (VertexReference moving in lookup[(movingRole, id)].Where(value => value.part == part))
                     {
                         seam.Add((World(moving), target, targetWeight));
@@ -1892,7 +2053,8 @@ namespace DDDDD.Wardrobe
                 Mesh mesh = part.mesh;
                 Vector3[] vertices = mesh.vertices;
                 BoneWeight[] weights = mesh.boneWeights;
-                if (weights.Length != vertices.Length)
+                var affected = new HashSet<int>();
+                if (blendWeights && weights.Length != vertices.Length)
                     throw new InvalidOperationException(part.renderer.name + " 过渡带缺少完整蒙皮权重。");
                 for (int index = 0; index < vertices.Length; index++)
                 {
@@ -1918,12 +2080,19 @@ namespace DDDDD.Wardrobe
                     if (nearest < 0) continue;
                     float normalized = 1f - nearestDistance / bandWidth;
                     float blend = normalized * normalized * (3f - 2f * normalized);
-                    Vector3 correction = seam[nearest].target - seam[nearest].source;
+                    Vector3 correction = WeightedSeamCorrection(seam, world, nearest);
                     vertices[index] = part.renderer.transform.InverseTransformPoint(world + correction * blend);
-                    weights[index] = BlendWeights(weights[index], seam[nearest].weight, blend);
+                    affected.Add(index);
+                    if (blendWeights)
+                        weights[index] = BlendWeights(weights[index], seam[nearest].weight, blend);
                 }
                 mesh.vertices = vertices;
-                mesh.boneWeights = weights;
+                if (blendWeights) mesh.boneWeights = weights;
+                if (affected.Count > 0)
+                {
+                    RecalculateBandNormals(mesh, affected);
+                    ReorthogonalizeBandTangents(mesh, affected);
+                }
                 mesh.RecalculateBounds();
             }
         }
@@ -1934,7 +2103,8 @@ namespace DDDDD.Wardrobe
         // untouched; only positions and the matching skin weights are blended.
         static void BlendMovingTransitionTopologyBand(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, int ringCount)
+            int anchorRole, int movingRole, int count, int ringCount, float sourceRetention,
+            bool blendWeights)
         {
             var movingParts = Enumerable.Range(1, count)
                 .SelectMany(id => lookup[(movingRole, id)])
@@ -1949,7 +2119,8 @@ namespace DDDDD.Wardrobe
                     BoneWeight[] anchorWeights = anchor.part.mesh.boneWeights;
                     BoneWeight targetWeight = RemapWeight(anchorWeights[anchor.index],
                         anchor.part.renderer.bones, part.renderer.bones);
-                    Vector3 target = Average(lookup[(anchorRole, id)]);
+                    Vector3 target = Vector3.Lerp(Average(lookup[(anchorRole, id)]),
+                        Average(lookup[(movingRole, id)]), sourceRetention);
                     foreach (VertexReference moving in lookup[(movingRole, id)]
                                  .Where(value => value.part == part))
                     {
@@ -1980,6 +2151,7 @@ namespace DDDDD.Wardrobe
 
                 Vector3[] vertices = mesh.vertices;
                 BoneWeight[] weights = mesh.boneWeights;
+                var affected = new HashSet<int>();
                 foreach (KeyValuePair<int, int> item in distance)
                 {
                     if (item.Value == 0 || item.Value > ringCount) continue;
@@ -1996,16 +2168,42 @@ namespace DDDDD.Wardrobe
                     }
                     float normalized = 1f - item.Value / (ringCount + 1f);
                     float blend = normalized * normalized * (3f - 2f * normalized);
-                    Vector3 correction = seam[nearest].target - seam[nearest].source;
+                    Vector3 correction = WeightedSeamCorrection(seam, world, nearest);
                     vertices[index] = part.renderer.transform.InverseTransformPoint(
                         world + correction * blend);
-                    if (weights.Length == vertices.Length)
+                    affected.Add(index);
+                    if (blendWeights && weights.Length == vertices.Length)
                         weights[index] = BlendWeights(weights[index], seam[nearest].weight, blend);
                 }
                 mesh.vertices = vertices;
-                if (weights.Length == vertices.Length) mesh.boneWeights = weights;
+                if (blendWeights && weights.Length == vertices.Length) mesh.boneWeights = weights;
+                if (affected.Count > 0)
+                {
+                    RecalculateBandNormals(mesh, affected);
+                    ReorthogonalizeBandTangents(mesh, affected);
+                }
                 mesh.RecalculateBounds();
             }
+        }
+
+        static Vector3 WeightedSeamCorrection(
+            IReadOnlyList<(Vector3 source, Vector3 target, BoneWeight weight)> seam,
+            Vector3 point, int nearest)
+        {
+            float minimumSquared = (point - seam[nearest].source).sqrMagnitude;
+            float thresholdSquared = Mathf.Max(minimumSquared * 4f, 1e-8f);
+            Vector3 sum = Vector3.zero;
+            float total = 0f;
+            for (int index = 0; index < seam.Count; index++)
+            {
+                float squared = (point - seam[index].source).sqrMagnitude;
+                if (squared > thresholdSquared) continue;
+                float weight = 1f / (Mathf.Sqrt(squared) + 1e-5f);
+                sum += (seam[index].target - seam[index].source) * weight;
+                total += weight;
+            }
+            return total > 1e-8f ? sum / total :
+                seam[nearest].target - seam[nearest].source;
         }
 
         static Vector3Int GridCell(Vector3 point, float size) => new Vector3Int(
