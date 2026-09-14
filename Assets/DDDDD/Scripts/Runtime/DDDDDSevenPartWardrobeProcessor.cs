@@ -77,6 +77,7 @@ namespace DDDDD.Wardrobe
 
         public GameObject SubjectSkeletonPrefab => SelectedSkeleton;
         public GameObject MaleSubjectSkeletonPrefab => subjectSkeletonPrefab;
+        public RuntimeAnimatorController MaleAnimatorController => animatorController;
         public GameObject CurrentCharacter => currentCharacter;
         public string CurrentCombination { get; private set; } = "未应用";
         public string Status { get; private set; } = "等待应用";
