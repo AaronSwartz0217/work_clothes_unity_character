@@ -171,6 +171,7 @@ namespace DDDDD.Wardrobe
             built.transform.localScale = Vector3.one;
             ApplySelectedMaterials(built);
             built.SetActive(true);
+            DDDDDSevenPartAssembler.ActivateAnimator(built);
             GameObject old = current;
             current = built;
             currentCode = code;

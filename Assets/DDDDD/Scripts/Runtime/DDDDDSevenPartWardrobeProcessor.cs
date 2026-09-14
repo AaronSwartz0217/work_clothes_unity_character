@@ -292,6 +292,7 @@ namespace DDDDD.Wardrobe
             if (previous != null) previous.SetActive(false);
             currentCharacter = next;
             currentCharacter.SetActive(true);
+            DDDDDSevenPartAssembler.ActivateAnimator(currentCharacter);
             if (previous != null) DestroyInstance(previous);
 
             DDDDDPlayerController movement = parent.GetComponentInParent<DDDDDPlayerController>();

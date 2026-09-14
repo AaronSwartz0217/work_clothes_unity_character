@@ -15,28 +15,66 @@ namespace DDDDD.Wardrobe.Editor
     {
         const string Root = "Assets/DDDDD";
         const string Sources = Root + "/SourceModels";
+        const string FemaleSources = Root + "/Female/SourceModels";
+        const string FemaleTextures = Root + "/Female/Textures";
         const string Scenes = Root + "/Scenes";
         const string Materials = Root + "/Materials";
         const string AdjustmentTablePath = Root + "/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
+        const string FemaleAdjustmentTablePath =
+            Root + "/Compatibility/DDDDD_Female_WardrobeAdjustmentTable.asset";
         const string ScenePath = Scenes + "/DDDDD_七组件五槽位换装测试.unity";
         const string BuildMarker = Root + "/BuildSeven.once";
         const string RunMarker = Root + "/RunSeven.once";
         const string ScanMarker = Root + "/ScanSeven.once";
         const string BatchMarker = Root + "/BatchSeven.once";
-        const string ControllerPath = "Assets/CCCCC/CharacterController/SimpleLocomotion.controller";
+        const string GenderBatchMarker = Root + "/BatchGenderSeven.once";
+        const string AnimatorBatchMarker = Root + "/BatchAnimatorSeven.once";
+        const string ControllerPath =
+            "Assets/CCCCC_SevenSlot_Experiment/CharacterController/SimpleLocomotion.controller";
         const float SeamSplitVertexTolerance = 0.0001f;
 
         static Queue<string> batchCodes;
         static List<string> batchResults;
         static string batchActiveCode;
+        static Queue<GenderBatchCase> genderBatchCases;
+        static List<string> genderBatchResults;
+        static GenderBatchCase? genderBatchActive;
+        static Queue<GenderBatchCase> animatorBatchCases;
+        static List<string> animatorBatchResults;
+        static GenderBatchCase? animatorBatchActive;
+        static float animatorObserveStartTime = -1f;
+        static float animatorObserveStartNormalizedTime;
+        static int animatorObserveStartStateHash;
 
-        static readonly string[] NewModels =
+        readonly struct GenderBatchCase
+        {
+            public readonly DDDDDCharacterGender gender;
+            public readonly string code;
+
+            public GenderBatchCase(DDDDDCharacterGender gender, string code)
+            {
+                this.gender = gender;
+                this.code = code;
+            }
+        }
+
+        static readonly string[] MaleModels =
         {
             "初始_H_头部", "初始_T_上衣", "初始_GL_左手套", "初始_GR_右手套",
             "初始_P_裤子", "初始_SL_左鞋", "初始_SR_右鞋",
             "久经沙场_H_头部", "久经沙场_T_上衣", "久经沙场_GL_左手套", "久经沙场_GR_右手套",
             "久经沙场_P_裤子", "久经沙场_SL_左鞋", "久经沙场_SR_右鞋",
         };
+
+        static readonly string[] FemaleModels =
+        {
+            "女初始_H_头部", "女初始_T_上衣", "女初始_GL_左手套", "女初始_GR_右手套",
+            "女初始_P_裤子", "女初始_SL_左鞋", "女初始_SR_右鞋",
+            "女运动_H_头部", "女运动_T_上衣", "女运动_GL_左手套", "女运动_GR_右手套",
+            "女运动_P_裤子", "女运动_SL_左鞋", "女运动_SR_右鞋",
+        };
+
+        static readonly string[] NewModels = MaleModels.Concat(FemaleModels).ToArray();
 
         [InitializeOnLoadMethod]
         static void InstallWatcher()
@@ -49,6 +87,205 @@ namespace DDDDD.Wardrobe.Editor
         {
             if (EditorApplication.isPlaying)
             {
+                if (File.Exists(Absolute(AnimatorBatchMarker)) && animatorBatchCases == null)
+                {
+                    AssetDatabase.DeleteAsset(AnimatorBatchMarker);
+                    animatorBatchCases = new Queue<GenderBatchCase>(new[]
+                    {
+                        new GenderBatchCase(DDDDDCharacterGender.Male, "11111"),
+                        new GenderBatchCase(DDDDDCharacterGender.Female, "11111"),
+                    });
+                    animatorBatchResults = new List<string>
+                    {
+                        "DDDDD Animator state-machine playback validation",
+                        "Date: 2026-09-11",
+                        "Gender\tCode\tResult\tController\tAvatar\tStateHash\tNormalizedDelta\tClipCount"
+                    };
+                    animatorBatchActive = null;
+                    animatorObserveStartTime = -1f;
+                    Debug.Log("DDDDD_ANIMATOR_BATCH_BEGIN count=2");
+                }
+                if (animatorBatchCases != null)
+                {
+                    DDDDDSevenPartWardrobeProcessor processor =
+                        UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeProcessor>();
+                    if (processor != null && animatorBatchActive.HasValue && !processor.IsProcessing)
+                    {
+                        Animator animator = processor.CurrentCharacter == null ? null :
+                            processor.CurrentCharacter.GetComponentInChildren<Animator>(true);
+                        if (animatorObserveStartTime < 0f)
+                        {
+                            if (animator != null)
+                            {
+                                DDDDDPlayerController movement =
+                                    UnityEngine.Object.FindObjectOfType<DDDDDPlayerController>();
+                                if (movement != null) movement.enabled = false;
+                                animator.SetFloat(Animator.StringToHash("Speed"), 1f);
+                                AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+                                animatorObserveStartStateHash = state.fullPathHash;
+                                animatorObserveStartNormalizedTime = state.normalizedTime;
+                            }
+                            animatorObserveStartTime = Time.realtimeSinceStartup;
+                            return;
+                        }
+                        if (Time.realtimeSinceStartup - animatorObserveStartTime < 0.6f) return;
+
+                        GenderBatchCase active = animatorBatchActive.Value;
+                        AnimatorStateInfo currentState = animator == null ? default :
+                            animator.GetCurrentAnimatorStateInfo(0);
+                        float normalizedDelta = animator == null ? 0f :
+                            Mathf.Abs(currentState.normalizedTime - animatorObserveStartNormalizedTime);
+                        int clipCount = animator == null ? 0 : animator.GetCurrentAnimatorClipInfoCount(0);
+                        bool controllerOk = animator != null && animator.runtimeAnimatorController != null;
+                        bool avatarOk = animator != null && animator.avatar != null &&
+                                        animator.avatar.isValid && animator.avatar.isHuman;
+                        bool stateOk = animator != null && animator.isInitialized &&
+                                       currentState.fullPathHash != 0 &&
+                                       (currentState.fullPathHash != animatorObserveStartStateHash ||
+                                        normalizedDelta > 0.05f) &&
+                                       currentState.IsName("Base Layer.RunForward") && clipCount > 0;
+                        bool passed = processor.CurrentCombination == active.code &&
+                                      processor.AppliedGender == active.gender &&
+                                      controllerOk && avatarOk && stateOk;
+                        animatorBatchResults.Add($"{active.gender}\t{active.code}\t" +
+                            (passed ? "PASS" : "FAIL") + $"\t{controllerOk}\t{avatarOk}\t" +
+                            $"{currentState.fullPathHash}\t{normalizedDelta:F4}\t{clipCount}");
+                        Camera camera = PrepareValidationCamera();
+                        string capturePath = Absolute(Root + "/Validation/2026-09-11_Animator_" +
+                            active.gender + "_" + active.code + ".png");
+                        CaptureCameraPng(camera, capturePath, 1024, 1024);
+                        Debug.Log($"DDDDD_ANIMATOR_BATCH_ITEM {active.gender} {active.code} " +
+                                  (passed ? "PASS" : "FAIL") +
+                                  $" state={currentState.fullPathHash} delta={normalizedDelta:F4} clips={clipCount}");
+                        animatorBatchActive = null;
+                        animatorObserveStartTime = -1f;
+                    }
+                    if (processor != null && !animatorBatchActive.HasValue &&
+                        !processor.IsProcessing && animatorBatchCases.Count > 0)
+                    {
+                        GenderBatchCase next = animatorBatchCases.Dequeue();
+                        if (!processor.TrySelectGender(next.gender, out string reason))
+                        {
+                            animatorBatchResults.Add($"{next.gender}\t{next.code}\tFAIL\tFalse\tFalse\t0\t0\t0\t" + reason);
+                        }
+                        else
+                        {
+                            animatorBatchActive = next;
+                            animatorObserveStartTime = -1f;
+                            processor.Apply(next.code);
+                        }
+                    }
+                    if (!animatorBatchActive.HasValue && animatorBatchCases.Count == 0)
+                    {
+                        int failed = animatorBatchResults.Count(line => line.Contains("\tFAIL\t"));
+                        int completed = animatorBatchResults.Count - 3;
+                        string reportPath = Absolute(Root +
+                            "/Validation/2026-09-11_DDDDD_Animator状态机播放测试.tsv");
+                        File.WriteAllLines(reportPath, animatorBatchResults,
+                            new System.Text.UTF8Encoding(true));
+                        Debug.Log($"DDDDD_ANIMATOR_BATCH_SUMMARY pass={completed - failed}/{completed} " +
+                                  $"fail={failed} path={reportPath}");
+                        animatorBatchCases = null;
+                        animatorBatchResults = null;
+                        AssetDatabase.Refresh();
+                        EditorApplication.isPlaying = false;
+                        if (Application.isBatchMode)
+                        {
+                            EditorApplication.delayCall += () => EditorApplication.Exit(failed == 0 ? 0 : 2);
+                        }
+                    }
+                    return;
+                }
+                if (File.Exists(Absolute(GenderBatchMarker)) && genderBatchCases == null)
+                {
+                    AssetDatabase.DeleteAsset(GenderBatchMarker);
+                    string[] codes = (
+                        from h in new[] { 1, 2 }
+                        from t in new[] { 1, 2 }
+                        from g in new[] { 1, 2 }
+                        from p in new[] { 1, 2 }
+                        from s in new[] { 1, 2 }
+                        select $"{h}{t}{g}{p}{s}").ToArray();
+                    genderBatchCases = new Queue<GenderBatchCase>(
+                        from code in codes
+                        from gender in new[]
+                        {
+                            DDDDDCharacterGender.Male,
+                            DDDDDCharacterGender.Female,
+                        }
+                        select new GenderBatchCase(gender, code));
+                    genderBatchResults = new List<string>
+                    {
+                        "DDDDD male/female retargeting and gender-switch validation",
+                        "Date: 2026-09-11",
+                        "Gender\tCode\tResult\tReport\tFingerAudit"
+                    };
+                    genderBatchActive = null;
+                    Debug.Log("DDDDD_GENDER_BATCH_BEGIN count=64 alternatingGender=true");
+                }
+                if (genderBatchCases != null)
+                {
+                    DDDDDSevenPartWardrobeProcessor processor =
+                        UnityEngine.Object.FindObjectOfType<DDDDDSevenPartWardrobeProcessor>();
+                    if (processor != null && genderBatchActive.HasValue && !processor.IsProcessing)
+                    {
+                        GenderBatchCase active = genderBatchActive.Value;
+                        string fingerFailure = ValidateFingerSkinning(processor.CurrentCharacter,
+                            out string fingerSummary);
+                        bool passed = processor.CurrentCombination == active.code &&
+                                      processor.AppliedGender == active.gender &&
+                                      processor.LastReport != null && fingerFailure == null;
+                        genderBatchResults.Add($"{active.gender}\t{active.code}\t" +
+                            (passed ? "PASS" : "FAIL") + "\t" +
+                            (processor.LastReport == null ? processor.Status : processor.LastReport.ToString()) +
+                            "\t" + (fingerFailure ?? fingerSummary));
+                        if (passed && ShouldCaptureGenderCase(active))
+                        {
+                            Camera camera = PrepareValidationCamera();
+                            string capturePath = Absolute(Root + "/Validation/2026-09-11_" +
+                                active.gender + "_" + active.code + ".png");
+                            CaptureCameraPng(camera, capturePath, 1024, 1024);
+                            Debug.Log("DDDDD_GENDER_CAPTURE path=" + capturePath);
+                        }
+                        Debug.Log($"DDDDD_GENDER_BATCH_ITEM {active.gender} {active.code} " +
+                                  (passed ? "PASS" : "FAIL"));
+                        genderBatchActive = null;
+                    }
+                    if (processor != null && !genderBatchActive.HasValue &&
+                        !processor.IsProcessing && genderBatchCases.Count > 0)
+                    {
+                        GenderBatchCase next = genderBatchCases.Dequeue();
+                        if (!processor.TrySelectGender(next.gender, out string reason))
+                        {
+                            genderBatchResults.Add($"{next.gender}\t{next.code}\tFAIL\t" +
+                                                   "gender selection failed: " + reason + "\tn.a.");
+                        }
+                        else
+                        {
+                            genderBatchActive = next;
+                            processor.Apply(next.code);
+                        }
+                    }
+                    if (!genderBatchActive.HasValue && genderBatchCases.Count == 0)
+                    {
+                        int failed = genderBatchResults.Count(line => line.Contains("\tFAIL\t"));
+                        int completed = genderBatchResults.Count - 3;
+                        string reportPath = Absolute(Root +
+                            "/Validation/2026-09-11_DDDDD_男女切换64组合测试.tsv");
+                        File.WriteAllLines(reportPath, genderBatchResults, new System.Text.UTF8Encoding(true));
+                        Debug.Log($"DDDDD_GENDER_BATCH_SUMMARY pass={completed - failed}/{completed} " +
+                                  $"fail={failed} path={reportPath}");
+                        genderBatchCases = null;
+                        genderBatchResults = null;
+                        AssetDatabase.Refresh();
+                        if (Application.isBatchMode)
+                        {
+                            EditorApplication.isPlaying = false;
+                            EditorApplication.delayCall += () => EditorApplication.Exit(failed == 0 ? 0 : 2);
+                        }
+                    }
+                    return;
+                }
                 if (File.Exists(Absolute(BatchMarker)) && batchCodes == null)
                 {
                     AssetDatabase.DeleteAsset(BatchMarker);
@@ -164,6 +401,38 @@ namespace DDDDD.Wardrobe.Editor
             Build();
         }
 
+        static bool ShouldCaptureGenderCase(GenderBatchCase value) =>
+            value.code == "11111" || value.code == "12121" || value.code == "22222";
+
+        [MenuItem("Tools/DDDDD/运行男女切换 64 组合测试")]
+        public static void RunGenderBatchFromMenu()
+        {
+            BuildAndRunGenderBatchForBatch();
+        }
+
+        public static void BuildAndRunGenderBatchForBatch()
+        {
+            Build();
+            File.WriteAllText(Absolute(GenderBatchMarker), "run", new System.Text.UTF8Encoding(false));
+            AssetDatabase.Refresh();
+            EditorApplication.isPlaying = true;
+        }
+
+        [MenuItem("Tools/DDDDD/验证 Animator 状态机播放")]
+        public static void RunAnimatorBatchFromMenu()
+        {
+            BuildAndRunAnimatorBatchForBatch();
+        }
+
+        public static void BuildAndRunAnimatorBatchForBatch()
+        {
+            Build();
+            File.WriteAllText(Absolute(AnimatorBatchMarker), "run",
+                new System.Text.UTF8Encoding(false));
+            AssetDatabase.Refresh();
+            EditorApplication.isPlaying = true;
+        }
+
         static Camera PrepareValidationCamera()
         {
             Camera sourceCamera = Camera.main;
@@ -195,7 +464,7 @@ namespace DDDDD.Wardrobe.Editor
             camera.orthographicSize = Mathf.Max(bounds.extents.y * 1.18f,
                 bounds.extents.x * 1.18f);
             float distance = Mathf.Max(2.0f, bounds.extents.z + 1.5f);
-            Vector3 captureCenter = bounds.center - Vector3.up * bounds.extents.y;
+            Vector3 captureCenter = bounds.center;
             // Mixamo exports used by DDDDD face world +Z in their rest pose.
             camera.transform.position = captureCenter + Vector3.forward * distance;
             camera.transform.LookAt(captureCenter);
@@ -364,9 +633,11 @@ namespace DDDDD.Wardrobe.Editor
         {
             Directory.CreateDirectory(Absolute(Scenes));
             Directory.CreateDirectory(Absolute(Materials));
+            Directory.CreateDirectory(Absolute(FemaleSources));
+            Directory.CreateDirectory(Absolute(FemaleTextures));
             AssetDatabase.Refresh();
             foreach (string model in NewModels)
-                ConfigureImporter(Sources + "/" + model + ".fbx");
+                ConfigureImporter(SourcePath(model));
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject player = new GameObject("PlayerRoot_DDDDD_SevenPart");
@@ -397,10 +668,30 @@ namespace DDDDD.Wardrobe.Editor
 
             RuntimeAnimatorController runtimeController =
                 AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
+            if (runtimeController == null)
+                throw new InvalidOperationException("DDDDD 状态机资源不存在：" + ControllerPath);
             processor.Configure(initial.parts.top, visual.transform, null,
                 initial, veteran, runtimeController, true);
             processor.ConfigureAdjustmentTable(
                 AssetDatabase.LoadAssetAtPath<DDDDDWardrobeAdjustmentTable>(AdjustmentTablePath));
+            Material femaleInitialMaterial = EnsureMaterial("女初始",
+                FemaleTextures + "/女初始_basecolor.jpg");
+            Material femaleSportMaterial = EnsureMaterial("女运动",
+                FemaleTextures + "/女运动_basecolor.jpg");
+            DDDDDSevenPartOutfitSet femaleInitial =
+                ProcessorOutfit("女初始", femaleInitialMaterial);
+            DDDDDSevenPartOutfitSet femaleSport =
+                ProcessorOutfit("女运动", femaleSportMaterial);
+            processor.ConfigureFemaleProfile(new DDDDDGenderWardrobeProfile
+            {
+                displayName = "女性主角",
+                subjectSkeletonPrefab = femaleInitial.parts.top,
+                outfit1 = femaleInitial,
+                outfit2 = femaleSport,
+                animatorController = runtimeController,
+                adjustmentTable = AssetDatabase.LoadAssetAtPath<DDDDDWardrobeAdjustmentTable>(
+                    FemaleAdjustmentTablePath),
+            });
             preview.Configure(processor, previewObject.transform);
             ui.Configure(processor, preview);
             monitor.Configure(processor, 0f);
@@ -584,15 +875,20 @@ namespace DDDDD.Wardrobe.Editor
 
         static Dictionary<int, int> ExpectedRoles(string modelName)
         {
-            if (modelName.Contains("_H_")) return new Dictionary<int, int> { { 1, 24 } };
+            bool female = IsFemaleModel(modelName);
+            int neck = female ? 26 : 24;
+            int waist = female ? 36 : 72;
+            int wrist = female ? 14 : 64;
+            int ankle = female ? 22 : 64;
+            if (modelName.Contains("_H_")) return new Dictionary<int, int> { { 1, neck } };
             if (modelName.Contains("_T_")) return new Dictionary<int, int>
-                { { 2, 24 }, { 3, 72 }, { 5, 64 }, { 7, 64 } };
-            if (modelName.Contains("_GL_")) return new Dictionary<int, int> { { 6, 64 } };
-            if (modelName.Contains("_GR_")) return new Dictionary<int, int> { { 8, 64 } };
+                { { 2, neck }, { 3, waist }, { 5, wrist }, { 7, wrist } };
+            if (modelName.Contains("_GL_")) return new Dictionary<int, int> { { 6, wrist } };
+            if (modelName.Contains("_GR_")) return new Dictionary<int, int> { { 8, wrist } };
             if (modelName.Contains("_P_")) return new Dictionary<int, int>
-                { { 4, 72 }, { 9, 64 }, { 11, 64 } };
-            if (modelName.Contains("_SL_")) return new Dictionary<int, int> { { 10, 64 } };
-            if (modelName.Contains("_SR_")) return new Dictionary<int, int> { { 12, 64 } };
+                { { 4, waist }, { 9, ankle }, { 11, ankle } };
+            if (modelName.Contains("_SL_")) return new Dictionary<int, int> { { 10, ankle } };
+            if (modelName.Contains("_SR_")) return new Dictionary<int, int> { { 12, ankle } };
             throw new InvalidOperationException("无法识别 DDDDD 部件后缀：" + modelName);
         }
 
@@ -618,10 +914,16 @@ namespace DDDDD.Wardrobe.Editor
 
         static GameObject Load(string name)
         {
-            string path = Sources + "/" + name + ".fbx";
+            string path = SourcePath(name);
             return AssetDatabase.LoadAssetAtPath<GameObject>(path) ??
                    throw new InvalidOperationException("找不到 DDDDD 七组件模型：" + path);
         }
+
+        static bool IsFemaleModel(string name) =>
+            name.StartsWith("女", StringComparison.Ordinal);
+
+        static string SourcePath(string name) =>
+            (IsFemaleModel(name) ? FemaleSources : Sources) + "/" + name + ".fbx";
 
         static void ConfigureImporter(string path)
         {

@@ -9,12 +9,14 @@ namespace DDDDD.Wardrobe
         static readonly int JumpId = Animator.StringToHash("Jump");
         static readonly int GroundedId = Animator.StringToHash("Grounded");
         static readonly int VerticalSpeedId = Animator.StringToHash("VerticalSpeed");
+        static readonly int JumpPlaybackSpeedId = Animator.StringToHash("JumpPlaybackSpeed");
 
         [SerializeField] float moveSpeed = 3.5f;
         [SerializeField] float sprintMultiplier = 1.7f;
         [SerializeField] float turnSpeed = 720f;
         [SerializeField] float gravity = -20f;
         [SerializeField] float jumpHeight = 1.2f;
+        [SerializeField] float jumpAnimationDuration = 1.9f;
         [SerializeField] Transform cameraTransform;
 
         CharacterController controller;
@@ -58,7 +60,15 @@ namespace DDDDD.Wardrobe
             if (grounded && Input.GetKeyDown(KeyCode.Space))
             {
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                animator?.SetTrigger(JumpId);
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    float flightDuration = gravity < -0.001f
+                        ? 2f * verticalVelocity / -gravity
+                        : jumpAnimationDuration;
+                    animator.SetFloat(JumpPlaybackSpeedId,
+                        Mathf.Max(0.01f, jumpAnimationDuration / Mathf.Max(0.01f, flightDuration)));
+                    animator.SetTrigger(JumpId);
+                }
             }
             verticalVelocity += gravity * Time.deltaTime;
 
@@ -67,7 +77,7 @@ namespace DDDDD.Wardrobe
             velocity.y = verticalVelocity;
             controller.Move(velocity * Time.deltaTime);
 
-            if (animator == null) return;
+            if (animator == null || animator.runtimeAnimatorController == null) return;
             animator.SetFloat(SpeedId, input.magnitude, 0.1f, Time.deltaTime);
             animator.SetBool(GroundedId, controller.isGrounded);
             animator.SetFloat(VerticalSpeedId, verticalVelocity);

@@ -1,0 +1,5 @@
+﻿DDDDD Animator state-machine playback validation
+Date: 2026-09-11
+Gender	Code	Result	Controller	Avatar	StateHash	NormalizedDelta	ClipCount
+Male	11111	PASS	True	True	-1554288569	0.6293	1
+Female	11111	PASS	True	True	-1554288569	0.6439	1

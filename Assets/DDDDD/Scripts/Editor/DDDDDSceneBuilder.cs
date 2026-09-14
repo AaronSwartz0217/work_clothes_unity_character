@@ -19,7 +19,8 @@ namespace DDDDD.Wardrobe.Editor
         const string Marker = Root + "/Build.once";
         const string RunMarker = Root + "/Run.once";
         const string ManualTestMarker = Root + "/Manual12121.once";
-        const string LocomotionController = "Assets/CCCCC/CharacterController/SimpleLocomotion.controller";
+        const string LocomotionController =
+            "Assets/CCCCC_SevenSlot_Experiment/CharacterController/SimpleLocomotion.controller";
 
         [InitializeOnLoadMethod]
         static void InstallWatcher()
@@ -82,6 +83,10 @@ namespace DDDDD.Wardrobe.Editor
             GameObject visual = new GameObject("CharacterVisual_DDDDD");
             visual.transform.SetParent(player.transform, false);
             var demo = visual.AddComponent<DDDDDFiveObjectWardrobeDemo>();
+            RuntimeAnimatorController runtimeController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(LocomotionController);
+            if (runtimeController == null)
+                throw new InvalidOperationException("DDDDD 状态机资源不存在：" + LocomotionController);
             demo.Configure(
                 Load("初始_BODY_主体"), Load("初始_GL_左手"), Load("初始_GR_右手"),
                 Load("初始_SL_左鞋"), Load("初始_SR_右鞋"),
@@ -89,7 +94,7 @@ namespace DDDDD.Wardrobe.Editor
                 Load("久经沙场_SL_左鞋"), Load("久经沙场_SR_右鞋"),
                 EnsureMaterial("初始", Root + "/Textures/初始_basecolor.jpg"),
                 EnsureMaterial("久经沙场", Root + "/Textures/久经沙场_basecolor.jpg"),
-                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(LocomotionController));
+                runtimeController);
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground_保留地面";

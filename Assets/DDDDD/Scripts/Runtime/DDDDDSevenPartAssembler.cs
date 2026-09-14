@@ -70,6 +70,7 @@ namespace DDDDD.Wardrobe
 
         public const float MaximumSeamSnapDistance = 0.12f;
         const int SeamSmoothingRings = 2;
+        const int NeckTransitionRings = 3;
         const int SeamSmoothingIterations = 1;
         const float SeamSmoothingLambda = 0.32f;
         const float SeamSmoothingMu = -0.34f;
@@ -102,29 +103,25 @@ namespace DDDDD.Wardrobe
         {
             public readonly int index;
             public readonly Vector3 worldPosition;
-            public readonly Vector3 worldNormal;
-            public readonly Vector4 sourceTangent;
             public readonly VertexReference weightSource;
 
-            public BoundaryEdit(int index, Vector3 worldPosition, Vector3 worldNormal,
-                Vector4 sourceTangent, VertexReference weightSource)
+            public BoundaryEdit(int index, Vector3 worldPosition,
+                VertexReference weightSource)
             {
                 this.index = index;
                 this.worldPosition = worldPosition;
-                this.worldNormal = worldNormal;
-                this.sourceTangent = sourceTangent;
                 this.weightSource = weightSource;
             }
         }
 
-        static readonly (int anchor, int moving, int count, string label)[] SeamPairs =
+        static readonly (int anchor, int moving, string label)[] SeamPairs =
         {
-            (1, 2, 24, "颈部 Neck24"),
-            (3, 4, 72, "腰部 Waist72"),
-            (5, 6, 64, "左手腕 Wrist64"),
-            (7, 8, 64, "右手腕 Wrist64"),
-            (9, 10, 64, "左脚踝 Ankle64"),
-            (11, 12, 64, "右脚踝 Ankle64"),
+            (1, 2, "颈部 Neck"),
+            (3, 4, "腰部 Waist"),
+            (5, 6, "左手腕 Wrist"),
+            (7, 8, "右手腕 Wrist"),
+            (9, 10, "左脚踝 Ankle"),
+            (11, 12, "右脚踝 Ankle"),
         };
 
         public static IEnumerator BuildOverFrames(GameObject subjectSkeletonPrefab, DDDDDSevenPartParts parts,
@@ -476,8 +473,10 @@ namespace DDDDD.Wardrobe
             maximumLimbTrackingCorrection = 0f;
             foreach (var pair in SeamPairs)
             {
+                int count = ResolveSeamCount(lookup, pair.anchor, pair.moving, pair.label);
+                string label = pair.label + count;
                 maximumError = Mathf.Max(maximumError, WeldPair(lookup, pair.anchor, pair.moving,
-                    pair.count, pair.label, maximumDistance, trackLimbPosition,
+                    count, label, maximumDistance, trackLimbPosition,
                     out float smoothing, out float tracking));
                 maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
                 maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
@@ -503,12 +502,14 @@ namespace DDDDD.Wardrobe
             for (int pairIndex = 0; pairIndex < SeamPairs.Length; pairIndex++)
             {
                 var pair = SeamPairs[pairIndex];
-                LastRuntimeProgress = $"WELD_PAIR_BEGIN:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
+                int count = ResolveSeamCount(lookup, pair.anchor, pair.moving, pair.label);
+                string label = pair.label + count;
+                LastRuntimeProgress = $"WELD_PAIR_BEGIN:{pairIndex + 1}/{SeamPairs.Length}:{label}";
                 float pairError = 0f;
                 float smoothing = 0f;
                 float tracking = 0f;
                 IEnumerator pairRoutine = WeldPairOverFrames(lookup, pair.anchor, pair.moving,
-                    pair.count, pair.label, maximumDistance, trackLimbPosition,
+                    count, label, maximumDistance, trackLimbPosition,
                     (error, smooth, tracked) =>
                     {
                         pairError = error;
@@ -519,7 +520,7 @@ namespace DDDDD.Wardrobe
                 maximumError = Mathf.Max(maximumError, pairError);
                 maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
                 maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
-                LastRuntimeProgress = $"WELD_PAIR_DONE:{pairIndex + 1}/{SeamPairs.Length}:{pair.label}";
+                LastRuntimeProgress = $"WELD_PAIR_DONE:{pairIndex + 1}/{SeamPairs.Length}:{label}";
                 yield return null;
             }
             LastRuntimeProgress = "WELD_FINALIZE_BEGIN";
@@ -567,6 +568,35 @@ namespace DDDDD.Wardrobe
                         $"{renderer.name} 的 UV2 接缝 Role {item.Key.role}/ID {item.Key.id} 指向不同位置，" +
                         $"最大离散={maximumSpread:F7}m，允许={SeamSplitVertexTolerance:F7}m。");
             }
+        }
+
+        static int ResolveSeamCount(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, string label)
+        {
+            return ResolveContiguousRolePairCount(lookup.Keys, anchorRole, movingRole, label);
+        }
+
+        static int ResolveContiguousRolePairCount(IEnumerable<(int role, int id)> keys,
+            int anchorRole, int movingRole, string label)
+        {
+            int[] anchorIds = keys.Where(key => key.role == anchorRole).Select(key => key.id)
+                .Distinct().OrderBy(id => id).ToArray();
+            int[] movingIds = keys.Where(key => key.role == movingRole).Select(key => key.id)
+                .Distinct().OrderBy(id => id).ToArray();
+            if (anchorIds.Length < 3 || movingIds.Length < 3)
+                throw new InvalidOperationException(
+                    $"{label} 缺少完整接缝数据：Role {anchorRole}={anchorIds.Length}，" +
+                    $"Role {movingRole}={movingIds.Length}。");
+            if (!anchorIds.SequenceEqual(Enumerable.Range(1, anchorIds.Length)) ||
+                !movingIds.SequenceEqual(Enumerable.Range(1, movingIds.Length)))
+                throw new InvalidOperationException(
+                    $"{label} 的接缝 ID 必须分别从 1 连续编号。");
+            if (!anchorIds.SequenceEqual(movingIds))
+                throw new InvalidOperationException(
+                    $"{label} 两侧点数不一致：Role {anchorRole}={anchorIds.Length}，" +
+                    $"Role {movingRole}={movingIds.Length}。");
+            return anchorIds.Length;
         }
 
         static float TrackMovingPartBySeamFrame(
@@ -947,15 +977,21 @@ namespace DDDDD.Wardrobe
                 maximumDistance, trackLimbPosition, out maximumLimbTrackingCorrection);
             maximumSmoothingDisplacement = 0f;
 
-            if (movingRole >= 6)
+            bool neckTransition = movingRole == 2;
+            if (movingRole >= 6 || neckTransition)
             {
-                float band = movingRole <= 8 ? 0.045f : 0.060f;
-                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                if (neckTransition)
+                    BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
+                        NeckTransitionRings);
+                else
+                    BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
+                        movingRole <= 8 ? 0.045f : 0.060f);
                 maximumSmoothingDisplacement = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, SeamSmoothingRings);
-                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                    movingRole == 6 || movingRole == 8
-                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+                    lookup, movingRole, count, neckTransition ? NeckTransitionRings : SeamSmoothingRings);
+                if (!neckTransition)
+                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                        movingRole == 6 || movingRole == 8
+                            ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
             }
             SnapWeldBoundary(lookup, anchorRole, movingRole, count);
             return maximumError;
@@ -972,23 +1008,31 @@ namespace DDDDD.Wardrobe
             yield return null;
 
             float smoothing = 0f;
-            if (movingRole >= 6)
+            bool neckTransition = movingRole == 2;
+            if (movingRole >= 6 || neckTransition)
             {
-                float band = movingRole <= 8 ? 0.045f : 0.060f;
-                BlendMovingTransitionBand(lookup, anchorRole, movingRole, count, band);
+                if (neckTransition)
+                    BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
+                        NeckTransitionRings);
+                else
+                    BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
+                        movingRole <= 8 ? 0.045f : 0.060f);
                 LastRuntimeProgress = "WELD_PAIR_TRANSITION_DONE:" + label;
                 yield return null;
 
                 smoothing = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, SeamSmoothingRings);
+                    lookup, movingRole, count, neckTransition ? NeckTransitionRings : SeamSmoothingRings);
                 LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
                 yield return null;
 
-                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                    movingRole == 6 || movingRole == 8
-                        ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
-                LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
-                yield return null;
+                if (!neckTransition)
+                {
+                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                        movingRole == 6 || movingRole == 8
+                            ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+                    LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
+                    yield return null;
+                }
             }
 
             SnapWeldBoundary(lookup, anchorRole, movingRole, count);
@@ -1289,18 +1333,12 @@ namespace DDDDD.Wardrobe
                 var movers = lookup[(movingRole, id)];
                 Vector3 position = Average(anchors);
                 var source = anchors[0];
-                Vector3[] sourceNormals = source.part.mesh.normals;
-                Vector3 normal = sourceNormals.Length == source.part.mesh.vertexCount
-                    ? source.part.renderer.transform.TransformDirection(sourceNormals[source.index]).normalized : Vector3.up;
-                Vector4[] sourceTangents = source.part.mesh.tangents;
-                Vector4 tangent = sourceTangents.Length == source.part.mesh.vertexCount
-                    ? sourceTangents[source.index] : new Vector4(1f, 0f, 0f, 1f);
 
                 foreach (var moving in movers)
                 {
                     if (!editsByPart.TryGetValue(moving.part, out List<BoundaryEdit> edits))
                         editsByPart[moving.part] = edits = new List<BoundaryEdit>();
-                    edits.Add(new BoundaryEdit(moving.index, position, normal, tangent, source));
+                    edits.Add(new BoundaryEdit(moving.index, position, source));
                 }
             }
 
@@ -1313,26 +1351,11 @@ namespace DDDDD.Wardrobe
                 Part part = value.Key;
                 Mesh mesh = part.mesh;
                 Vector3[] vertices = mesh.vertices;
-                Vector3[] normals = mesh.normals;
-                Vector4[] tangents = mesh.tangents;
                 BoneWeight[] weights = mesh.boneWeights;
-                bool writeNormals = normals.Length == vertices.Length;
-                bool writeTangents = tangents.Length == vertices.Length;
                 bool writeWeights = weights.Length == vertices.Length;
                 foreach (BoundaryEdit edit in value.Value)
                 {
                     vertices[edit.index] = part.renderer.transform.InverseTransformPoint(edit.worldPosition);
-                    if (writeNormals)
-                        normals[edit.index] = part.renderer.transform
-                            .InverseTransformDirection(edit.worldNormal).normalized;
-                    if (writeTangents)
-                    {
-                        Vector3 localTangent = part.renderer.transform.InverseTransformDirection(
-                            new Vector3(edit.sourceTangent.x, edit.sourceTangent.y,
-                                edit.sourceTangent.z)).normalized;
-                        tangents[edit.index] = new Vector4(localTangent.x, localTangent.y,
-                            localTangent.z, edit.sourceTangent.w);
-                    }
                     if (writeWeights)
                     {
                         BoneWeight[] sourceWeights = edit.weightSource.part.mesh.boneWeights;
@@ -1342,8 +1365,6 @@ namespace DDDDD.Wardrobe
                     }
                 }
                 mesh.vertices = vertices;
-                if (writeNormals) mesh.normals = normals;
-                if (writeTangents) mesh.tangents = tangents;
                 if (writeWeights) mesh.boneWeights = weights;
                 mesh.RecalculateBounds();
             }
@@ -1428,7 +1449,15 @@ namespace DDDDD.Wardrobe
 
             Vector3[] original = mesh.vertices;
             var boundary = new HashSet<int>();
-            var orderedRing = new Vector3[72];
+            int[] waistIds = seamIds.Select(value =>
+                    (role: Mathf.RoundToInt(value.x), id: Mathf.RoundToInt(value.y)))
+                .Where(value => value.role == 4 && value.id >= 1)
+                .Select(value => value.id).Distinct().OrderBy(value => value).ToArray();
+            if (waistIds.Length < 3 ||
+                !waistIds.SequenceEqual(Enumerable.Range(1, waistIds.Length)))
+                throw new InvalidOperationException(
+                    $"{pants.name} 的 Waist Role 4 必须从 1 连续编号。");
+            var orderedRing = new Vector3[waistIds.Length];
             for (int id = 1; id <= orderedRing.Length; id++)
             {
                 var indices = new List<int>();
@@ -1441,7 +1470,7 @@ namespace DDDDD.Wardrobe
                     }
                 if (indices.Count == 0)
                     throw new InvalidOperationException(
-                        $"{pants.name} 缺少 Waist72 Role 4/ID {id}，无法执行裤腰内收。");
+                        $"{pants.name} 缺少 Waist{orderedRing.Length} Role 4/ID {id}，无法执行裤腰内收。");
                 orderedRing[id - 1] = indices.Aggregate(Vector3.zero,
                     (sum, index) => sum + original[index]) / indices.Count;
             }
@@ -1457,7 +1486,7 @@ namespace DDDDD.Wardrobe
             }
             if (axis.sqrMagnitude < 1e-10f)
                 throw new InvalidOperationException(
-                    $"{pants.name} 的 Waist72 无法计算稳定截面方向。");
+                    $"{pants.name} 的 Waist{orderedRing.Length} 无法计算稳定截面方向。");
             axis.Normalize();
 
             HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
@@ -1783,6 +1812,86 @@ namespace DDDDD.Wardrobe
             }
         }
 
+        // The neck can differ by several centimetres between outfits. Distribute that
+        // correction through a few connected topology rows instead of stretching only the
+        // first triangle row. UVs, triangle indices and imported normal/tangent splits stay
+        // untouched; only positions and the matching skin weights are blended.
+        static void BlendMovingTransitionTopologyBand(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count, int ringCount)
+        {
+            var movingParts = Enumerable.Range(1, count)
+                .SelectMany(id => lookup[(movingRole, id)])
+                .Select(value => value.part).Distinct().ToArray();
+            foreach (Part part in movingParts)
+            {
+                var seam = new List<(Vector3 source, Vector3 target, BoneWeight weight)>();
+                var boundary = new HashSet<int>();
+                for (int id = 1; id <= count; id++)
+                {
+                    VertexReference anchor = lookup[(anchorRole, id)][0];
+                    BoneWeight[] anchorWeights = anchor.part.mesh.boneWeights;
+                    BoneWeight targetWeight = RemapWeight(anchorWeights[anchor.index],
+                        anchor.part.renderer.bones, part.renderer.bones);
+                    Vector3 target = Average(lookup[(anchorRole, id)]);
+                    foreach (VertexReference moving in lookup[(movingRole, id)]
+                                 .Where(value => value.part == part))
+                    {
+                        seam.Add((World(moving), target, targetWeight));
+                        boundary.Add(moving.index);
+                    }
+                }
+                if (seam.Count == 0 || boundary.Count == 0) continue;
+
+                Mesh mesh = part.mesh;
+                HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
+                var distance = new Dictionary<int, int>();
+                var frontier = new HashSet<int>(boundary);
+                foreach (int index in boundary) distance[index] = 0;
+                for (int ring = 1; ring <= ringCount; ring++)
+                {
+                    var next = new HashSet<int>();
+                    foreach (int index in frontier)
+                    foreach (int neighbor in adjacency[index])
+                    {
+                        if (distance.ContainsKey(neighbor)) continue;
+                        distance[neighbor] = ring;
+                        next.Add(neighbor);
+                    }
+                    frontier = next;
+                    if (frontier.Count == 0) break;
+                }
+
+                Vector3[] vertices = mesh.vertices;
+                BoneWeight[] weights = mesh.boneWeights;
+                foreach (KeyValuePair<int, int> item in distance)
+                {
+                    if (item.Value == 0 || item.Value > ringCount) continue;
+                    int index = item.Key;
+                    Vector3 world = part.renderer.transform.TransformPoint(vertices[index]);
+                    int nearest = 0;
+                    float nearestDistance = float.MaxValue;
+                    for (int seamIndex = 0; seamIndex < seam.Count; seamIndex++)
+                    {
+                        float value = (world - seam[seamIndex].source).sqrMagnitude;
+                        if (value >= nearestDistance) continue;
+                        nearestDistance = value;
+                        nearest = seamIndex;
+                    }
+                    float normalized = 1f - item.Value / (ringCount + 1f);
+                    float blend = normalized * normalized * (3f - 2f * normalized);
+                    Vector3 correction = seam[nearest].target - seam[nearest].source;
+                    vertices[index] = part.renderer.transform.InverseTransformPoint(
+                        world + correction * blend);
+                    if (weights.Length == vertices.Length)
+                        weights[index] = BlendWeights(weights[index], seam[nearest].weight, blend);
+                }
+                mesh.vertices = vertices;
+                if (weights.Length == vertices.Length) mesh.boneWeights = weights;
+                mesh.RecalculateBounds();
+            }
+        }
+
         static Vector3Int GridCell(Vector3 point, float size) => new Vector3Int(
             Mathf.FloorToInt(point.x / size), Mathf.FloorToInt(point.y / size), Mathf.FloorToInt(point.z / size));
 
@@ -1838,8 +1947,6 @@ namespace DDDDD.Wardrobe
                 part.offset = cursor;
                 cursor += part.mesh.vertexCount;
             }
-            Dictionary<(SkinnedMeshRenderer renderer, int vertex), int> neckTriangleWeld =
-                BuildNeckTriangleWeldMap(parts);
             cursor = 0;
             var vertices = new Vector3[total];
             var normals = new Vector3[total];
@@ -1882,10 +1989,8 @@ namespace DDDDD.Wardrobe
                 }
                 for (int subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
                 {
-                    triangles.Add(mesh.GetTriangles(subMesh).Select(value =>
-                        neckTriangleWeld.TryGetValue((part.renderer, value), out int welded)
-                            ? welded
-                            : value + part.offset).ToArray());
+                    triangles.Add(mesh.GetTriangles(subMesh)
+                        .Select(value => value + part.offset).ToArray());
                     materials.Add(subMesh < part.renderer.sharedMaterials.Length ? part.renderer.sharedMaterials[subMesh] : null);
                 }
             }
@@ -1922,54 +2027,6 @@ namespace DDDDD.Wardrobe
                 DestroyRuntimeObject(renderer.gameObject);
             }
             return target;
-        }
-
-        static Dictionary<(SkinnedMeshRenderer renderer, int vertex), int> BuildNeckTriangleWeldMap(
-            IReadOnlyList<Part> parts)
-        {
-            var byRoleAndId = new Dictionary<(int role, int id), List<(Part part, int vertex)>>();
-            foreach (Part part in parts)
-            {
-                var seamIds = new List<Vector2>();
-                part.mesh.GetUVs(1, seamIds);
-                if (seamIds.Count != part.mesh.vertexCount)
-                    throw new InvalidOperationException(
-                        $"{part.renderer.name} 缺少完整 UV2 接缝数据，无法连接 Neck24。");
-
-                for (int vertex = 0; vertex < seamIds.Count; vertex++)
-                {
-                    int role = Mathf.RoundToInt(seamIds[vertex].x);
-                    int id = Mathf.RoundToInt(seamIds[vertex].y);
-                    if ((role != 1 && role != 2) || id < 1 || id > 24) continue;
-                    if (!byRoleAndId.TryGetValue((role, id), out List<(Part part, int vertex)> values))
-                        byRoleAndId[(role, id)] = values = new List<(Part part, int vertex)>();
-                    values.Add((part, vertex));
-                }
-            }
-
-            var result = new Dictionary<(SkinnedMeshRenderer renderer, int vertex), int>();
-            for (int id = 1; id <= 24; id++)
-            {
-                if (!byRoleAndId.TryGetValue((1, id), out List<(Part part, int vertex)> heads) ||
-                    !byRoleAndId.TryGetValue((2, id), out List<(Part part, int vertex)> tops) ||
-                    heads.Count == 0 || tops.Count == 0)
-                    throw new InvalidOperationException($"Neck24 缺少 Role 1/2 的 ID {id}，无法执行拓扑连接。");
-
-                // Unity can duplicate an authored seam vertex at a UV/normal split. Redirect
-                // every duplicate on both sides to one head-side index. Head and top triangles
-                // therefore share the same 24 indices after combining instead of merely using
-                // two coincident open boundaries.
-                int canonical = heads[0].part.offset + heads[0].vertex;
-                foreach ((Part part, int vertex) value in heads.Concat(tops))
-                    result[(value.part.renderer, value.vertex)] = canonical;
-            }
-            int sharedVertexCount = result.Values.Distinct().Count();
-            if (sharedVertexCount != 24)
-                throw new InvalidOperationException(
-                    $"Neck24 拓扑连接应生成 24 个共享索引，实际为 {sharedVertexCount}。");
-            UnityEngine.Debug.Log(
-                $"DDDDD_NECK_TOPOLOGY_WELD sharedVertices={sharedVertexCount} remappedVertices={result.Count}");
-            return result;
         }
 
         public static void ReleaseGeneratedMeshes(GameObject root)
@@ -2010,7 +2067,33 @@ namespace DDDDD.Wardrobe
                 var source = subjectPrefab.GetComponentInChildren<Animator>(true);
                 if (source != null) animator.avatar = source.avatar;
             }
-            if (controller != null) animator.runtimeAnimatorController = controller;
+            if (controller == null)
+                throw new InvalidOperationException("DDDDD 角色缺少 RuntimeAnimatorController，无法播放状态机。");
+            animator.runtimeAnimatorController = controller;
+            animator.enabled = true;
+            animator.applyRootMotion = false;
+            animator.updateMode = AnimatorUpdateMode.Normal;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        public static Animator ActivateAnimator(GameObject root)
+        {
+            if (root == null) throw new ArgumentNullException(nameof(root));
+            Animator animator = root.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null || !animator.avatar.isValid)
+                throw new InvalidOperationException("DDDDD 当前角色缺少有效 Animator/Avatar。");
+            if (animator.runtimeAnimatorController == null)
+                throw new InvalidOperationException("DDDDD 当前角色没有状态机 Controller。");
+
+            animator.enabled = true;
+            animator.applyRootMotion = false;
+            animator.updateMode = AnimatorUpdateMode.Normal;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.Rebind();
+            animator.Update(0f);
+            animator.Play(0, 0, 0f);
+            animator.Update(0f);
+            return animator;
         }
 
         static void ValidateResult(GameObject root, SkinnedMeshRenderer renderer)

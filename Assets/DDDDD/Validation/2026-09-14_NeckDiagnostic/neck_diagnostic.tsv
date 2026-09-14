@@ -1,0 +1,5 @@
+﻿DDDDD neck seam diagnostic
+Date: 2026-09-14
+Case	Code	IndexWeld	Transition	TopAnchor	UvSafeBasis	TransitionRings	RawMaxGap	BestMaxGap	BestShift	BestReverse	DegenerateTriangles	NeckMaxTriangleEdge	Uv0Count	RunForward	Result
+P_RunForward_Cross12111	12111	False	True	False	True	3	0.0790218	0.0000001	3	True	83	0.0719297	24730	True	PASS
+Q_RunForward_Cross12121	12121	False	True	False	True	3	0.0790219	0.0000001	3	True	65	0.0719298	24063	True	PASS

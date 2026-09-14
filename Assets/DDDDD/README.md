@@ -1,5 +1,14 @@
 # DDDDD 七物理组件 / 五逻辑槽位换装测试
 
+## 颈部跨套装接缝修复（2026-09-14）
+
+- 修复男性 `12111` / `12121` 中“初始头部 + 久经沙场上衣”颈口出现放射黑三角和视觉裂缝的问题。
+- UV0 和用于协议标记的 UV2 均保持原样；合并时不再把上衣颈环三角形强制改成头部顶点索引。
+- 接缝两侧保留各自的 UV／法线／切线分裂顶点，Unity 只同步循环配对后的世界位置和蒙皮权重。
+- 上衣颈环的位移修正通过 3 个相邻拓扑层渐进衰减，避免只拉伸第一排三角面。
+- 男、女交替的 64 种组合回归为 `64/64 PASS`；男性 `12111`、`12121` 在 `RunForward` 动画中接缝最大残差均约 `0.0000001 m`。
+- 颈部专项截图和机器报告位于 `Assets/DDDDD/Validation/2026-09-14_NeckDiagnostic/`。
+
 ## 男女尺寸表与菜单公开（2026-09-11）
 
 - C 键菜单公开“男性主角 / 女性主角”选择，并继续公开头部、上衣、手套、裤子和鞋子五个逻辑槽位。
@@ -68,7 +77,7 @@ DDDDDSevenPartWardrobeUI
 当前七组件场景唯一的 DDDDD 外部运行资源依赖是：
 
 ```text
-Assets/CCCCC/CharacterController/SimpleLocomotion.controller
+Assets/CCCCC_SevenSlot_Experiment/CharacterController/SimpleLocomotion.controller
 ```
 
 它提供 Idle、Run、Jump 等测试动作。雾效、后处理和其他 CCCCC Shader 插件不是换装依赖；七组件场景中的旧 Tfog 演示对象已禁用并解除脚本/材质引用。
@@ -91,12 +100,12 @@ Assets/CCCCC/CharacterController/SimpleLocomotion.controller
 → 六个接缝闭环循环匹配
 → 手脚受限刚体位置/方向追踪
 → 边界吸附与过渡带平滑
-→ 法线、切线和权重同步
+→ 边界位置和蒙皮权重同步；保留各部件原始 UV、法线和切线
 → 七部件合并成一个 SkinnedMeshRenderer
 → 仅保留初始主体的一套 Mixamo/Humanoid 骨架与 Avatar
 ```
 
-当前不会创建桥接三角面；两侧边界保持各自拓扑顶点，但位置、法线、切线和骨骼权重被同步，最后由一个蒙皮渲染器统一绘制。
+当前不会创建跨材质桥接三角面；两侧边界保持各自拓扑顶点和切线空间，只同步位置与骨骼权重，最后由一个蒙皮渲染器统一绘制。这样既能在动画中保持边界重合，也不会破坏独立 UV 图集和法线贴图。
 
 构建完成后会立即释放七份中间网格；替换、失败、取消或退出时会释放运行时生成的合并网格，避免反复换装堆积动态 Mesh。
 
@@ -119,8 +128,26 @@ Assets/CCCCC/CharacterController/SimpleLocomotion.controller
 - 32 组合机器报告：`Assets/DDDDD/Validation/2026-09-10_DDDDD_32组合测试.tsv`。
 - `11111`、`22222`、`12121`、`22212` 已使用同步离屏相机重新生成完整全身截图，截图期间只临时关闭地面渲染器，地面 Collider 和场景对象保持不变。
 
+## 女性重定向与男女切换（2026-09-11）
+
+- 女性两套七部件（女初始、女运动）已接入 `femaleProfile`，使用女性初始上衣自身的 Mixamo/Humanoid 骨架和 Avatar。
+- C 键面板可以在男性主角与女性主角之间切换；切换会清空组合缓存，防止跨性别骨架、接缝或尺寸表残留。
+- 男女接缝协议独立：男性为 Neck24 / Waist72 / Wrist64 / Ankle64，女性为 Neck26 / Waist36 / Wrist14 / Ankle22。
+- 运行时合并器按当前性别从 UV2 Role/ID 动态推断接缝点数，并要求接缝两侧 ID 连续且完全相同。
+- 五槽位 32 组合以男、女交替方式执行，共 64 次完整运行时构建，结果为 `64/64 PASS`。
+- 男女最终角色均为 65 骨 / 65 BindPose，左右各 15 根手指骨有实际蒙皮权重，没有四肢拉长、模型坍缩或性别缓存串用。
+- 机器报告：`Assets/DDDDD/Validation/2026-09-11_DDDDD_男女切换64组合测试.tsv`。
+- 女性两套原始 Base Color 图集已同步：女初始使用白上衣、蓝牛仔裤图集，女运动使用白背心、卡其服装图集；七部件按套装共享各自的一张原 UV 图集材质。
+
 详细报告位于 Git 仓库：
 
 ```text
 Documentation/Reports/DDDDD_七组件五槽位_2026-09-10/
 ```
+
+## Animator 状态机修复（2026-09-11）
+
+- 场景构建器已改为读取当前真实的 `SimpleLocomotion.controller` 路径；资源不存在时直接终止构建，不再静默生成 Controller 为 None 的角色。
+- 正式应用和缓存克隆角色激活后都会执行 Animator Rebind，并重新交给 `DDDDDPlayerController` 驱动。
+- `JumpPlaybackSpeed` 会在跳跃触发时自动计算，避免 Jump 状态停在第一帧。
+- 男性与女性 `11111` 已分别通过 RunForward 状态切换与播放时间推进测试，结果见 `Assets/DDDDD/Validation/2026-09-11_DDDDD_Animator状态机播放测试.tsv`。
