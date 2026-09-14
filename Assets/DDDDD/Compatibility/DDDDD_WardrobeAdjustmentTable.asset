@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.2
+  version: 2.3
   gender: 0
   rules:
   - ruleId: WAIST_T1_P1
@@ -224,16 +224,16 @@ MonoBehaviour:
     meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 20
-    enableSmoothing: 0
-    smoothingRings: 0
-    enablePlanarize: 0
-    planarizeLimitMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 4
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: Male left wrist uses a male-only 20 mm transition after rigid glove tracking
+    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
   - ruleId: SEAM_LW_T2_G1
     enabled: 1
     seam: 2
@@ -251,16 +251,16 @@ MonoBehaviour:
     meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 20
-    enableSmoothing: 0
-    smoothingRings: 0
-    enablePlanarize: 0
-    planarizeLimitMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 4
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: Male left wrist uses a male-only 20 mm transition after rigid glove tracking
+    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
   - ruleId: SEAM_LW_T2_G2
     enabled: 1
     seam: 2
@@ -332,16 +332,16 @@ MonoBehaviour:
     meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 20
-    enableSmoothing: 0
-    smoothingRings: 0
-    enablePlanarize: 0
-    planarizeLimitMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 4
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: Male right wrist uses a male-only 20 mm transition after rigid glove tracking
+    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
   - ruleId: SEAM_RW_T2_G1
     enabled: 1
     seam: 3
@@ -359,16 +359,16 @@ MonoBehaviour:
     meetingMode: 0
     transitionRings: 0
     transitionRadiusMillimeters: 20
-    enableSmoothing: 0
-    smoothingRings: 0
-    enablePlanarize: 0
-    planarizeLimitMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 4
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: Male right wrist uses a male-only 20 mm transition after rigid glove tracking
+    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
   - ruleId: SEAM_RW_T2_G2
     enabled: 1
     seam: 3

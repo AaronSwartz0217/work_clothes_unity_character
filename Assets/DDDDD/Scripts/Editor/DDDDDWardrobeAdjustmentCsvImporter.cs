@@ -31,7 +31,7 @@ namespace DDDDD.Wardrobe.Editor
             DDDDDWardrobeAdjustmentTable male = Import(maleCsvPath, MaleAssetPath);
             DDDDDWardrobeAdjustmentTable female = Import(femaleCsvPath, FemaleAssetPath);
             ImportSeamRules(Path.GetFullPath(
-                "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_2.csv"), male);
+                "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_3.csv"), male);
             ImportSeamRules(Path.GetFullPath(
                 "Assets/DDDDD/Compatibility/DDDDD_Female_SeamRules_v2_2.csv"), female);
         }
@@ -131,7 +131,9 @@ namespace DDDDD.Wardrobe.Editor
             }
             if (table.Gender != importedGender.Value)
                 throw new InvalidDataException("Seam CSV gender does not match the target table.");
-            table.ReplaceImportedSeamRules("2.2", importedGender.Value, imported);
+            string version = csvPath.IndexOf("v2_3", StringComparison.OrdinalIgnoreCase) >= 0
+                ? "2.3" : "2.2";
+            table.ReplaceImportedSeamRules(version, importedGender.Value, imported);
             EditorUtility.SetDirty(table);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
