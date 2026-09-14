@@ -1,0 +1,13 @@
+Gender,RuleId,Enabled,Seam,FirstOutfit,SecondOutfit,CorrespondenceMode,ForcedShift,ForcedReverse,MinimumImprovementRatio,EnableLimbTracking,MaximumTrackingCorrectionMm,MaximumTrackingRotationDeg,MinimumPcaAnisotropy,TransitionMode,TransitionRings,TransitionRadiusMm,EnableSmoothing,SmoothingRings,EnablePlanarize,PlanarizeLimitMm,MaximumSnapDistanceMm,SyncBoundaryWeights,ApplyInPreview,ApplyOnFinal,Priority,Note
+Female,SEAM_NECK_H1_T1,true,Neck,1,1,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female neck same-outfit baseline
+Female,SEAM_NECK_H1_T2,true,Neck,1,2,Forced,1,false,0.85,false,250,25,0.015,TopologyRings,3,0,true,3,false,0,120,true,true,true,100,Female neck global threshold rejected the better mapping
+Female,SEAM_NECK_H2_T1,true,Neck,2,1,Forced,25,false,0.85,false,250,25,0.015,TopologyRings,3,0,true,3,false,0,120,true,true,true,100,Female neck cross-outfit correction
+Female,SEAM_NECK_H2_T2,true,Neck,2,2,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female neck same-outfit baseline
+Female,SEAM_LW_T1_G1,true,LeftWrist,1,1,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female left wrist same-outfit baseline
+Female,SEAM_LW_T1_G2,true,LeftWrist,1,2,AuthoredIds,0,false,0.85,true,250,25,0.015,SpatialRadius,0,45,true,2,true,6,120,true,true,true,100,Preserve current correct female left wrist
+Female,SEAM_LW_T2_G1,true,LeftWrist,2,1,Forced,13,false,0.85,true,250,25,0.015,SpatialRadius,0,45,true,2,true,6,120,true,true,true,100,Preserve current correct female left wrist
+Female,SEAM_LW_T2_G2,true,LeftWrist,2,2,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female left wrist same-outfit baseline
+Female,SEAM_RW_T1_G1,true,RightWrist,1,1,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female right wrist same-outfit baseline
+Female,SEAM_RW_T1_G2,true,RightWrist,1,2,Forced,13,false,0.85,true,250,25,0.015,SpatialRadius,0,45,true,2,true,6,120,true,true,true,100,Preserve current correct female right wrist
+Female,SEAM_RW_T2_G1,true,RightWrist,2,1,Forced,1,false,0.85,true,250,25,0.015,SpatialRadius,0,45,true,2,true,6,120,true,true,true,100,Preserve current correct female right wrist
+Female,SEAM_RW_T2_G2,true,RightWrist,2,2,AuthoredIds,0,false,0.85,false,250,25,0.015,None,0,0,false,0,false,0,120,true,true,true,100,Female right wrist same-outfit baseline

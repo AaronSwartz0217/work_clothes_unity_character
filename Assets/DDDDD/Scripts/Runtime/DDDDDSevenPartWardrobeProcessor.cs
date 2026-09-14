@@ -125,11 +125,14 @@ namespace DDDDD.Wardrobe
             DDDDDWardrobeAdjustmentRule[] active = table.Resolve(combination, forPreview)
                 .Where(rule => rule != null && rule.action != DDDDDWardrobeAdjustmentAction.None)
                 .ToArray();
-            if (active.Length == 0) return combination + "：默认尺寸（不调整）";
-            return combination + "：" + string.Join("；", active.Select(rule =>
+            DDDDDSeamConnectionRule[] seams = table.ResolveSeams(combination, forPreview);
+            string size = active.Length == 0 ? "默认尺寸" : string.Join("；", active.Select(rule =>
                 rule.action == DDDDDWardrobeAdjustmentAction.RadialInset
                     ? $"{rule.ruleId} 径向内收 {rule.radialInsetMillimeters:F1} mm/{rule.transitionRings}圈"
                     : $"{rule.ruleId} {rule.action}"));
+            string seam = seams.Length == 0 ? "接缝回退算法" :
+                "接缝表 " + string.Join("/", seams.Select(rule => rule.ruleId));
+            return combination + "：" + size + "；" + seam;
         }
 
         public string DescribeGenderAvailability(DDDDDCharacterGender gender)
@@ -191,10 +194,12 @@ namespace DDDDD.Wardrobe
         }
 
         public DDDDDSevenPartParts Resolve(string combination) =>
-            Resolve(combination, Array.Empty<DDDDDWardrobeAdjustmentRule>());
+            Resolve(combination, Array.Empty<DDDDDWardrobeAdjustmentRule>(),
+                Array.Empty<DDDDDSeamConnectionRule>());
 
         DDDDDSevenPartParts Resolve(string combination,
-            DDDDDWardrobeAdjustmentRule[] adjustmentRules)
+            DDDDDWardrobeAdjustmentRule[] adjustmentRules,
+            DDDDDSeamConnectionRule[] seamRules)
         {
             ValidateCombination(combination);
             return new DDDDDSevenPartParts
@@ -208,6 +213,7 @@ namespace DDDDD.Wardrobe
                 shoeRight = Select(combination[4], SelectedOutfit1.parts.shoeRight, SelectedOutfit2.parts.shoeRight),
                 trackLimbPosition = true,
                 adjustmentRules = adjustmentRules ?? Array.Empty<DDDDDWardrobeAdjustmentRule>(),
+                seamRules = seamRules ?? Array.Empty<DDDDDSeamConnectionRule>(),
             };
         }
 
@@ -229,6 +235,20 @@ namespace DDDDD.Wardrobe
             return rules;
         }
 
+        public DDDDDSeamConnectionRule[] ResolveSeamRules(string combination, bool forPreview)
+        {
+            DDDDDWardrobeAdjustmentTable table = SelectedAdjustmentTable;
+            if (table == null) return Array.Empty<DDDDDSeamConnectionRule>();
+            if (table.Gender != selectedGender)
+                throw new InvalidOperationException($"{SelectedGenderName} cannot use the seam table for " +
+                    $"{GenderName(table.Gender)} ({table.name}).");
+            DDDDDSeamConnectionRule[] rules = table.ResolveSeams(combination, forPreview);
+            LastResolvedAdjustmentSummary += rules.Length == 0
+                ? "；未命中接缝表，使用兼容回退"
+                : "；接缝规则：" + string.Join(", ", rules.Select(rule => rule.ruleId));
+            return rules;
+        }
+
         public void BuildPreviewOverFrames(string combination,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
@@ -238,7 +258,8 @@ namespace DDDDD.Wardrobe
                 return;
             }
             DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, true);
-            StartCoroutine(BuildInstanceRoutine(combination, rules, completed, failed));
+            DDDDDSeamConnectionRule[] seamRules = ResolveSeamRules(combination, true);
+            StartCoroutine(BuildInstanceRoutine(combination, rules, seamRules, completed, failed));
         }
 
         public void Apply(string combination)
@@ -256,16 +277,18 @@ namespace DDDDD.Wardrobe
                 return;
             }
             DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, false);
-            StartCoroutine(ApplyRoutine(combination, rules, completed, failed));
+            DDDDDSeamConnectionRule[] seamRules = ResolveSeamRules(combination, false);
+            StartCoroutine(ApplyRoutine(combination, rules, seamRules, completed, failed));
         }
 
         IEnumerator ApplyRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
+            DDDDDSeamConnectionRule[] seamRules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             GameObject next = null;
             DDDDDSevenPartBuildReport report = null;
             Exception error = null;
-            IEnumerator build = BuildInstanceRoutine(combination, rules,
+            IEnumerator build = BuildInstanceRoutine(combination, rules, seamRules,
                 (value, valueReport) => { next = value; report = valueReport; },
                 exception => error = exception);
             while (build.MoveNext()) yield return build.Current;
@@ -308,6 +331,7 @@ namespace DDDDD.Wardrobe
         }
 
         IEnumerator BuildInstanceRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
+            DDDDDSeamConnectionRule[] seamRules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             IsProcessing = true;
@@ -330,7 +354,7 @@ namespace DDDDD.Wardrobe
                 yield break;
             }
 
-            string cacheKey = BuildCacheKey(selectedGender, combination, rules);
+            string cacheKey = BuildCacheKey(selectedGender, combination, rules, seamRules);
             if (cache.TryGetValue(cacheKey, out CacheEntry cached) && cached.template != null)
             {
                 Touch(cached);
@@ -350,7 +374,7 @@ namespace DDDDD.Wardrobe
             try
             {
                 assembler = DDDDDSevenPartAssembler.BuildOverFrames(SelectedSkeleton,
-                    Resolve(combination, rules), SelectedAnimatorController, combination,
+                    Resolve(combination, rules, seamRules), SelectedAnimatorController, combination,
                     (value, valueReport) => { built = value; report = valueReport; });
             }
             catch (Exception exception) { error = exception; }
@@ -505,7 +529,8 @@ namespace DDDDD.Wardrobe
         }
 
         static string BuildCacheKey(DDDDDCharacterGender gender, string combination,
-            IEnumerable<DDDDDWardrobeAdjustmentRule> rules)
+            IEnumerable<DDDDDWardrobeAdjustmentRule> rules,
+            IEnumerable<DDDDDSeamConnectionRule> seamRules)
         {
             string adjustmentKey = string.Join(";", (rules ??
                     Array.Empty<DDDDDWardrobeAdjustmentRule>())
@@ -515,7 +540,21 @@ namespace DDDDD.Wardrobe
                                 $"{rule.radialInsetMillimeters:F4}:" +
                                 $"{rule.axialOffsetMillimeters:F4}:" +
                                 $"{rule.transitionRings}"));
-            return gender + "|" + combination + "|" + adjustmentKey;
+            string seamKey = string.Join(";", (seamRules ?? Array.Empty<DDDDDSeamConnectionRule>())
+                .Where(rule => rule != null && rule.enabled)
+                .OrderBy(rule => rule.seam)
+                .ThenBy(rule => rule.ruleId, StringComparer.Ordinal)
+                .Select(rule => $"{rule.ruleId}:{(int)rule.seam}:{(int)rule.correspondenceMode}:" +
+                                $"{rule.forcedShift}:{rule.forcedReverse}:" +
+                                $"{rule.minimumImprovementRatio:F4}:{rule.enableLimbTracking}:" +
+                                $"{rule.maximumTrackingCorrectionMillimeters:F3}:" +
+                                $"{rule.maximumTrackingRotationDegrees:F3}:" +
+                                $"{(int)rule.transitionMode}:{rule.transitionRings}:" +
+                                $"{rule.transitionRadiusMillimeters:F3}:" +
+                                $"{rule.enableSmoothing}:{rule.smoothingRings}:" +
+                                $"{rule.enablePlanarize}:{rule.planarizeLimitMillimeters:F3}:" +
+                                $"{rule.maximumSnapDistanceMillimeters:F3}:{rule.syncBoundaryWeights}"));
+            return gender + "|" + combination + "|" + adjustmentKey + "|" + seamKey;
         }
 
         DDDDDSevenPartOutfitSet SelectSet(char style) =>

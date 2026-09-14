@@ -26,6 +26,8 @@ namespace DDDDD.Wardrobe
         public bool trackLimbPosition = true;
         [NonSerialized] public DDDDDWardrobeAdjustmentRule[] adjustmentRules =
             Array.Empty<DDDDDWardrobeAdjustmentRule>();
+        [NonSerialized] public DDDDDSeamConnectionRule[] seamRules =
+            Array.Empty<DDDDDSeamConnectionRule>();
 
         public bool UsesSplitLimbs => gloveLeft != null && gloveRight != null && shoeLeft != null && shoeRight != null;
         public GameObject[] ToArray() => UsesSplitLimbs
@@ -114,14 +116,76 @@ namespace DDDDD.Wardrobe
             }
         }
 
-        static readonly (int anchor, int moving, string label)[] SeamPairs =
+        readonly struct SeamRuntimeConfig
         {
-            (1, 2, "颈部 Neck"),
-            (3, 4, "腰部 Waist"),
-            (5, 6, "左手腕 Wrist"),
-            (7, 8, "右手腕 Wrist"),
-            (9, 10, "左脚踝 Ankle"),
-            (11, 12, "右脚踝 Ankle"),
+            public readonly DDDDDSeamCorrespondenceMode correspondenceMode;
+            public readonly int forcedShift;
+            public readonly bool forcedReverse;
+            public readonly float improvementRatio;
+            public readonly bool trackLimb;
+            public readonly float maximumTrackingCorrection;
+            public readonly float maximumTrackingRotation;
+            public readonly float minimumPcaAnisotropy;
+            public readonly DDDDDSeamTransitionMode transitionMode;
+            public readonly int transitionRings;
+            public readonly float transitionRadius;
+            public readonly bool smooth;
+            public readonly int smoothingRings;
+            public readonly bool planarize;
+            public readonly float planarizeLimit;
+            public readonly float maximumSnapDistance;
+            public readonly bool syncBoundaryWeights;
+            public readonly string ruleId;
+
+            public SeamRuntimeConfig(DDDDDSeamConnectionRule rule, bool fallbackTrack,
+                DDDDDSeamKind seam)
+            {
+                bool wrist = seam == DDDDDSeamKind.LeftWrist || seam == DDDDDSeamKind.RightWrist;
+                bool ankle = seam == DDDDDSeamKind.LeftAnkle || seam == DDDDDSeamKind.RightAnkle;
+                bool neck = seam == DDDDDSeamKind.Neck;
+                correspondenceMode = rule?.correspondenceMode ?? DDDDDSeamCorrespondenceMode.Adaptive;
+                forcedShift = rule?.forcedShift ?? 0;
+                forcedReverse = rule != null && rule.forcedReverse;
+                improvementRatio = rule == null ? SeamCorrespondenceImprovementRatio :
+                    Mathf.Clamp01(rule.minimumImprovementRatio);
+                trackLimb = fallbackTrack && (rule?.enableLimbTracking ?? (wrist || ankle));
+                maximumTrackingCorrection = Mathf.Max(0f,
+                    (rule?.maximumTrackingCorrectionMillimeters ?? 250f) * 0.001f);
+                maximumTrackingRotation = Mathf.Max(0f,
+                    rule?.maximumTrackingRotationDegrees ?? (wrist ? 25f : 20f));
+                minimumPcaAnisotropy = Mathf.Max(0f,
+                    rule?.minimumPcaAnisotropy ?? HandPcaMinimumAnisotropy);
+                transitionMode = rule?.transitionMode ?? (neck
+                    ? DDDDDSeamTransitionMode.TopologyRings
+                    : wrist || ankle ? DDDDDSeamTransitionMode.SpatialRadius
+                    : DDDDDSeamTransitionMode.None);
+                transitionRings = Mathf.Max(0, rule?.transitionRings ??
+                    (neck ? NeckTransitionRings : SeamSmoothingRings));
+                transitionRadius = Mathf.Max(0f,
+                    (rule?.transitionRadiusMillimeters ?? (wrist ? 45f : ankle ? 60f : 0f)) * 0.001f);
+                smooth = rule?.enableSmoothing ?? (neck || wrist || ankle);
+                smoothingRings = Mathf.Max(0, rule?.smoothingRings ??
+                    (neck ? NeckTransitionRings : SeamSmoothingRings));
+                planarize = rule?.enablePlanarize ?? (wrist || ankle);
+                planarizeLimit = Mathf.Max(0f,
+                    (rule?.planarizeLimitMillimeters ??
+                     (wrist ? WristFirstRowPlanarizeLimit * 1000f :
+                      ankle ? AnkleFirstRowPlanarizeLimit * 1000f : 0f)) * 0.001f);
+                maximumSnapDistance = Mathf.Max(0f,
+                    (rule?.maximumSnapDistanceMillimeters ?? MaximumSeamSnapDistance * 1000f) * 0.001f);
+                syncBoundaryWeights = rule?.syncBoundaryWeights ?? true;
+                ruleId = rule?.ruleId ?? "fallback";
+            }
+        }
+
+        static readonly (int anchor, int moving, DDDDDSeamKind seam, string label)[] SeamPairs =
+        {
+            (1, 2, DDDDDSeamKind.Neck, "颈部 Neck"),
+            (3, 4, DDDDDSeamKind.Waist, "腰部 Waist"),
+            (5, 6, DDDDDSeamKind.LeftWrist, "左手腕 Wrist"),
+            (7, 8, DDDDDSeamKind.RightWrist, "右手腕 Wrist"),
+            (9, 10, DDDDDSeamKind.LeftAnkle, "左脚踝 Ankle"),
+            (11, 12, DDDDDSeamKind.RightAnkle, "右脚踝 Ankle"),
         };
 
         public static IEnumerator BuildOverFrames(GameObject subjectSkeletonPrefab, DDDDDSevenPartParts parts,
@@ -175,7 +239,7 @@ namespace DDDDD.Wardrobe
             LastRuntimeProgress = combination + ":ADJUST_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
             yield return null;
             LastRuntimeProgress = combination + ":WELD_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
-            IEnumerator weld = WeldAllOverFrames(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
+            IEnumerator weld = WeldAllOverFrames(renderers, parts.seamRules, parts.trackLimbPosition,
                 (error, smoothing, tracking) => { seamError = error; smoothingDisplacement = smoothing;
                     limbTrackingCorrection = tracking; });
             while (weld.MoveNext()) yield return weld.Current;
@@ -232,7 +296,7 @@ namespace DDDDD.Wardrobe
                 }
                 report.maximumWardrobeAdjustment = ApplyAdjustmentRules(parts, renderers,
                     out report.wardrobeAdjustmentSummary);
-                report.maximumSeamError = WeldAll(renderers, MaximumSeamSnapDistance, parts.trackLimbPosition,
+                report.maximumSeamError = WeldAll(renderers, parts.seamRules, parts.trackLimbPosition,
                     out float smoothingDisplacement, out float trackingCorrection);
                 report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
                 report.maximumLimbTrackingCorrection = trackingCorrection;
@@ -461,7 +525,7 @@ namespace DDDDD.Wardrobe
             return ratio;
         }
 
-        static float WeldAll(SkinnedMeshRenderer[] renderers, float maximumDistance,
+        static float WeldAll(SkinnedMeshRenderer[] renderers, DDDDDSeamConnectionRule[] seamRules,
             bool trackLimbPosition, out float maximumSmoothingDisplacement,
             out float maximumLimbTrackingCorrection)
         {
@@ -475,8 +539,9 @@ namespace DDDDD.Wardrobe
             {
                 int count = ResolveSeamCount(lookup, pair.anchor, pair.moving, pair.label);
                 string label = pair.label + count;
+                SeamRuntimeConfig config = ResolveSeamConfig(seamRules, pair.seam, trackLimbPosition);
                 maximumError = Mathf.Max(maximumError, WeldPair(lookup, pair.anchor, pair.moving,
-                    count, label, maximumDistance, trackLimbPosition,
+                    count, label, config,
                     out float smoothing, out float tracking));
                 maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
                 maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
@@ -485,7 +550,8 @@ namespace DDDDD.Wardrobe
             return maximumError;
         }
 
-        static IEnumerator WeldAllOverFrames(SkinnedMeshRenderer[] renderers, float maximumDistance,
+        static IEnumerator WeldAllOverFrames(SkinnedMeshRenderer[] renderers,
+            DDDDDSeamConnectionRule[] seamRules,
             bool trackLimbPosition, Action<float, float, float> completed)
         {
             var lookup = new Dictionary<(int role, int id), List<VertexReference>>();
@@ -504,12 +570,13 @@ namespace DDDDD.Wardrobe
                 var pair = SeamPairs[pairIndex];
                 int count = ResolveSeamCount(lookup, pair.anchor, pair.moving, pair.label);
                 string label = pair.label + count;
+                SeamRuntimeConfig config = ResolveSeamConfig(seamRules, pair.seam, trackLimbPosition);
                 LastRuntimeProgress = $"WELD_PAIR_BEGIN:{pairIndex + 1}/{SeamPairs.Length}:{label}";
                 float pairError = 0f;
                 float smoothing = 0f;
                 float tracking = 0f;
                 IEnumerator pairRoutine = WeldPairOverFrames(lookup, pair.anchor, pair.moving,
-                    count, label, maximumDistance, trackLimbPosition,
+                    count, label, config,
                     (error, smooth, tracked) =>
                     {
                         pairError = error;
@@ -601,7 +668,9 @@ namespace DDDDD.Wardrobe
 
         static float TrackMovingPartBySeamFrame(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, string label)
+            int anchorRole, int movingRole, int count, string label,
+            float maximumAllowedCorrection, float maximumRotation,
+            float minimumPcaAnisotropy)
         {
             float maximumCorrection = 0f;
             Part[] movingParts = Enumerable.Range(1, count)
@@ -628,7 +697,8 @@ namespace DDDDD.Wardrobe
                 Vector3 sourceNormal = Vector3.zero;
                 Vector3 targetNormal = Vector3.zero;
                 bool boneGuided = isHand && TryBoneGuidedPcaRotation(lookup, anchorRole, movingRole,
-                    sourcePoints, targetPoints, out frameRotation, out sourceNormal, out targetNormal);
+                    sourcePoints, targetPoints, maximumRotation, minimumPcaAnisotropy,
+                    out frameRotation, out sourceNormal, out targetNormal);
                 if (!boneGuided)
                 {
                     frameRotation = RingFrame(targetPoints) * Quaternion.Inverse(RingFrame(sourcePoints));
@@ -639,7 +709,7 @@ namespace DDDDD.Wardrobe
                         sourceNormal = -sourceNormal;
                 }
                 frameRotation = Quaternion.RotateTowards(Quaternion.identity, frameRotation,
-                    isHand ? LimbTrackingMaximumRotation : 20f);
+                    maximumRotation);
                 float translatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, Quaternion.identity);
                 float rotatedRms = RingRms(sourcePoints, targetPoints, sourceCenter, targetCenter, frameRotation);
 
@@ -656,7 +726,7 @@ namespace DDDDD.Wardrobe
                     sourceCenter, targetCenter, sourceNormal, targetNormal, out Quaternion robustRotation))
                 {
                     robustRotation = Quaternion.RotateTowards(Quaternion.identity, robustRotation,
-                        LimbTrackingMaximumRotation);
+                        maximumRotation);
                     float robustRms = RingRms(sourcePoints, targetPoints,
                         sourceCenter, targetCenter, robustRotation);
                     if (robustRms + 1e-8f < selectedRms)
@@ -692,7 +762,7 @@ namespace DDDDD.Wardrobe
                         tangents[index] = new Vector4(localTangent.x, localTangent.y, localTangent.z, tangents[index].w);
                     }
                 }
-                if (maximumCorrection > LimbTrackingMaximumCorrection)
+                if (maximumCorrection > maximumAllowedCorrection)
                     throw new InvalidOperationException($"{label} 接缝坐标架追踪位移异常：{maximumCorrection:F6}m。");
                 mesh.vertices = vertices;
                 if (normals.Length == vertices.Length) mesh.normals = normals;
@@ -705,7 +775,8 @@ namespace DDDDD.Wardrobe
         static bool TryBoneGuidedPcaRotation(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
             int anchorRole, int movingRole, IReadOnlyList<Vector3> source,
-            IReadOnlyList<Vector3> target, out Quaternion rotation,
+            IReadOnlyList<Vector3> target, float maximumRotation,
+            float minimumPcaAnisotropy, out Quaternion rotation,
             out Vector3 sourceNormal, out Vector3 targetNormal)
         {
             rotation = Quaternion.identity;
@@ -732,14 +803,16 @@ namespace DDDDD.Wardrobe
             Quaternion normalRotation = Quaternion.FromToRotation(sourceNormal, targetNormal);
             Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
             Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
-            Vector3 sourceTangent = PrincipalRingTangent(source, sourceCenter, sourceNormal, out _);
-            Vector3 targetTangent = PrincipalRingTangent(target, targetCenter, targetNormal, out _);
+            Vector3 sourceTangent = PrincipalRingTangent(source, sourceCenter, sourceNormal,
+                minimumPcaAnisotropy, out _);
+            Vector3 targetTangent = PrincipalRingTangent(target, targetCenter, targetNormal,
+                minimumPcaAnisotropy, out _);
             Vector3 rotatedSourceTangent = Vector3.ProjectOnPlane(
                 normalRotation * sourceTangent, targetNormal);
             if (rotatedSourceTangent.sqrMagnitude < 1e-10f || targetTangent.sqrMagnitude < 1e-10f)
             {
                 rotation = Quaternion.RotateTowards(Quaternion.identity, normalRotation,
-                    LimbTrackingMaximumRotation);
+                    maximumRotation);
                 return true;
             }
             rotatedSourceTangent.Normalize();
@@ -747,7 +820,7 @@ namespace DDDDD.Wardrobe
             float twist = Vector3.SignedAngle(rotatedSourceTangent, targetTangent, targetNormal);
             rotation = Quaternion.AngleAxis(twist, targetNormal) * normalRotation;
             rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
-                LimbTrackingMaximumRotation);
+                maximumRotation);
             return Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
         }
 
@@ -773,7 +846,7 @@ namespace DDDDD.Wardrobe
         }
 
         static Vector3 PrincipalRingTangent(IReadOnlyList<Vector3> points,
-            Vector3 center, Vector3 normal, out float anisotropy)
+            Vector3 center, Vector3 normal, float minimumAnisotropy, out float anisotropy)
         {
             Vector3 fallback = Vector3.ProjectOnPlane(points[0] - center, normal);
             if (fallback.sqrMagnitude < 1e-10f)
@@ -801,7 +874,7 @@ namespace DDDDD.Wardrobe
             double trace = xx + yy;
             double spread = Math.Sqrt(Math.Max(0.0, (xx - yy) * (xx - yy) + 4.0 * xy * xy));
             anisotropy = trace <= 1e-12 ? 0f : (float)(spread / trace);
-            if (anisotropy < HandPcaMinimumAnisotropy) return axisX;
+            if (anisotropy < minimumAnisotropy) return axisX;
             double angle = 0.5 * Math.Atan2(2.0 * xy, xx - yy);
             Vector3 result = axisX * (float)Math.Cos(angle) + axisY * (float)Math.Sin(angle);
             if (Vector3.Dot(result, fallback) < 0f) result = -result;
@@ -969,81 +1042,83 @@ namespace DDDDD.Wardrobe
         }
 
         static float WeldPair(Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, string label, float maximumDistance,
-            bool trackLimbPosition, out float maximumSmoothingDisplacement,
+            int anchorRole, int movingRole, int count, string label, SeamRuntimeConfig config,
+            out float maximumSmoothingDisplacement,
             out float maximumLimbTrackingCorrection)
         {
             float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
-                maximumDistance, trackLimbPosition, out maximumLimbTrackingCorrection);
+                config, out maximumLimbTrackingCorrection);
             maximumSmoothingDisplacement = 0f;
 
-            bool neckTransition = movingRole == 2;
-            if (movingRole >= 6 || neckTransition)
+            bool requiresBlend = maximumError > 1e-5f || maximumLimbTrackingCorrection > 1e-5f;
+            if (requiresBlend && config.transitionMode != DDDDDSeamTransitionMode.None)
             {
-                if (neckTransition)
+                if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
                     BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
-                        NeckTransitionRings);
+                        config.transitionRings);
                 else
                     BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
-                        movingRole <= 8 ? 0.045f : 0.060f);
-                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, neckTransition ? NeckTransitionRings : SeamSmoothingRings);
-                if (!neckTransition)
-                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                        movingRole == 6 || movingRole == 8
-                            ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
+                        config.transitionRadius);
             }
-            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            if (requiresBlend && config.smooth && config.smoothingRings > 0)
+                maximumSmoothingDisplacement = SmoothSeamTopologyBand(
+                    lookup, movingRole, count, config.smoothingRings);
+            if (requiresBlend && config.planarize && config.planarizeLimit > 0f)
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    config.planarizeLimit);
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count,
+                config.syncBoundaryWeights);
             return maximumError;
         }
 
         static IEnumerator WeldPairOverFrames(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, string label, float maximumDistance,
-            bool trackLimbPosition, Action<float, float, float> completed)
+            int anchorRole, int movingRole, int count, string label, SeamRuntimeConfig config,
+            Action<float, float, float> completed)
         {
             float maximumError = PrepareWeldPair(lookup, anchorRole, movingRole, count, label,
-                maximumDistance, trackLimbPosition, out float tracking);
+                config, out float tracking);
             LastRuntimeProgress = "WELD_PAIR_TRACK_DONE:" + label;
             yield return null;
 
             float smoothing = 0f;
-            bool neckTransition = movingRole == 2;
-            if (movingRole >= 6 || neckTransition)
+            bool requiresBlend = maximumError > 1e-5f || tracking > 1e-5f;
+            if (requiresBlend && config.transitionMode != DDDDDSeamTransitionMode.None)
             {
-                if (neckTransition)
+                if (config.transitionMode == DDDDDSeamTransitionMode.TopologyRings)
                     BlendMovingTransitionTopologyBand(lookup, anchorRole, movingRole, count,
-                        NeckTransitionRings);
+                        config.transitionRings);
                 else
                     BlendMovingTransitionBand(lookup, anchorRole, movingRole, count,
-                        movingRole <= 8 ? 0.045f : 0.060f);
+                        config.transitionRadius);
                 LastRuntimeProgress = "WELD_PAIR_TRANSITION_DONE:" + label;
                 yield return null;
-
+            }
+            if (requiresBlend && config.smooth && config.smoothingRings > 0)
+            {
                 smoothing = SmoothSeamTopologyBand(
-                    lookup, movingRole, count, neckTransition ? NeckTransitionRings : SeamSmoothingRings);
+                    lookup, movingRole, count, config.smoothingRings);
                 LastRuntimeProgress = "WELD_PAIR_SMOOTH_DONE:" + label;
                 yield return null;
-
-                if (!neckTransition)
-                {
-                    PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
-                        movingRole == 6 || movingRole == 8
-                            ? WristFirstRowPlanarizeLimit : AnkleFirstRowPlanarizeLimit);
-                    LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
-                    yield return null;
-                }
+            }
+            if (requiresBlend && config.planarize && config.planarizeLimit > 0f)
+            {
+                PlanarizeFirstTransitionRows(lookup, anchorRole, movingRole, count,
+                    config.planarizeLimit);
+                LastRuntimeProgress = "WELD_PAIR_PLANARIZE_DONE:" + label;
+                yield return null;
             }
 
-            SnapWeldBoundary(lookup, anchorRole, movingRole, count);
+            SnapWeldBoundary(lookup, anchorRole, movingRole, count,
+                config.syncBoundaryWeights);
             LastRuntimeProgress = "WELD_PAIR_SNAP_DONE:" + label;
             yield return null;
             completed?.Invoke(maximumError, smoothing, tracking);
         }
 
         static float PrepareWeldPair(Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count, string label, float maximumDistance,
-            bool trackLimbPosition, out float maximumLimbTrackingCorrection)
+            int anchorRole, int movingRole, int count, string label, SeamRuntimeConfig config,
+            out float maximumLimbTrackingCorrection)
         {
             for (int id = 1; id <= count; id++)
                 if (!lookup.ContainsKey((anchorRole, id)) || !lookup.ContainsKey((movingRole, id)))
@@ -1062,10 +1137,12 @@ namespace DDDDD.Wardrobe
             // Every independently exported side can start at another vertex or
             // traverse the same physical ring in the opposite direction. This is
             // also true for recovered neck/waist boundaries, not only limbs.
-            ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count);
+            ResolveCyclicSeamCorrespondence(lookup, anchorRole, movingRole, count, config);
 
-            maximumLimbTrackingCorrection = trackLimbPosition && movingRole >= 6
-                ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label) : 0f;
+            maximumLimbTrackingCorrection = config.trackLimb && movingRole >= 6
+                ? TrackMovingPartBySeamFrame(lookup, anchorRole, movingRole, count, label,
+                    config.maximumTrackingCorrection, config.maximumTrackingRotation,
+                    config.minimumPcaAnisotropy) : 0f;
 
             float maximumError = 0f;
             for (int id = 1; id <= count; id++)
@@ -1074,9 +1151,24 @@ namespace DDDDD.Wardrobe
                 foreach (var moving in lookup[(movingRole, id)])
                     maximumError = Mathf.Max(maximumError, Vector3.Distance(World(moving), target));
             }
-            if (maximumError > maximumDistance)
-                throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {maximumDistance:F7}m。");
+            if (maximumError > config.maximumSnapDistance)
+                throw new InvalidOperationException($"{label} 初始误差 {maximumError:F7}m 超过 {config.maximumSnapDistance:F7}m。");
             return maximumError;
+        }
+
+        static SeamRuntimeConfig ResolveSeamConfig(DDDDDSeamConnectionRule[] rules,
+            DDDDDSeamKind seam, bool fallbackTrack)
+        {
+            DDDDDSeamConnectionRule selected = (rules ?? Array.Empty<DDDDDSeamConnectionRule>())
+                .Where(rule => rule != null && rule.enabled && rule.seam == seam)
+                .OrderByDescending(rule => rule.priority)
+                .ThenBy(rule => rule.ruleId, StringComparer.Ordinal)
+                .FirstOrDefault();
+            var config = new SeamRuntimeConfig(selected, fallbackTrack, seam);
+            UnityEngine.Debug.Log($"WARDROBE_SEAM_RULE seam={seam},rule={config.ruleId}," +
+                                  $"mapping={config.correspondenceMode},tracking={config.trackLimb}," +
+                                  $"transition={config.transitionMode},smooth={config.smooth}");
+            return config;
         }
 
         static void AdaptAnklePlaneToSelectedGeometry(
@@ -1229,7 +1321,7 @@ namespace DDDDD.Wardrobe
 
         static void ResolveCyclicSeamCorrespondence(
             Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count)
+            int anchorRole, int movingRole, int count, SeamRuntimeConfig config)
         {
             if (count < 3) return;
             var target = new Vector3[count];
@@ -1242,35 +1334,59 @@ namespace DDDDD.Wardrobe
                 sourceById[id - 1] = Average(original[id - 1]);
             }
 
-            float direct = CorrespondenceScore(sourceById, target);
-            float best = direct;
-            int bestShift = 0;
-            bool bestReverse = false;
-            var candidate = new Vector3[count];
-            for (int reverseValue = 0; reverseValue <= 1; reverseValue++)
+            float direct = CorrespondenceScore(sourceById, target,
+                config.maximumTrackingRotation);
+            if (config.correspondenceMode == DDDDDSeamCorrespondenceMode.AuthoredIds)
             {
-                bool reverse = reverseValue == 1;
-                for (int shift = 0; shift < count; shift++)
+                AppendSeamCorrespondence(anchorRole, movingRole, direct, direct, 0, false, false);
+                return;
+            }
+            float best = direct;
+            int bestShift = config.correspondenceMode == DDDDDSeamCorrespondenceMode.Forced
+                ? PositiveModulo(config.forcedShift, count) : 0;
+            bool bestReverse = config.correspondenceMode == DDDDDSeamCorrespondenceMode.Forced &&
+                               config.forcedReverse;
+            var candidate = new Vector3[count];
+            if (config.correspondenceMode == DDDDDSeamCorrespondenceMode.Forced)
+            {
+                for (int index = 0; index < count; index++)
                 {
-                    for (int index = 0; index < count; index++)
+                    int sourceIndex = bestReverse
+                        ? PositiveModulo(bestShift - index, count)
+                        : PositiveModulo(bestShift + index, count);
+                    candidate[index] = sourceById[sourceIndex];
+                }
+                best = CorrespondenceScore(candidate, target, config.maximumTrackingRotation);
+            }
+            else
+            {
+                for (int reverseValue = 0; reverseValue <= 1; reverseValue++)
+                {
+                    bool reverse = reverseValue == 1;
+                    for (int shift = 0; shift < count; shift++)
                     {
-                        int sourceIndex = reverse
-                            ? PositiveModulo(shift - index, count)
-                            : PositiveModulo(shift + index, count);
-                        candidate[index] = sourceById[sourceIndex];
+                        for (int index = 0; index < count; index++)
+                        {
+                            int sourceIndex = reverse
+                                ? PositiveModulo(shift - index, count)
+                                : PositiveModulo(shift + index, count);
+                            candidate[index] = sourceById[sourceIndex];
+                        }
+                        float score = CorrespondenceScore(candidate, target,
+                            config.maximumTrackingRotation);
+                        if (score + 1e-8f >= best) continue;
+                        best = score;
+                        bestShift = shift;
+                        bestReverse = reverse;
                     }
-                    float score = CorrespondenceScore(candidate, target);
-                    if (score + 1e-8f >= best) continue;
-                    best = score;
-                    bestShift = shift;
-                    bestReverse = reverse;
                 }
             }
 
             // Circular seams can have several numerically equivalent mappings. Keep the
             // authored IDs unless the alternative improves normalized error by at least 15%.
-            bool applied = !(bestShift == 0 && !bestReverse) && direct > 1e-8f &&
-                best <= direct * SeamCorrespondenceImprovementRatio;
+            bool applied = !(bestShift == 0 && !bestReverse) &&
+                (config.correspondenceMode == DDDDDSeamCorrespondenceMode.Forced ||
+                 (direct > 1e-8f && best <= direct * config.improvementRatio));
             AppendSeamCorrespondence(anchorRole, movingRole, direct, best,
                 bestShift, bestReverse, applied);
             if (!applied) return;
@@ -1286,13 +1402,13 @@ namespace DDDDD.Wardrobe
         }
 
         static float CorrespondenceScore(IReadOnlyList<Vector3> source,
-            IReadOnlyList<Vector3> target)
+            IReadOnlyList<Vector3> target, float maximumRotation)
         {
             Vector3 sourceCenter = source.Aggregate(Vector3.zero, (sum, value) => sum + value) / source.Count;
             Vector3 targetCenter = target.Aggregate(Vector3.zero, (sum, value) => sum + value) / target.Count;
             Quaternion rotation = RingFrame(target) * Quaternion.Inverse(RingFrame(source));
             rotation = Quaternion.RotateTowards(Quaternion.identity, rotation,
-                LimbTrackingMaximumRotation);
+                maximumRotation);
             float squared = 0f;
             float radiusSquared = 0f;
             for (int index = 0; index < source.Count; index++)
@@ -1324,7 +1440,7 @@ namespace DDDDD.Wardrobe
         }
 
         static void SnapWeldBoundary(Dictionary<(int role, int id), List<VertexReference>> lookup,
-            int anchorRole, int movingRole, int count)
+            int anchorRole, int movingRole, int count, bool syncWeights)
         {
             var editsByPart = new Dictionary<Part, List<BoundaryEdit>>();
             for (int id = 1; id <= count; id++)
@@ -1352,7 +1468,7 @@ namespace DDDDD.Wardrobe
                 Mesh mesh = part.mesh;
                 Vector3[] vertices = mesh.vertices;
                 BoneWeight[] weights = mesh.boneWeights;
-                bool writeWeights = weights.Length == vertices.Length;
+                bool writeWeights = syncWeights && weights.Length == vertices.Length;
                 foreach (BoundaryEdit edit in value.Value)
                 {
                     vertices[edit.index] = part.renderer.transform.InverseTransformPoint(edit.worldPosition);

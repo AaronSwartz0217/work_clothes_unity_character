@@ -28,8 +28,114 @@ namespace DDDDD.Wardrobe.Editor
                 "Assets/DDDDD/Compatibility/DDDDD_服装搭配修正表_v1.csv");
             string femaleCsvPath = Path.GetFullPath(
                 "Assets/DDDDD/Compatibility/DDDDD_女性服装搭配修正表_v1.csv");
-            Import(maleCsvPath, MaleAssetPath);
-            Import(femaleCsvPath, FemaleAssetPath);
+            DDDDDWardrobeAdjustmentTable male = Import(maleCsvPath, MaleAssetPath);
+            DDDDDWardrobeAdjustmentTable female = Import(femaleCsvPath, FemaleAssetPath);
+            ImportSeamRules(Path.GetFullPath(
+                "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_1.csv"), male);
+            ImportSeamRules(Path.GetFullPath(
+                "Assets/DDDDD/Compatibility/DDDDD_Female_SeamRules_v2_1.csv"), female);
+        }
+
+        [MenuItem("Tools/DDDDD/Import Seam Rules CSV")]
+        public static void ImportSeamRulesFromMenu()
+        {
+            string csvPath = EditorUtility.OpenFilePanel("Select DDDDD seam rules CSV", "", "csv");
+            if (string.IsNullOrEmpty(csvPath)) return;
+            ImportSeamRules(csvPath, null);
+        }
+
+        public static DDDDDWardrobeAdjustmentTable ImportSeamRules(string csvPath,
+            DDDDDWardrobeAdjustmentTable table)
+        {
+            if (!File.Exists(csvPath))
+                throw new FileNotFoundException("Seam rules CSV was not found.", csvPath);
+            List<string[]> rows = ParseCsv(File.ReadAllText(csvPath, new UTF8Encoding(true)));
+            if (rows.Count < 2) throw new InvalidDataException("Seam rules CSV has no rows.");
+
+            Dictionary<string, int> columns = rows[0]
+                .Select((name, index) => (name: name.Trim(), index))
+                .ToDictionary(value => value.name, value => value.index,
+                    StringComparer.OrdinalIgnoreCase);
+            string[] required =
+            {
+                "Gender", "RuleId", "Enabled", "Seam", "FirstOutfit", "SecondOutfit",
+                "CorrespondenceMode", "ForcedShift", "ForcedReverse", "MinimumImprovementRatio",
+                "EnableLimbTracking", "MaximumTrackingCorrectionMm", "MaximumTrackingRotationDeg",
+                "MinimumPcaAnisotropy", "TransitionMode", "TransitionRings", "TransitionRadiusMm",
+                "EnableSmoothing", "SmoothingRings", "EnablePlanarize", "PlanarizeLimitMm",
+                "MaximumSnapDistanceMm", "SyncBoundaryWeights", "ApplyInPreview", "ApplyOnFinal",
+                "Priority", "Note",
+            };
+            foreach (string name in required)
+                if (!columns.ContainsKey(name))
+                    throw new InvalidDataException("Seam rules CSV is missing column: " + name);
+
+            var imported = new List<DDDDDSeamConnectionRule>();
+            DDDDDCharacterGender? importedGender = null;
+            for (int rowIndex = 1; rowIndex < rows.Count; rowIndex++)
+            {
+                string[] row = rows[rowIndex];
+                if (row.All(string.IsNullOrWhiteSpace)) continue;
+                string Get(string name) => columns[name] < row.Length ? row[columns[name]].Trim() : "";
+                DDDDDCharacterGender rowGender =
+                    ParseEnum<DDDDDCharacterGender>(Get("Gender"), rowIndex + 1);
+                if (importedGender.HasValue && importedGender.Value != rowGender)
+                    throw new InvalidDataException("One seam CSV can contain only one gender.");
+                importedGender = rowGender;
+                imported.Add(new DDDDDSeamConnectionRule
+                {
+                    ruleId = Get("RuleId"),
+                    enabled = ParseBool(Get("Enabled")),
+                    seam = ParseEnum<DDDDDSeamKind>(Get("Seam"), rowIndex + 1),
+                    firstOutfit = ParseInt(Get("FirstOutfit"), rowIndex + 1),
+                    secondOutfit = ParseInt(Get("SecondOutfit"), rowIndex + 1),
+                    correspondenceMode = ParseEnum<DDDDDSeamCorrespondenceMode>(
+                        Get("CorrespondenceMode"), rowIndex + 1),
+                    forcedShift = ParseInt(Get("ForcedShift"), rowIndex + 1),
+                    forcedReverse = ParseBool(Get("ForcedReverse")),
+                    minimumImprovementRatio = ParseFloat(Get("MinimumImprovementRatio"), rowIndex + 1),
+                    enableLimbTracking = ParseBool(Get("EnableLimbTracking")),
+                    maximumTrackingCorrectionMillimeters = ParseFloat(
+                        Get("MaximumTrackingCorrectionMm"), rowIndex + 1),
+                    maximumTrackingRotationDegrees = ParseFloat(
+                        Get("MaximumTrackingRotationDeg"), rowIndex + 1),
+                    minimumPcaAnisotropy = ParseFloat(Get("MinimumPcaAnisotropy"), rowIndex + 1),
+                    transitionMode = ParseEnum<DDDDDSeamTransitionMode>(
+                        Get("TransitionMode"), rowIndex + 1),
+                    transitionRings = ParseInt(Get("TransitionRings"), rowIndex + 1),
+                    transitionRadiusMillimeters = ParseFloat(Get("TransitionRadiusMm"), rowIndex + 1),
+                    enableSmoothing = ParseBool(Get("EnableSmoothing")),
+                    smoothingRings = ParseInt(Get("SmoothingRings"), rowIndex + 1),
+                    enablePlanarize = ParseBool(Get("EnablePlanarize")),
+                    planarizeLimitMillimeters = ParseFloat(Get("PlanarizeLimitMm"), rowIndex + 1),
+                    maximumSnapDistanceMillimeters = ParseFloat(Get("MaximumSnapDistanceMm"), rowIndex + 1),
+                    syncBoundaryWeights = ParseBool(Get("SyncBoundaryWeights")),
+                    applyInPreview = ParseBool(Get("ApplyInPreview")),
+                    applyOnFinal = ParseBool(Get("ApplyOnFinal")),
+                    priority = ParseInt(Get("Priority"), rowIndex + 1),
+                    note = Get("Note"),
+                });
+            }
+
+            if (!importedGender.HasValue)
+                throw new InvalidDataException("Seam rules CSV has no importable rows.");
+            if (table == null)
+            {
+                string path = importedGender.Value == DDDDDCharacterGender.Female
+                    ? FemaleAssetPath : MaleAssetPath;
+                table = AssetDatabase.LoadAssetAtPath<DDDDDWardrobeAdjustmentTable>(path);
+                if (table == null)
+                    throw new InvalidOperationException("Import the size table before seam rules: " + path);
+            }
+            if (table.Gender != importedGender.Value)
+                throw new InvalidDataException("Seam CSV gender does not match the target table.");
+            table.ReplaceImportedSeamRules("2.1", importedGender.Value, imported);
+            EditorUtility.SetDirty(table);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log($"DDDDD_SEAM_TABLE_IMPORTED gender={importedGender.Value} " +
+                      $"rules={imported.Count} asset={AssetDatabase.GetAssetPath(table)}");
+            return table;
         }
 
         public static DDDDDWardrobeAdjustmentTable Import(string csvPath, string assetPath)
@@ -96,7 +202,7 @@ namespace DDDDD.Wardrobe.Editor
                 table = ScriptableObject.CreateInstance<DDDDDWardrobeAdjustmentTable>();
                 AssetDatabase.CreateAsset(table, assetPath);
             }
-            table.ReplaceImportedRules("2.0", importedGender.Value, imported);
+            table.ReplaceImportedRules("2.1", importedGender.Value, imported);
             EditorUtility.SetDirty(table);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

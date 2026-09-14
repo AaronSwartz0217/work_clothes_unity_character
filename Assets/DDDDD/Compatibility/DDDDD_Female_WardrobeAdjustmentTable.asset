@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_Female_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.0
+  version: 2.1
   gender: 1
   rules:
   - ruleId: WAIST_T1_P1
@@ -71,3 +71,317 @@ MonoBehaviour:
     applyOnFinal: 1
     priority: 10
     note: "\u5973\u6027\u670D\u88C52\u4E0A\u8863\u642D\u914D\u670D\u88C52\u88E4\u5B50\uFF1B\u9ED8\u8BA4\u4E0D\u8C03\u6574"
+
+  seamRules:
+  - ruleId: SEAM_NECK_H1_T1
+    enabled: 1
+    seam: 0
+    firstOutfit: 1
+    secondOutfit: 1
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female neck same-outfit baseline."
+  - ruleId: SEAM_NECK_H1_T2
+    enabled: 1
+    seam: 0
+    firstOutfit: 1
+    secondOutfit: 2
+    correspondenceMode: 2
+    forcedShift: 1
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 1
+    transitionRings: 3
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 3
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female neck forced mapping; old global threshold rejected the better correspondence."
+  - ruleId: SEAM_NECK_H2_T1
+    enabled: 1
+    seam: 0
+    firstOutfit: 2
+    secondOutfit: 1
+    correspondenceMode: 2
+    forcedShift: 25
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 1
+    transitionRings: 3
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 1
+    smoothingRings: 3
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female neck forced mapping for cross-outfit head and top."
+  - ruleId: SEAM_NECK_H2_T2
+    enabled: 1
+    seam: 0
+    firstOutfit: 2
+    secondOutfit: 2
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female neck same-outfit baseline."
+  - ruleId: SEAM_LW_T1_G1
+    enabled: 1
+    seam: 2
+    firstOutfit: 1
+    secondOutfit: 1
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female left wrist same-outfit baseline."
+  - ruleId: SEAM_LW_T1_G2
+    enabled: 1
+    seam: 2
+    firstOutfit: 1
+    secondOutfit: 2
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 1
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 2
+    transitionRings: 0
+    transitionRadiusMillimeters: 45
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 6
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female left wrist keeps the currently correct authored-ID behavior."
+  - ruleId: SEAM_LW_T2_G1
+    enabled: 1
+    seam: 2
+    firstOutfit: 2
+    secondOutfit: 1
+    correspondenceMode: 2
+    forcedShift: 13
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 1
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 2
+    transitionRings: 0
+    transitionRadiusMillimeters: 45
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 6
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female left wrist keeps the currently correct spatial transition behavior."
+  - ruleId: SEAM_LW_T2_G2
+    enabled: 1
+    seam: 2
+    firstOutfit: 2
+    secondOutfit: 2
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female left wrist same-outfit baseline."
+  - ruleId: SEAM_RW_T1_G1
+    enabled: 1
+    seam: 3
+    firstOutfit: 1
+    secondOutfit: 1
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female right wrist same-outfit baseline."
+  - ruleId: SEAM_RW_T1_G2
+    enabled: 1
+    seam: 3
+    firstOutfit: 1
+    secondOutfit: 2
+    correspondenceMode: 2
+    forcedShift: 13
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 1
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 2
+    transitionRings: 0
+    transitionRadiusMillimeters: 45
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 6
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female right wrist keeps the currently correct spatial transition behavior."
+  - ruleId: SEAM_RW_T2_G1
+    enabled: 1
+    seam: 3
+    firstOutfit: 2
+    secondOutfit: 1
+    correspondenceMode: 2
+    forcedShift: 1
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 1
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 2
+    transitionRings: 0
+    transitionRadiusMillimeters: 45
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 1
+    planarizeLimitMillimeters: 6
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female right wrist keeps the currently correct spatial transition behavior."
+  - ruleId: SEAM_RW_T2_G2
+    enabled: 1
+    seam: 3
+    firstOutfit: 2
+    secondOutfit: 2
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 250
+    maximumTrackingRotationDegrees: 25
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 0
+    enableSmoothing: 0
+    smoothingRings: 0
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    note: "Female right wrist same-outfit baseline."
