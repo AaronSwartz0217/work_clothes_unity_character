@@ -19,7 +19,7 @@ Blender 5.2 LTS 专用版本。它只负责：
 
 - Blender `5.2.0 LTS`
 - Unity `2022.3.62f3c1`
-- Git 分支 `codex/FULL-unity2022.3.62f3c1-blender5.2.0`
+- Git 分支 `bl5.2-unity2022.3.62f3c1`
 
 ## 推荐顺序
 
