@@ -5,6 +5,7 @@
 - 男初始、男久经沙场、女初始、女运动四套材质均已接入 BaseColor、Normal、MetallicSmoothness。
 - 新包的 BaseColor 与工程旧图哈希一致，因此复用旧图，避免重复资源和 GUID 变化。
 - 原 Metallic/Roughness 仍保留用于溯源；运行时图 `*_metallic_smoothness.png` 使用 RGB=Metallic、A=`1-Roughness`，关闭 sRGB。
+- 四套普通材质与四套接缝材质的 Smoothness 全局系数统一为 `0.5`。
 - Normal 以 Unity Normal Map 类型导入并关闭 sRGB；所有贴图保留 mipmap，最大尺寸 4096。
 - `DDDDD/Seam Color Transition Lit` 已由 Simple Lit 升级为完整 URP/Lit PBR，继续读取顶点色渐变，同时支持法线与金属度/光滑度。
 - 自动配置脚本：`Scripts/Editor/DDDDDPbrMaterialConfigurator.cs`；菜单入口：`DDDDD/PBR/配置男女角色 PBR 材质`。

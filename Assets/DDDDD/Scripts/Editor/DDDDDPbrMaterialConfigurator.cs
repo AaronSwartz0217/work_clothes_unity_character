@@ -83,6 +83,7 @@ namespace DDDDD.Wardrobe.Editor
                 "DDDDD 男女 PBR 材质配置验证",
                 "日期: 2026-09-17",
                 "规则: MetallicSmoothness RGB=Metallic, A=1-Roughness",
+                "规则: 全部普通/接缝材质 Smoothness=0.5",
                 string.Empty
             };
 
@@ -183,7 +184,8 @@ namespace DDDDD.Wardrobe.Editor
             material.SetTexture("_MetallicGlossMap", metallicSmoothness);
             material.SetFloat("_WorkflowMode", 1f);
             material.SetFloat("_Metallic", 1f);
-            material.SetFloat("_Smoothness", 1f);
+            // Global scale applied to the packed smoothness alpha channel.
+            material.SetFloat("_Smoothness", 0.5f);
             material.SetFloat("_SmoothnessTextureChannel", 0f);
             material.SetFloat("_BumpScale", 1f);
             material.EnableKeyword("_NORMALMAP");
@@ -216,6 +218,8 @@ namespace DDDDD.Wardrobe.Editor
                 if (!material.IsKeywordEnabled("_NORMALMAP") ||
                     !material.IsKeywordEnabled("_METALLICSPECGLOSSMAP"))
                     throw new InvalidOperationException(set.Name + " PBR 关键字没有启用: " + material.name);
+                if (!Mathf.Approximately(material.GetFloat("_Smoothness"), 0.5f))
+                    throw new InvalidOperationException(set.Name + " Smoothness 不是 0.5: " + material.name);
             }
         }
 

@@ -1,6 +1,7 @@
 DDDDD 男女 PBR 材质配置验证
 日期: 2026-09-17
 规则: MetallicSmoothness RGB=Metallic, A=1-Roughness
+规则: 全部普通/接缝材质 Smoothness=0.5
 
 PASS 男-初始: 普通材质与接缝材质均已配置 Base/Normal/MetallicSmoothness
 PASS 男-久经沙场: 普通材质与接缝材质均已配置 Base/Normal/MetallicSmoothness
