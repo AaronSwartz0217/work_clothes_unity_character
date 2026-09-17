@@ -28,6 +28,14 @@
 - 不重新生成或覆盖 CCCCC 模型。
 - 不将 Blender 的导入器变化当作接缝位置或蒙皮问题的自动修复。
 
+## 唯一正式场景
+
+DDDDD 只保留：
+
+`Assets/DDDDD/Scenes/DDDDD_七组件五槽位换装测试.unity`
+
+旧五对象场景、旧场景生成器和 `DDDDDFiveObjectWardrobeDemo` 已从该版本分支移除。
+
 ## 验证要求
 
 正式资源必须依次通过：

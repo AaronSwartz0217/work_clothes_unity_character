@@ -87,6 +87,13 @@ namespace DDDDD.Wardrobe.Editor
         {
             if (EditorApplication.isPlaying)
             {
+                // A RunSeven request must leave any currently open legacy/in-memory
+                // scene before the canonical scene can be opened safely.
+                if (File.Exists(Absolute(RunMarker)))
+                {
+                    EditorApplication.isPlaying = false;
+                    return;
+                }
                 if (File.Exists(Absolute(AnimatorBatchMarker)) && animatorBatchCases == null)
                 {
                     AssetDatabase.DeleteAsset(AnimatorBatchMarker);
