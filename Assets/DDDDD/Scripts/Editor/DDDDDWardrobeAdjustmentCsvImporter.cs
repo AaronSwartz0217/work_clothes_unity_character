@@ -13,6 +13,8 @@ namespace DDDDD.Wardrobe.Editor
     {
         const string MaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
         const string FemaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_Female_WardrobeAdjustmentTable.asset";
+        const string SeamColorCsvPath =
+            "Assets/DDDDD/Compatibility/DDDDD_SeamColorRules_v2_4.csv";
 
         [MenuItem("Tools/DDDDD/导入服装搭配修正 CSV")]
         public static void ImportFromMenu()
@@ -34,6 +36,97 @@ namespace DDDDD.Wardrobe.Editor
                 "Assets/DDDDD/Compatibility/DDDDD_Male_SeamRules_v2_3.csv"), male);
             ImportSeamRules(Path.GetFullPath(
                 "Assets/DDDDD/Compatibility/DDDDD_Female_SeamRules_v2_2.csv"), female);
+            ImportSeamColorRules(Path.GetFullPath(SeamColorCsvPath));
+        }
+
+        [MenuItem("Tools/DDDDD/Import Seam Color Rules CSV")]
+        public static void ImportSeamColorRulesFromMenu()
+        {
+            string csvPath = EditorUtility.OpenFilePanel(
+                "Select DDDDD seam color rules CSV", "", "csv");
+            if (string.IsNullOrEmpty(csvPath)) return;
+            ImportSeamColorRules(csvPath);
+        }
+
+        public static void ImportSeamColorRules(string csvPath)
+        {
+            if (!File.Exists(csvPath))
+                throw new FileNotFoundException("Seam color rules CSV was not found.", csvPath);
+            List<string[]> rows = ParseCsv(File.ReadAllText(csvPath, new UTF8Encoding(true)));
+            if (rows.Count < 2) throw new InvalidDataException("Seam color rules CSV has no rows.");
+            Dictionary<string, int> columns = rows[0]
+                .Select((name, index) => (name: name.Trim(), index))
+                .ToDictionary(value => value.name, value => value.index,
+                    StringComparer.OrdinalIgnoreCase);
+            string[] required =
+            {
+                "Gender", "RuleId", "Enabled", "Seam", "FirstOutfit", "SecondOutfit",
+                "Mode", "SourceLinearR", "SourceLinearG", "SourceLinearB",
+                "TargetLinearR", "TargetLinearG", "TargetLinearB", "TransitionRings",
+                "Strength", "SourceSampleCount", "TargetSampleCount", "ApplyInPreview",
+                "ApplyOnFinal", "Priority", "SampleRecord", "Note",
+            };
+            foreach (string name in required)
+                if (!columns.ContainsKey(name))
+                    throw new InvalidDataException("Seam color rules CSV is missing column: " + name);
+
+            var imported = new Dictionary<DDDDDCharacterGender, List<DDDDDSeamColorRule>>();
+            for (int rowIndex = 1; rowIndex < rows.Count; rowIndex++)
+            {
+                string[] row = rows[rowIndex];
+                if (row.All(string.IsNullOrWhiteSpace)) continue;
+                string Get(string name) => columns[name] < row.Length ? row[columns[name]].Trim() : "";
+                DDDDDCharacterGender gender =
+                    ParseEnum<DDDDDCharacterGender>(Get("Gender"), rowIndex + 1);
+                var rule = new DDDDDSeamColorRule
+                {
+                    ruleId = Get("RuleId"),
+                    enabled = ParseBool(Get("Enabled")),
+                    seam = ParseEnum<DDDDDSeamKind>(Get("Seam"), rowIndex + 1),
+                    firstOutfit = ParseInt(Get("FirstOutfit"), rowIndex + 1),
+                    secondOutfit = ParseInt(Get("SecondOutfit"), rowIndex + 1),
+                    mode = ParseEnum<DDDDDSeamColorMode>(Get("Mode"), rowIndex + 1),
+                    sourceSampleLinear = new Color(
+                        ParseFloat(Get("SourceLinearR"), rowIndex + 1),
+                        ParseFloat(Get("SourceLinearG"), rowIndex + 1),
+                        ParseFloat(Get("SourceLinearB"), rowIndex + 1), 1f),
+                    targetSampleLinear = new Color(
+                        ParseFloat(Get("TargetLinearR"), rowIndex + 1),
+                        ParseFloat(Get("TargetLinearG"), rowIndex + 1),
+                        ParseFloat(Get("TargetLinearB"), rowIndex + 1), 1f),
+                    transitionRings = ParseInt(Get("TransitionRings"), rowIndex + 1),
+                    strength = ParseFloat(Get("Strength"), rowIndex + 1),
+                    sourceSampleCount = ParseInt(Get("SourceSampleCount"), rowIndex + 1),
+                    targetSampleCount = ParseInt(Get("TargetSampleCount"), rowIndex + 1),
+                    applyInPreview = ParseBool(Get("ApplyInPreview")),
+                    applyOnFinal = ParseBool(Get("ApplyOnFinal")),
+                    priority = ParseInt(Get("Priority"), rowIndex + 1),
+                    sampleRecord = Get("SampleRecord"),
+                    note = Get("Note"),
+                };
+                if (!imported.TryGetValue(gender, out List<DDDDDSeamColorRule> rules))
+                    imported[gender] = rules = new List<DDDDDSeamColorRule>();
+                rules.Add(rule);
+            }
+
+            foreach (DDDDDCharacterGender gender in
+                     Enum.GetValues(typeof(DDDDDCharacterGender)).Cast<DDDDDCharacterGender>())
+            {
+                string assetPath = gender == DDDDDCharacterGender.Female
+                    ? FemaleAssetPath : MaleAssetPath;
+                DDDDDWardrobeAdjustmentTable table =
+                    AssetDatabase.LoadAssetAtPath<DDDDDWardrobeAdjustmentTable>(assetPath);
+                if (table == null)
+                    throw new InvalidOperationException("Import size/seam tables before seam colors: " + assetPath);
+                imported.TryGetValue(gender, out List<DDDDDSeamColorRule> rules);
+                table.ReplaceImportedSeamColorRules("2.4", gender,
+                    rules ?? new List<DDDDDSeamColorRule>());
+                EditorUtility.SetDirty(table);
+                Debug.Log($"DDDDD_SEAM_COLOR_TABLE_IMPORTED gender={gender} " +
+                          $"rules={(rules == null ? 0 : rules.Count)} asset={assetPath}");
+            }
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
 
         [MenuItem("Tools/DDDDD/Import Seam Rules CSV")]

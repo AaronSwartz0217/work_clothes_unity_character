@@ -18,6 +18,8 @@ namespace DDDDD.Wardrobe
         public string displayName = "服装";
         public DDDDDSevenPartParts parts = new DDDDDSevenPartParts();
         public Material material;
+        [Tooltip("仅在表格命中接缝颜色规则时用于手部 SubMesh；其余部件继续使用原材质。")]
+        public Material seamColorMaterial;
     }
 
     [Serializable]
@@ -127,13 +129,16 @@ namespace DDDDD.Wardrobe
                 .Where(rule => rule != null && rule.action != DDDDDWardrobeAdjustmentAction.None)
                 .ToArray();
             DDDDDSeamConnectionRule[] seams = table.ResolveSeams(combination, forPreview);
+            DDDDDSeamColorRule[] colors = table.ResolveSeamColors(combination, forPreview);
             string size = active.Length == 0 ? "默认尺寸" : string.Join("；", active.Select(rule =>
                 rule.action == DDDDDWardrobeAdjustmentAction.RadialInset
                     ? $"{rule.ruleId} 径向内收 {rule.radialInsetMillimeters:F1} mm/{rule.transitionRings}圈"
                     : $"{rule.ruleId} {rule.action}"));
             string seam = seams.Length == 0 ? "接缝回退算法" :
                 "接缝表 " + string.Join("/", seams.Select(rule => rule.ruleId));
-            return combination + "：" + size + "；" + seam;
+            string color = colors.Length == 0 ? "无颜色过渡" :
+                "颜色过渡 " + string.Join("/", colors.Select(rule => rule.ruleId));
+            return combination + "：" + size + "；" + seam + "；" + color;
         }
 
         public string DescribeGenderAvailability(DDDDDCharacterGender gender)
@@ -196,11 +201,12 @@ namespace DDDDD.Wardrobe
 
         public DDDDDSevenPartParts Resolve(string combination) =>
             Resolve(combination, Array.Empty<DDDDDWardrobeAdjustmentRule>(),
-                Array.Empty<DDDDDSeamConnectionRule>());
+                Array.Empty<DDDDDSeamConnectionRule>(), Array.Empty<DDDDDSeamColorRule>());
 
         DDDDDSevenPartParts Resolve(string combination,
             DDDDDWardrobeAdjustmentRule[] adjustmentRules,
-            DDDDDSeamConnectionRule[] seamRules)
+            DDDDDSeamConnectionRule[] seamRules,
+            DDDDDSeamColorRule[] seamColorRules)
         {
             ValidateCombination(combination);
             return new DDDDDSevenPartParts
@@ -215,6 +221,7 @@ namespace DDDDD.Wardrobe
                 trackLimbPosition = true,
                 adjustmentRules = adjustmentRules ?? Array.Empty<DDDDDWardrobeAdjustmentRule>(),
                 seamRules = seamRules ?? Array.Empty<DDDDDSeamConnectionRule>(),
+                seamColorRules = seamColorRules ?? Array.Empty<DDDDDSeamColorRule>(),
             };
         }
 
@@ -250,6 +257,20 @@ namespace DDDDD.Wardrobe
             return rules;
         }
 
+        public DDDDDSeamColorRule[] ResolveSeamColorRules(string combination, bool forPreview)
+        {
+            DDDDDWardrobeAdjustmentTable table = SelectedAdjustmentTable;
+            if (table == null) return Array.Empty<DDDDDSeamColorRule>();
+            if (table.Gender != selectedGender)
+                throw new InvalidOperationException($"{SelectedGenderName} cannot use the color table for " +
+                    $"{GenderName(table.Gender)} ({table.name}).");
+            DDDDDSeamColorRule[] rules = table.ResolveSeamColors(combination, forPreview);
+            LastResolvedAdjustmentSummary += rules.Length == 0
+                ? "；无接缝颜色规则"
+                : "；接缝颜色：" + string.Join(", ", rules.Select(rule => rule.ruleId));
+            return rules;
+        }
+
         public void BuildPreviewOverFrames(string combination,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
@@ -260,7 +281,9 @@ namespace DDDDD.Wardrobe
             }
             DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, true);
             DDDDDSeamConnectionRule[] seamRules = ResolveSeamRules(combination, true);
-            StartCoroutine(BuildInstanceRoutine(combination, rules, seamRules, completed, failed));
+            DDDDDSeamColorRule[] colorRules = ResolveSeamColorRules(combination, true);
+            StartCoroutine(BuildInstanceRoutine(combination, rules, seamRules, colorRules,
+                completed, failed));
         }
 
         public void Apply(string combination)
@@ -279,17 +302,20 @@ namespace DDDDD.Wardrobe
             }
             DDDDDWardrobeAdjustmentRule[] rules = ResolveAdjustmentRules(combination, false);
             DDDDDSeamConnectionRule[] seamRules = ResolveSeamRules(combination, false);
-            StartCoroutine(ApplyRoutine(combination, rules, seamRules, completed, failed));
+            DDDDDSeamColorRule[] colorRules = ResolveSeamColorRules(combination, false);
+            StartCoroutine(ApplyRoutine(combination, rules, seamRules, colorRules,
+                completed, failed));
         }
 
         IEnumerator ApplyRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
             DDDDDSeamConnectionRule[] seamRules,
+            DDDDDSeamColorRule[] colorRules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             GameObject next = null;
             DDDDDSevenPartBuildReport report = null;
             Exception error = null;
-            IEnumerator build = BuildInstanceRoutine(combination, rules, seamRules,
+            IEnumerator build = BuildInstanceRoutine(combination, rules, seamRules, colorRules,
                 (value, valueReport) => { next = value; report = valueReport; },
                 exception => error = exception);
             while (build.MoveNext()) yield return build.Current;
@@ -333,6 +359,7 @@ namespace DDDDD.Wardrobe
 
         IEnumerator BuildInstanceRoutine(string combination, DDDDDWardrobeAdjustmentRule[] rules,
             DDDDDSeamConnectionRule[] seamRules,
+            DDDDDSeamColorRule[] colorRules,
             Action<GameObject, DDDDDSevenPartBuildReport> completed, Action<Exception> failed)
         {
             IsProcessing = true;
@@ -355,7 +382,7 @@ namespace DDDDD.Wardrobe
                 yield break;
             }
 
-            string cacheKey = BuildCacheKey(selectedGender, combination, rules, seamRules);
+            string cacheKey = BuildCacheKey(selectedGender, combination, rules, seamRules, colorRules);
             if (cache.TryGetValue(cacheKey, out CacheEntry cached) && cached.template != null)
             {
                 Touch(cached);
@@ -375,7 +402,7 @@ namespace DDDDD.Wardrobe
             try
             {
                 assembler = DDDDDSevenPartAssembler.BuildOverFrames(SelectedSkeleton,
-                    Resolve(combination, rules, seamRules), SelectedAnimatorController, combination,
+                    Resolve(combination, rules, seamRules, colorRules), SelectedAnimatorController, combination,
                     (value, valueReport) => { built = value; report = valueReport; });
             }
             catch (Exception exception) { error = exception; }
@@ -411,7 +438,7 @@ namespace DDDDD.Wardrobe
             GameObject result = null;
             try
             {
-                ApplySelectedMaterials(built, combination);
+                ApplySelectedMaterials(built, combination, colorRules);
                 EnsureCacheRoot();
                 built.name = "DDDDD缓存_" + combination;
                 built.transform.SetParent(cacheRoot, false);
@@ -448,7 +475,8 @@ namespace DDDDD.Wardrobe
             }
         }
 
-        void ApplySelectedMaterials(GameObject root, string combination)
+        void ApplySelectedMaterials(GameObject root, string combination,
+            IReadOnlyCollection<DDDDDSeamColorRule> colorRules)
         {
             SkinnedMeshRenderer renderer = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                 .FirstOrDefault(value => value.enabled && value.sharedMesh != null);
@@ -478,8 +506,13 @@ namespace DDDDD.Wardrobe
                 {
                     Material fallback = source != null && subMesh < source.sharedMaterials.Length
                         ? source.sharedMaterials[subMesh] : null;
-                    materials.Add(selected[slot].material != null
-                        ? selected[slot].material : fallback);
+                    DDDDDSeamKind? wrist = slot == 2 ? DDDDDSeamKind.LeftWrist :
+                        slot == 3 ? DDDDDSeamKind.RightWrist : (DDDDDSeamKind?)null;
+                    bool useColorTransition = wrist.HasValue && colorRules != null &&
+                        colorRules.Any(rule => rule != null && rule.enabled && rule.seam == wrist.Value);
+                    Material configured = useColorTransition && selected[slot].seamColorMaterial != null
+                        ? selected[slot].seamColorMaterial : selected[slot].material;
+                    materials.Add(configured != null ? configured : fallback);
                 }
             }
             if (materials.Count == renderer.sharedMesh.subMeshCount)
@@ -531,7 +564,8 @@ namespace DDDDD.Wardrobe
 
         static string BuildCacheKey(DDDDDCharacterGender gender, string combination,
             IEnumerable<DDDDDWardrobeAdjustmentRule> rules,
-            IEnumerable<DDDDDSeamConnectionRule> seamRules)
+            IEnumerable<DDDDDSeamConnectionRule> seamRules,
+            IEnumerable<DDDDDSeamColorRule> colorRules)
         {
             string adjustmentKey = string.Join(";", (rules ??
                     Array.Empty<DDDDDWardrobeAdjustmentRule>())
@@ -555,7 +589,20 @@ namespace DDDDD.Wardrobe
                                 $"{rule.enableSmoothing}:{rule.smoothingRings}:" +
                                 $"{rule.enablePlanarize}:{rule.planarizeLimitMillimeters:F3}:" +
                                 $"{rule.maximumSnapDistanceMillimeters:F3}:{rule.syncBoundaryWeights}"));
-            return gender + "|" + combination + "|" + adjustmentKey + "|" + seamKey;
+            string colorKey = string.Join(";", (colorRules ?? Array.Empty<DDDDDSeamColorRule>())
+                .Where(rule => rule != null && rule.enabled)
+                .OrderBy(rule => rule.seam)
+                .ThenBy(rule => rule.ruleId, StringComparer.Ordinal)
+                .Select(rule =>
+                {
+                    Color source = rule.sourceSampleLinear;
+                    Color target = rule.targetSampleLinear;
+                    return $"{rule.ruleId}:{(int)rule.seam}:{(int)rule.mode}:" +
+                           $"{source.r:F5},{source.g:F5},{source.b:F5}:" +
+                           $"{target.r:F5},{target.g:F5},{target.b:F5}:" +
+                           $"{rule.transitionRings}:{rule.strength:F4}";
+                }));
+            return gender + "|" + combination + "|" + adjustmentKey + "|" + seamKey + "|" + colorKey;
         }
 
         DDDDDSevenPartOutfitSet SelectSet(char style) =>

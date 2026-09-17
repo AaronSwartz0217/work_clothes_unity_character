@@ -344,7 +344,7 @@ namespace DDDDD.Wardrobe.Editor
                     }
                     return;
                 }
-                foreach (string code in new[] { "11111", "22222", "22212", "12121" })
+                foreach (string code in new[] { "11111", "22222", "22212", "12121", "21222" })
                 {
                     string marker = Root + "/Apply" + code + ".once";
                     if (!File.Exists(Absolute(marker))) continue;
@@ -375,6 +375,10 @@ namespace DDDDD.Wardrobe.Editor
                         return;
                     }
                     CaptureCameraPng(camera, path, 1024, 1024);
+                    string seamReport = AnalyzeRuntimeSeamShading(
+                        processor == null ? null : processor.CurrentCharacter);
+                    File.WriteAllText(Path.ChangeExtension(path, ".seams.txt"), seamReport,
+                        new System.Text.UTF8Encoding(false));
                     Debug.Log("DDDDD_AUTOMATION_CAPTURE path=" + path + " bytes=" + new FileInfo(path).Length);
                     return;
                 }
@@ -403,6 +407,133 @@ namespace DDDDD.Wardrobe.Editor
 
         static bool ShouldCaptureGenderCase(GenderBatchCase value) =>
             value.code == "11111" || value.code == "12121" || value.code == "22222";
+
+        static string AnalyzeRuntimeSeamShading(GameObject root)
+        {
+            if (root == null) return "ERROR\tmissing current character";
+            SkinnedMeshRenderer renderer = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .FirstOrDefault(value => value.sharedMesh != null &&
+                    value.sharedMesh.name.EndsWith("_FiveSlotCombined", StringComparison.Ordinal));
+            if (renderer == null) return "ERROR\tmissing combined renderer";
+
+            Mesh sourceMesh = renderer.sharedMesh;
+            var bakedMesh = new Mesh { name = "__DDDDDSeamDiagnostic" };
+            renderer.BakeMesh(bakedMesh);
+            Mesh mesh = bakedMesh;
+            var uv2 = new List<Vector2>();
+            sourceMesh.GetUVs(1, uv2);
+            Vector3[] vertices = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            Vector4[] tangents = mesh.tangents;
+            if (uv2.Count != mesh.vertexCount || normals.Length != mesh.vertexCount)
+                return $"ERROR\tchannels uv2={uv2.Count} normals={normals.Length} vertices={mesh.vertexCount}";
+
+            var lines = new List<string>
+            {
+                "pair\tcount\tshift\treverse\tposition_max_m\tnormal_mean_deg\tnormal_max_deg\t" +
+                "tangent_mean_deg\ttangent_max_deg\ttangent_w_mismatch"
+            };
+            foreach (var pair in new[] { (label: "LeftWrist", anchor: 5, moving: 6),
+                                         (label: "RightWrist", anchor: 7, moving: 8) })
+            {
+                int logicalCount = Enumerable.Range(0, uv2.Count)
+                    .Where(index => Mathf.RoundToInt(uv2[index].x) == pair.anchor)
+                    .Select(index => Mathf.RoundToInt(uv2[index].y))
+                    .Where(id => id > 0).Distinct().Count();
+                var anchorPositions = new Vector3[logicalCount];
+                var movingPositions = new Vector3[logicalCount];
+                var anchorNormals = new Vector3[logicalCount];
+                var movingNormals = new Vector3[logicalCount];
+                var anchorTangents = new Vector4[logicalCount];
+                var movingTangents = new Vector4[logicalCount];
+                for (int id = 1; id <= logicalCount; id++)
+                {
+                    int[] anchorIndices = Enumerable.Range(0, uv2.Count).Where(index =>
+                        Mathf.RoundToInt(uv2[index].x) == pair.anchor &&
+                        Mathf.RoundToInt(uv2[index].y) == id).ToArray();
+                    int[] movingIndices = Enumerable.Range(0, uv2.Count).Where(index =>
+                        Mathf.RoundToInt(uv2[index].x) == pair.moving &&
+                        Mathf.RoundToInt(uv2[index].y) == id).ToArray();
+                    if (anchorIndices.Length == 0 || movingIndices.Length == 0)
+                        return $"ERROR\t{pair.label} missing id {id}";
+                    anchorPositions[id - 1] = anchorIndices.Aggregate(Vector3.zero,
+                        (sum, index) => sum + vertices[index]) / anchorIndices.Length;
+                    movingPositions[id - 1] = movingIndices.Aggregate(Vector3.zero,
+                        (sum, index) => sum + vertices[index]) / movingIndices.Length;
+                    anchorNormals[id - 1] = anchorIndices.Aggregate(Vector3.zero,
+                        (sum, index) => sum + normals[index]).normalized;
+                    movingNormals[id - 1] = movingIndices.Aggregate(Vector3.zero,
+                        (sum, index) => sum + normals[index]).normalized;
+                    if (tangents.Length == mesh.vertexCount)
+                    {
+                        Vector3 anchorTangent = anchorIndices.Aggregate(Vector3.zero,
+                            (sum, index) => sum + new Vector3(tangents[index].x,
+                                tangents[index].y, tangents[index].z)).normalized;
+                        Vector3 movingTangent = movingIndices.Aggregate(Vector3.zero,
+                            (sum, index) => sum + new Vector3(tangents[index].x,
+                                tangents[index].y, tangents[index].z)).normalized;
+                        anchorTangents[id - 1] = new Vector4(anchorTangent.x, anchorTangent.y,
+                            anchorTangent.z, Mathf.Sign(tangents[anchorIndices[0]].w));
+                        movingTangents[id - 1] = new Vector4(movingTangent.x, movingTangent.y,
+                            movingTangent.z, Mathf.Sign(tangents[movingIndices[0]].w));
+                    }
+                }
+
+                float bestSquared = float.PositiveInfinity;
+                int bestShift = 0;
+                bool bestReverse = false;
+                for (int reverseValue = 0; reverseValue <= 1; reverseValue++)
+                    for (int shift = 0; shift < logicalCount; shift++)
+                    {
+                        float squared = 0f;
+                        for (int index = 0; index < logicalCount; index++)
+                        {
+                            int movingIndex = reverseValue == 1
+                                ? (shift - index + logicalCount * 2) % logicalCount
+                                : (shift + index) % logicalCount;
+                            squared += (anchorPositions[index] - movingPositions[movingIndex]).sqrMagnitude;
+                        }
+                        if (squared >= bestSquared) continue;
+                        bestSquared = squared;
+                        bestShift = shift;
+                        bestReverse = reverseValue == 1;
+                    }
+
+                float positionMaximum = 0f;
+                float angleTotal = 0f;
+                float angleMaximum = 0f;
+                float tangentAngleTotal = 0f;
+                float tangentAngleMaximum = 0f;
+                int tangentHandednessMismatch = 0;
+                for (int index = 0; index < logicalCount; index++)
+                {
+                    int movingIndex = bestReverse
+                        ? (bestShift - index + logicalCount * 2) % logicalCount
+                        : (bestShift + index) % logicalCount;
+                    float angle = Vector3.Angle(anchorNormals[index], movingNormals[movingIndex]);
+                    positionMaximum = Mathf.Max(positionMaximum, Vector3.Distance(
+                        anchorPositions[index], movingPositions[movingIndex]));
+                    angleTotal += angle;
+                    angleMaximum = Mathf.Max(angleMaximum, angle);
+                    float tangentAngle = Vector3.Angle(
+                        new Vector3(anchorTangents[index].x, anchorTangents[index].y,
+                            anchorTangents[index].z),
+                        new Vector3(movingTangents[movingIndex].x, movingTangents[movingIndex].y,
+                            movingTangents[movingIndex].z));
+                    tangentAngleTotal += tangentAngle;
+                    tangentAngleMaximum = Mathf.Max(tangentAngleMaximum, tangentAngle);
+                    if (anchorTangents[index].w != movingTangents[movingIndex].w)
+                        tangentHandednessMismatch++;
+                }
+                lines.Add($"{pair.label}\t{logicalCount}\t{bestShift}\t{bestReverse}\t" +
+                          $"{positionMaximum:F8}\t{angleTotal / logicalCount:F4}\t{angleMaximum:F4}\t" +
+                          $"{tangentAngleTotal / logicalCount:F4}\t{tangentAngleMaximum:F4}\t" +
+                          $"{tangentHandednessMismatch}");
+            }
+            if (Application.isPlaying) UnityEngine.Object.Destroy(bakedMesh);
+            else UnityEngine.Object.DestroyImmediate(bakedMesh);
+            return string.Join("\n", lines);
+        }
 
         [MenuItem("Tools/DDDDD/运行男女切换 64 组合测试")]
         public static void RunGenderBatchFromMenu()
@@ -652,8 +783,10 @@ namespace DDDDD.Wardrobe.Editor
             visual.transform.SetParent(player.transform, false);
             Material initialMaterial = EnsureMaterial("初始", Root + "/Textures/初始_basecolor.jpg");
             Material veteranMaterial = EnsureMaterial("久经沙场", Root + "/Textures/久经沙场_basecolor.jpg");
-            DDDDDSevenPartOutfitSet initial = ProcessorOutfit("初始", initialMaterial);
-            DDDDDSevenPartOutfitSet veteran = ProcessorOutfit("久经沙场", veteranMaterial);
+            DDDDDSevenPartOutfitSet initial = ProcessorOutfit("初始", initialMaterial,
+                EnsureSeamColorMaterial("初始", initialMaterial));
+            DDDDDSevenPartOutfitSet veteran = ProcessorOutfit("久经沙场", veteranMaterial,
+                EnsureSeamColorMaterial("久经沙场", veteranMaterial));
 
             GameObject previewObject = new GameObject("SevenSlotPreviewRoot");
             previewObject.transform.position = new Vector3(2.3f, 0f, 0f);
@@ -679,9 +812,11 @@ namespace DDDDD.Wardrobe.Editor
             Material femaleSportMaterial = EnsureMaterial("女运动",
                 FemaleTextures + "/女运动_basecolor.jpg");
             DDDDDSevenPartOutfitSet femaleInitial =
-                ProcessorOutfit("女初始", femaleInitialMaterial);
+                ProcessorOutfit("女初始", femaleInitialMaterial,
+                    EnsureSeamColorMaterial("女初始", femaleInitialMaterial));
             DDDDDSevenPartOutfitSet femaleSport =
-                ProcessorOutfit("女运动", femaleSportMaterial);
+                ProcessorOutfit("女运动", femaleSportMaterial,
+                    EnsureSeamColorMaterial("女运动", femaleSportMaterial));
             processor.ConfigureFemaleProfile(new DDDDDGenderWardrobeProfile
             {
                 displayName = "女性主角",
@@ -892,12 +1027,14 @@ namespace DDDDD.Wardrobe.Editor
             throw new InvalidOperationException("无法识别 DDDDD 部件后缀：" + modelName);
         }
 
-        static DDDDDSevenPartOutfitSet ProcessorOutfit(string prefix, Material material)
+        static DDDDDSevenPartOutfitSet ProcessorOutfit(string prefix, Material material,
+            Material seamColorMaterial)
         {
             return new DDDDDSevenPartOutfitSet
             {
                 displayName = prefix,
                 material = material,
+                seamColorMaterial = seamColorMaterial,
                 parts = new DDDDDSevenPartParts
                 {
                     head = Load(prefix + "_H_头部"),
@@ -1009,16 +1146,36 @@ namespace DDDDD.Wardrobe.Editor
         {
             string path = Materials + "/" + name + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (material == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
                 material = new Material(shader) { name = name };
                 AssetDatabase.CreateAsset(material, path);
             }
+            else if (shader != null && material.shader != shader)
+                material.shader = shader;
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
             if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
             if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
             material.color = Color.white;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material EnsureSeamColorMaterial(string name, Material source)
+        {
+            string path = Materials + "/" + name + "_接缝颜色.mat";
+            Shader shader = Shader.Find("DDDDD/Seam Color Transition Lit") ??
+                            throw new InvalidOperationException("找不到 DDDDD 接缝颜色着色器。");
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = name + "_接缝颜色" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else material.shader = shader;
+            if (source != null) material.CopyPropertiesFromMaterial(source);
+            material.shader = shader;
             EditorUtility.SetDirty(material);
             return material;
         }

@@ -1,0 +1,125 @@
+{
+  "top_fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\初始_T_上衣.fbx",
+  "left_fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\久经沙场_GL_左手套.fbx",
+  "right_fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\久经沙场_GR_右手套.fbx",
+  "top_texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\初始_basecolor.jpg",
+  "glove_texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\久经沙场_basecolor.jpg",
+  "left": {
+    "target_top": {
+      "role": 5,
+      "seam_layer": "MODSEAM_ID",
+      "base_uv_layer": "属性",
+      "seam_loop_count": 128,
+      "seam_id_count": 64,
+      "unique_uv_samples": 71,
+      "kept_samples": 56,
+      "topology_band_rings": 0,
+      "selection": "trimmed_median",
+      "linear_rgb_trimmed_mean": [
+        0.71571967,
+        0.53760901,
+        0.44782229
+      ],
+      "linear_rgb_median": [
+        0.71764708,
+        0.53725493,
+        0.4506268
+      ],
+      "srgb_trimmed_mean": [
+        0.86275908,
+        0.75960458,
+        0.69988334
+      ]
+    },
+    "source_glove": {
+      "role": 6,
+      "seam_layer": "MODSEAM_ID",
+      "base_uv_layer": "属性",
+      "seam_loop_count": 128,
+      "seam_id_count": 64,
+      "unique_uv_samples": 151,
+      "kept_samples": 52,
+      "topology_band_rings": 4,
+      "selection": "closest_to_target",
+      "linear_rgb_trimmed_mean": [
+        0.7288724,
+        0.52872084,
+        0.40126186
+      ],
+      "linear_rgb_median": [
+        0.4523389,
+        0.3305517,
+        0.23581244
+      ],
+      "srgb_trimmed_mean": [
+        0.86974911,
+        0.75396576,
+        0.66613085
+      ]
+    },
+    "linear_rgb_multiplier": [
+      0.98195469,
+      1.0168107,
+      1.11603503
+    ]
+  },
+  "right": {
+    "target_top": {
+      "role": 7,
+      "seam_layer": "MODSEAM_ID",
+      "base_uv_layer": "属性",
+      "seam_loop_count": 128,
+      "seam_id_count": 64,
+      "unique_uv_samples": 72,
+      "kept_samples": 57,
+      "topology_band_rings": 0,
+      "selection": "trimmed_median",
+      "linear_rgb_trimmed_mean": [
+        0.71594426,
+        0.54148175,
+        0.45288787
+      ],
+      "linear_rgb_median": [
+        0.71690138,
+        0.54119846,
+        0.45324126
+      ],
+      "srgb_trimmed_mean": [
+        0.86287906,
+        0.76204451,
+        0.70342955
+      ]
+    },
+    "source_glove": {
+      "role": 8,
+      "seam_layer": "MODSEAM_ID",
+      "base_uv_layer": "属性",
+      "seam_loop_count": 128,
+      "seam_id_count": 64,
+      "unique_uv_samples": 149,
+      "kept_samples": 52,
+      "topology_band_rings": 4,
+      "selection": "closest_to_target",
+      "linear_rgb_trimmed_mean": [
+        0.73252697,
+        0.5270155,
+        0.39667397
+      ],
+      "linear_rgb_median": [
+        0.23570136,
+        0.19547472,
+        0.16018059
+      ],
+      "srgb_trimmed_mean": [
+        0.87167824,
+        0.75287755,
+        0.66268384
+      ]
+    },
+    "linear_rgb_multiplier": [
+      0.97736232,
+      1.02744938,
+      1.14171311
+    ]
+  }
+}

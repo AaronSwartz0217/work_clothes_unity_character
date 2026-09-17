@@ -12,6 +12,8 @@
 - `DDDDD_Male_SeamRules_v2_2.csv`：男性 v2.2 接缝规则；男性手腕采用独立的 `20 mm` 过渡标准。
 - `DDDDD_Female_SeamRules_v2_2.csv`：女性 v2.2 接缝规则；女性交叉颈部采用“上衣固定、头部刚体定位、颈根 15 mm 过渡”。
 - `DDDDD_男女服装搭配修正规则_v2_2.xlsx`：人工查看用的 v2.2 男女分表，新增 `MeetingMode` 列。
+- `DDDDD_SeamColorRules_v2_4.csv`：男女共用结构的接缝颜色规则表；导入时按 `Gender` 分发到两个运行时资产。
+- `DDDDD_Male_T1_G2_WristColorSamples_v2_4.json`：男性初始上衣与久经沙场左右手腕的真实 UV 采样记录。
 
 CSV 的 `Gender` 列必须为 `Male` 或 `Female`，一个 CSV 只允许包含一种性别。Editor 菜单 `Tools/DDDDD/导入服装搭配修正 CSV` 会按该列自动选择目标 `.asset`。批处理入口会同时导入男女两份 CSV。
 
@@ -30,3 +32,16 @@ v2.2 新增 `MeetingMode`：
 - `SymmetricMidpoint`：双方在中点闭合。当前男女正式规则未启用，仅保留为后续特殊配对选项。
 
 CSV 匹配键是 `Gender + Seam + FirstOutfit + SecondOutfit`。运行时缓存键包含 `MeetingMode` 以及全部接缝参数，修改某一性别的表不会复用另一性别或旧参数生成的缓存角色。
+
+## v2.4 接缝颜色规则
+
+颜色表字段为：`Gender + Seam + FirstOutfit + SecondOutfit + SourceLinearRGB + TargetLinearRGB + TransitionRings + Strength`。男女字段完全一致，便于以后分别采样；未验证的规则必须保留 `Enabled=false`。
+
+当前启用范围只有：
+
+- `Male / LeftWrist / Top1 / Gloves2`
+- `Male / RightWrist / Top1 / Gloves2`
+
+女性的两条同位置记录是预留位，不参与运行时匹配。`Tools/DDDDD/Import Seam Color Rules CSV` 可单独导入；完整批处理导入会在尺寸表和几何接缝表之后自动导入颜色表。
+
+运行时不会改 UV 或贴图文件。它在手部接缝向内的拓扑圈写入顶点色：RGB 是线性颜色倍率，A 是从接缝向外衰减的权重。只有命中规则的手部 SubMesh 改用 `*_接缝颜色.mat`；其余部件保持原 URP/Lit。组合缓存键包含颜色样本、圈数与强度，因此修改表格后不会命中旧组合缓存。

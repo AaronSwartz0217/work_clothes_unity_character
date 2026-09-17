@@ -54,6 +54,61 @@ namespace DDDDD.Wardrobe
         SymmetricMidpoint,
     }
 
+    public enum DDDDDSeamColorMode
+    {
+        None,
+        SampledLinearMultiplier,
+    }
+
+    [Serializable]
+    public sealed class DDDDDSeamColorRule
+    {
+        public string ruleId;
+        public bool enabled;
+        public DDDDDSeamKind seam;
+        [Range(0, 9)] public int firstOutfit;
+        [Range(0, 9)] public int secondOutfit;
+        public DDDDDSeamColorMode mode = DDDDDSeamColorMode.SampledLinearMultiplier;
+        public Color sourceSampleLinear = Color.white;
+        public Color targetSampleLinear = Color.white;
+        [Range(0, 8)] public int transitionRings = 3;
+        [Range(0f, 1f)] public float strength = 1f;
+        [Min(0)] public int sourceSampleCount;
+        [Min(0)] public int targetSampleCount;
+        public bool applyInPreview = true;
+        public bool applyOnFinal = true;
+        public int priority;
+        public string sampleRecord;
+        public string note;
+
+        public bool Matches(string combination, bool forPreview)
+        {
+            if (!enabled || mode == DDDDDSeamColorMode.None ||
+                combination == null || combination.Length != 5) return false;
+            if (forPreview ? !applyInPreview : !applyOnFinal) return false;
+            if (seam != DDDDDSeamKind.LeftWrist && seam != DDDDDSeamKind.RightWrist)
+                return false;
+            return MatchesOutfit(combination, 1, firstOutfit) &&
+                   MatchesOutfit(combination, 2, secondOutfit);
+        }
+
+        public Color CorrectionMultiplier
+        {
+            get
+            {
+                const float epsilon = 0.0001f;
+                return new Color(
+                    Mathf.Clamp(targetSampleLinear.r / Mathf.Max(sourceSampleLinear.r, epsilon), 0.25f, 4f),
+                    Mathf.Clamp(targetSampleLinear.g / Mathf.Max(sourceSampleLinear.g, epsilon), 0.25f, 4f),
+                    Mathf.Clamp(targetSampleLinear.b / Mathf.Max(sourceSampleLinear.b, epsilon), 0.25f, 4f),
+                    1f);
+            }
+        }
+
+        static bool MatchesOutfit(string combination, int index, int outfit) =>
+            outfit == 0 || combination[index] - '0' == outfit;
+    }
+
     [Serializable]
     public sealed class DDDDDSeamConnectionRule
     {
@@ -157,11 +212,14 @@ namespace DDDDD.Wardrobe
             new List<DDDDDWardrobeAdjustmentRule>();
         [SerializeField] List<DDDDDSeamConnectionRule> seamRules =
             new List<DDDDDSeamConnectionRule>();
+        [SerializeField] List<DDDDDSeamColorRule> seamColorRules =
+            new List<DDDDDSeamColorRule>();
 
         public string Version => version;
         public DDDDDCharacterGender Gender => gender;
         public IReadOnlyList<DDDDDWardrobeAdjustmentRule> Rules => rules;
         public IReadOnlyList<DDDDDSeamConnectionRule> SeamRules => seamRules;
+        public IReadOnlyList<DDDDDSeamColorRule> SeamColorRules => seamColorRules;
 
         public DDDDDWardrobeAdjustmentRule[] Resolve(string combination, bool forPreview)
         {
@@ -194,6 +252,18 @@ namespace DDDDD.Wardrobe
                 .ToArray();
         }
 
+        public DDDDDSeamColorRule[] ResolveSeamColors(string combination, bool forPreview)
+        {
+            ValidateCombination(combination);
+            return seamColorRules.Where(rule => rule != null && rule.Matches(combination, forPreview))
+                .OrderByDescending(rule => rule.priority)
+                .ThenBy(rule => rule.ruleId, StringComparer.Ordinal)
+                .GroupBy(rule => rule.seam)
+                .Select(group => group.First())
+                .OrderBy(rule => rule.seam)
+                .ToArray();
+        }
+
         public void ReplaceImportedRules(string importedVersion, DDDDDCharacterGender importedGender,
             IEnumerable<DDDDDWardrobeAdjustmentRule> importedRules)
         {
@@ -211,6 +281,16 @@ namespace DDDDD.Wardrobe
             gender = importedGender;
             seamRules = importedRules?.Where(rule => rule != null).ToList() ??
                         new List<DDDDDSeamConnectionRule>();
+        }
+
+        public void ReplaceImportedSeamColorRules(string importedVersion,
+            DDDDDCharacterGender importedGender,
+            IEnumerable<DDDDDSeamColorRule> importedRules)
+        {
+            version = string.IsNullOrWhiteSpace(importedVersion) ? "2.4" : importedVersion.Trim();
+            gender = importedGender;
+            seamColorRules = importedRules?.Where(rule => rule != null).ToList() ??
+                             new List<DDDDDSeamColorRule>();
         }
 
         static void ValidateCombination(string combination)

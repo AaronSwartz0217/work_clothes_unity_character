@@ -28,6 +28,8 @@ namespace DDDDD.Wardrobe
             Array.Empty<DDDDDWardrobeAdjustmentRule>();
         [NonSerialized] public DDDDDSeamConnectionRule[] seamRules =
             Array.Empty<DDDDDSeamConnectionRule>();
+        [NonSerialized] public DDDDDSeamColorRule[] seamColorRules =
+            Array.Empty<DDDDDSeamColorRule>();
 
         public bool UsesSplitLimbs => gloveLeft != null && gloveRight != null && shoeLeft != null && shoeRight != null;
         public GameObject[] ToArray() => UsesSplitLimbs
@@ -241,7 +243,8 @@ namespace DDDDD.Wardrobe
             LastRuntimeProgress = combination + ":ADJUST_DONE:" + stopwatch.ElapsedMilliseconds + "ms";
             yield return null;
             LastRuntimeProgress = combination + ":WELD_BEGIN:" + stopwatch.ElapsedMilliseconds + "ms";
-            IEnumerator weld = WeldAllOverFrames(renderers, parts.seamRules, parts.trackLimbPosition,
+            IEnumerator weld = WeldAllOverFrames(renderers, parts.seamRules, parts.seamColorRules,
+                parts.trackLimbPosition,
                 (error, smoothing, tracking) => { seamError = error; smoothingDisplacement = smoothing;
                     limbTrackingCorrection = tracking; });
             while (weld.MoveNext()) yield return weld.Current;
@@ -298,7 +301,8 @@ namespace DDDDD.Wardrobe
                 }
                 report.maximumWardrobeAdjustment = ApplyAdjustmentRules(parts, renderers,
                     out report.wardrobeAdjustmentSummary);
-                report.maximumSeamError = WeldAll(renderers, parts.seamRules, parts.trackLimbPosition,
+                report.maximumSeamError = WeldAll(renderers, parts.seamRules, parts.seamColorRules,
+                    parts.trackLimbPosition,
                     out float smoothingDisplacement, out float trackingCorrection);
                 report.maximumSeamSmoothingDisplacement = smoothingDisplacement;
                 report.maximumLimbTrackingCorrection = trackingCorrection;
@@ -528,6 +532,7 @@ namespace DDDDD.Wardrobe
         }
 
         static float WeldAll(SkinnedMeshRenderer[] renderers, DDDDDSeamConnectionRule[] seamRules,
+            DDDDDSeamColorRule[] seamColorRules,
             bool trackLimbPosition, out float maximumSmoothingDisplacement,
             out float maximumLimbTrackingCorrection)
         {
@@ -548,12 +553,14 @@ namespace DDDDD.Wardrobe
                 maximumSmoothingDisplacement = Mathf.Max(maximumSmoothingDisplacement, smoothing);
                 maximumLimbTrackingCorrection = Mathf.Max(maximumLimbTrackingCorrection, tracking);
             }
+            ApplySeamColorRules(lookup, seamColorRules);
             FinalizeWeldMeshes(lookup);
             return maximumError;
         }
 
         static IEnumerator WeldAllOverFrames(SkinnedMeshRenderer[] renderers,
             DDDDDSeamConnectionRule[] seamRules,
+            DDDDDSeamColorRule[] seamColorRules,
             bool trackLimbPosition, Action<float, float, float> completed)
         {
             var lookup = new Dictionary<(int role, int id), List<VertexReference>>();
@@ -592,11 +599,108 @@ namespace DDDDD.Wardrobe
                 LastRuntimeProgress = $"WELD_PAIR_DONE:{pairIndex + 1}/{SeamPairs.Length}:{label}";
                 yield return null;
             }
+            LastRuntimeProgress = "SEAM_COLOR_BEGIN";
+            ApplySeamColorRules(lookup, seamColorRules);
+            LastRuntimeProgress = "SEAM_COLOR_DONE";
+            yield return null;
             LastRuntimeProgress = "WELD_FINALIZE_BEGIN";
             FinalizeWeldMeshes(lookup);
             LastRuntimeProgress = "WELD_FINALIZE_DONE";
             yield return null;
             completed?.Invoke(maximumError, maximumSmoothingDisplacement, maximumLimbTrackingCorrection);
+        }
+
+        static void ApplySeamColorRules(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            IEnumerable<DDDDDSeamColorRule> rules)
+        {
+            if (rules == null) return;
+            foreach (DDDDDSeamColorRule rule in rules
+                         .Where(value => value != null && value.enabled &&
+                                         value.mode == DDDDDSeamColorMode.SampledLinearMultiplier)
+                         .OrderBy(value => value.priority))
+            {
+                int movingRole;
+                switch (rule.seam)
+                {
+                    case DDDDDSeamKind.LeftWrist: movingRole = 6; break;
+                    case DDDDDSeamKind.RightWrist: movingRole = 8; break;
+                    default:
+                        UnityEngine.Debug.LogWarning($"DDDDD_SEAM_COLOR_SKIP rule={rule.ruleId} " +
+                                                     $"unsupportedSeam={rule.seam}");
+                        continue;
+                }
+
+                VertexReference[] boundary = lookup
+                    .Where(item => item.Key.role == movingRole && item.Key.id > 0)
+                    .SelectMany(item => item.Value)
+                    .Distinct(new VertexReferenceComparer())
+                    .ToArray();
+                if (boundary.Length == 0)
+                {
+                    UnityEngine.Debug.LogWarning($"DDDDD_SEAM_COLOR_SKIP rule={rule.ruleId} " +
+                                                 $"role={movingRole} boundary=0");
+                    continue;
+                }
+
+                Color multiplier = rule.CorrectionMultiplier;
+                int affected = 0;
+                foreach (IGrouping<Part, VertexReference> group in boundary.GroupBy(value => value.part))
+                {
+                    Part part = group.Key;
+                    Mesh mesh = part.mesh;
+                    Color[] colors = Enumerable.Repeat(new Color(1f, 1f, 1f, 0f),
+                        mesh.vertexCount).ToArray();
+                    HashSet<int>[] adjacency = BuildVertexAdjacency(mesh);
+                    var distances = new Dictionary<int, int>();
+                    var frontier = new Queue<int>();
+                    foreach (int index in group.Select(value => value.index).Distinct())
+                    {
+                        distances[index] = 0;
+                        frontier.Enqueue(index);
+                    }
+
+                    int maximumRing = Mathf.Max(0, rule.transitionRings);
+                    while (frontier.Count > 0)
+                    {
+                        int index = frontier.Dequeue();
+                        int ring = distances[index];
+                        if (ring >= maximumRing) continue;
+                        foreach (int neighbour in adjacency[index])
+                        {
+                            if (distances.ContainsKey(neighbour)) continue;
+                            distances[neighbour] = ring + 1;
+                            frontier.Enqueue(neighbour);
+                        }
+                    }
+
+                    foreach (var item in distances)
+                    {
+                        float falloff = 1f - item.Value / (float)(maximumRing + 1);
+                        float weight = Mathf.Clamp01(rule.strength * falloff);
+                        colors[item.Key] = new Color(multiplier.r, multiplier.g,
+                            multiplier.b, weight);
+                        affected++;
+                    }
+                    mesh.colors = colors;
+                }
+
+                UnityEngine.Debug.Log($"DDDDD_SEAM_COLOR_APPLIED rule={rule.ruleId} " +
+                                      $"role={movingRole} vertices={affected} rings={rule.transitionRings} " +
+                                      $"strength={rule.strength:F3} multiplier=" +
+                                      $"({multiplier.r:F5},{multiplier.g:F5},{multiplier.b:F5}) " +
+                                      $"sourceSamples={rule.sourceSampleCount} " +
+                                      $"targetSamples={rule.targetSampleCount}");
+            }
+        }
+
+        sealed class VertexReferenceComparer : IEqualityComparer<VertexReference>
+        {
+            public bool Equals(VertexReference x, VertexReference y) =>
+                ReferenceEquals(x.part, y.part) && x.index == y.index;
+
+            public int GetHashCode(VertexReference value) =>
+                ((value.part == null ? 0 : value.part.GetHashCode()) * 397) ^ value.index;
         }
 
         static void RegisterWeldRenderer(SkinnedMeshRenderer renderer,
@@ -1585,6 +1689,16 @@ namespace DDDDD.Wardrobe
                 }
                 mesh.RecalculateBounds();
             }
+
+            // Snapping closes the positional seam, but the two parts still retain separate
+            // vertices. Recalculating each shell independently leaves different boundary
+            // normals and produces a lighting line even when both vertex positions match.
+            // Wrist skin is expected to be visually continuous, so give both copies of each
+            // logical seam vertex one world-space normal and tangent frame after all geometry
+            // edits are complete. UVs, positions and skin weights remain untouched.
+            if ((anchorRole == 5 && movingRole == 6) ||
+                (anchorRole == 7 && movingRole == 8))
+                SynchronizeBoundaryShading(lookup, anchorRole, movingRole, count);
         }
 
         static float SmoothSeamTopologyBand(Dictionary<(int role, int id), List<VertexReference>> lookup,
@@ -2095,6 +2209,121 @@ namespace DDDDD.Wardrobe
                 }
                 mesh.RecalculateBounds();
             }
+
+        }
+
+        static void SynchronizeBoundaryShading(
+            Dictionary<(int role, int id), List<VertexReference>> lookup,
+            int anchorRole, int movingRole, int count)
+        {
+            var normalsByPart = new Dictionary<Part, Vector3[]>();
+            var tangentsByPart = new Dictionary<Part, Vector4[]>();
+            float angleTotal = 0f;
+            float maximumAngle = 0f;
+            int measured = 0;
+
+            for (int id = 1; id <= count; id++)
+            {
+                List<VertexReference> anchors = lookup[(anchorRole, id)];
+                List<VertexReference> movers = lookup[(movingRole, id)];
+                Vector3 anchorNormal = AverageWorldNormal(anchors);
+                Vector3 movingNormal = AverageWorldNormal(movers);
+                if (anchorNormal.sqrMagnitude <= 1e-10f || movingNormal.sqrMagnitude <= 1e-10f)
+                    continue;
+
+                float angle = Vector3.Angle(anchorNormal, movingNormal);
+                angleTotal += angle;
+                maximumAngle = Mathf.Max(maximumAngle, angle);
+                measured++;
+
+                // A reversed imported normal must not cancel the valid anchor normal.
+                if (Vector3.Dot(anchorNormal, movingNormal) < 0f)
+                    movingNormal = -movingNormal;
+                Vector3 sharedNormal = anchorNormal + movingNormal;
+                if (sharedNormal.sqrMagnitude <= 1e-10f) sharedNormal = anchorNormal;
+                sharedNormal.Normalize();
+
+                Vector3 anchorTangent = AverageWorldTangent(anchors, sharedNormal);
+                Vector3 movingTangent = AverageWorldTangent(movers, sharedNormal);
+                if (anchorTangent.sqrMagnitude > 1e-10f && movingTangent.sqrMagnitude > 1e-10f &&
+                    Vector3.Dot(anchorTangent, movingTangent) < 0f)
+                    movingTangent = -movingTangent;
+                Vector3 sharedTangent = anchorTangent + movingTangent;
+                sharedTangent = Vector3.ProjectOnPlane(sharedTangent, sharedNormal);
+                if (sharedTangent.sqrMagnitude <= 1e-10f)
+                    sharedTangent = Vector3.Cross(sharedNormal,
+                        Mathf.Abs(Vector3.Dot(sharedNormal, Vector3.up)) < 0.95f
+                            ? Vector3.up : Vector3.right);
+                sharedTangent.Normalize();
+
+                foreach (VertexReference reference in anchors.Concat(movers))
+                {
+                    if (!normalsByPart.TryGetValue(reference.part, out Vector3[] normals))
+                        normalsByPart[reference.part] = normals = reference.part.mesh.normals;
+                    if (normals.Length == reference.part.mesh.vertexCount)
+                        normals[reference.index] = reference.part.renderer.transform
+                            .InverseTransformDirection(sharedNormal).normalized;
+
+                    if (!tangentsByPart.TryGetValue(reference.part, out Vector4[] tangents))
+                        tangentsByPart[reference.part] = tangents = reference.part.mesh.tangents;
+                    if (tangents.Length == reference.part.mesh.vertexCount)
+                    {
+                        Vector3 local = reference.part.renderer.transform
+                            .InverseTransformDirection(sharedTangent).normalized;
+                        tangents[reference.index] = new Vector4(local.x, local.y, local.z,
+                            tangents[reference.index].w);
+                    }
+                }
+            }
+
+            foreach (var item in normalsByPart)
+                if (item.Value.Length == item.Key.mesh.vertexCount)
+                    item.Key.mesh.normals = item.Value;
+            foreach (var item in tangentsByPart)
+                if (item.Value.Length == item.Key.mesh.vertexCount)
+                    item.Key.mesh.tangents = item.Value;
+
+            UnityEngine.Debug.Log($"WARDROBE_SEAM_NORMAL_SYNC roles={anchorRole}/{movingRole} " +
+                                  $"count={measured} beforeMean=" +
+                                  $"{(measured == 0 ? 0f : angleTotal / measured):F3}deg " +
+                                  $"beforeMax={maximumAngle:F3}deg after=0deg");
+        }
+
+        static Vector3 AverageWorldNormal(IEnumerable<VertexReference> references)
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (VertexReference reference in references)
+            {
+                Vector3[] normals = reference.part.mesh.normals;
+                if (normals.Length != reference.part.mesh.vertexCount) continue;
+                sum += reference.part.renderer.transform.TransformDirection(
+                    normals[reference.index]).normalized;
+                count++;
+            }
+            return count == 0 || sum.sqrMagnitude <= 1e-10f
+                ? Vector3.zero : sum.normalized;
+        }
+
+        static Vector3 AverageWorldTangent(IEnumerable<VertexReference> references,
+            Vector3 normal)
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (VertexReference reference in references)
+            {
+                Vector4[] tangents = reference.part.mesh.tangents;
+                if (tangents.Length != reference.part.mesh.vertexCount) continue;
+                Vector4 tangent = tangents[reference.index];
+                Vector3 world = reference.part.renderer.transform.TransformDirection(
+                    new Vector3(tangent.x, tangent.y, tangent.z));
+                world = Vector3.ProjectOnPlane(world, normal);
+                if (world.sqrMagnitude <= 1e-10f) continue;
+                sum += world.normalized;
+                count++;
+            }
+            return count == 0 || sum.sqrMagnitude <= 1e-10f
+                ? Vector3.zero : sum.normalized;
         }
 
         // The neck can differ by several centimetres between outfits. Distribute that
@@ -2184,6 +2413,7 @@ namespace DDDDD.Wardrobe
                 }
                 mesh.RecalculateBounds();
             }
+
         }
 
         static Vector3 WeightedSeamCorrection(
@@ -2321,6 +2551,11 @@ namespace DDDDD.Wardrobe
                 bindposes = bones.Select(bone => bone.worldToLocalMatrix * node.transform.localToWorldMatrix).ToArray(),
                 subMeshCount = triangles.Count,
             };
+            SynchronizeCombinedWristBoundaryChannels(vertices, normals, tangents, weights, uv[1]);
+            combinedMesh.vertices = vertices;
+            combinedMesh.normals = normals;
+            combinedMesh.tangents = tangents;
+            combinedMesh.boneWeights = weights;
             for (int channel = 0; channel < 4; channel++) combinedMesh.SetUVs(channel, uv[channel].ToList());
             for (int subMesh = 0; subMesh < triangles.Count; subMesh++) combinedMesh.SetTriangles(triangles[subMesh], subMesh, false);
             combinedMesh.RecalculateBounds();
@@ -2341,6 +2576,88 @@ namespace DDDDD.Wardrobe
                 DestroyRuntimeObject(renderer.gameObject);
             }
             return target;
+        }
+
+        static void SynchronizeCombinedWristBoundaryChannels(Vector3[] vertices,
+            Vector3[] normals, Vector4[] tangents, BoneWeight[] weights, Vector2[] seamIds)
+        {
+            if (vertices == null || normals == null || seamIds == null ||
+                normals.Length != vertices.Length || seamIds.Length != vertices.Length)
+                return;
+
+            float toleranceSquared = SeamSplitVertexTolerance * SeamSplitVertexTolerance;
+            foreach (var roles in new[] { (anchor: 5, moving: 6), (anchor: 7, moving: 8) })
+            {
+                int[] anchors = Enumerable.Range(0, vertices.Length)
+                    .Where(index => Mathf.RoundToInt(seamIds[index].x) == roles.anchor &&
+                                    Mathf.RoundToInt(seamIds[index].y) > 0).ToArray();
+                int[] movers = Enumerable.Range(0, vertices.Length)
+                    .Where(index => Mathf.RoundToInt(seamIds[index].x) == roles.moving &&
+                                    Mathf.RoundToInt(seamIds[index].y) > 0).ToArray();
+                var handled = new HashSet<int>();
+                foreach (int anchor in anchors)
+                {
+                    if (!handled.Add(anchor)) continue;
+                    var group = anchors.Where(index =>
+                            (vertices[index] - vertices[anchor]).sqrMagnitude <= toleranceSquared)
+                        .Concat(movers.Where(index =>
+                            (vertices[index] - vertices[anchor]).sqrMagnitude <= toleranceSquared))
+                        .Distinct().ToArray();
+                    if (!group.Any(index => Mathf.RoundToInt(seamIds[index].x) == roles.moving))
+                        continue;
+                    foreach (int index in group) handled.Add(index);
+
+                    Vector3 referenceNormal = normals[anchor].normalized;
+                    Vector3 normalSum = Vector3.zero;
+                    foreach (int index in group)
+                    {
+                        Vector3 value = normals[index].normalized;
+                        if (Vector3.Dot(referenceNormal, value) < 0f) value = -value;
+                        normalSum += value;
+                    }
+                    Vector3 sharedNormal = normalSum.sqrMagnitude <= 1e-10f
+                        ? referenceNormal : normalSum.normalized;
+
+                    Vector3 referenceTangent = tangents.Length == vertices.Length
+                        ? new Vector3(tangents[anchor].x, tangents[anchor].y,
+                            tangents[anchor].z).normalized : Vector3.zero;
+                    Vector3 tangentSum = Vector3.zero;
+                    if (tangents.Length == vertices.Length)
+                        foreach (int index in group)
+                        {
+                            Vector3 value = new Vector3(tangents[index].x,
+                                tangents[index].y, tangents[index].z);
+                            value = Vector3.ProjectOnPlane(value, sharedNormal);
+                            if (value.sqrMagnitude <= 1e-10f) continue;
+                            value.Normalize();
+                            if (referenceTangent.sqrMagnitude > 1e-10f &&
+                                Vector3.Dot(referenceTangent, value) < 0f) value = -value;
+                            tangentSum += value;
+                        }
+                    Vector3 sharedTangent = Vector3.ProjectOnPlane(tangentSum, sharedNormal);
+                    if (sharedTangent.sqrMagnitude <= 1e-10f)
+                        sharedTangent = Vector3.ProjectOnPlane(referenceTangent, sharedNormal);
+                    if (sharedTangent.sqrMagnitude <= 1e-10f)
+                        sharedTangent = Vector3.Cross(sharedNormal,
+                            Mathf.Abs(Vector3.Dot(sharedNormal, Vector3.up)) < 0.95f
+                                ? Vector3.up : Vector3.right);
+                    sharedTangent.Normalize();
+                    float sharedHandedness = tangents.Length == vertices.Length && tangents[anchor].w < 0f
+                        ? -1f : 1f;
+                    BoneWeight sharedWeight = weights != null && weights.Length == vertices.Length
+                        ? weights[anchor] : default;
+
+                    foreach (int index in group)
+                    {
+                        normals[index] = sharedNormal;
+                        if (tangents.Length == vertices.Length)
+                            tangents[index] = new Vector4(sharedTangent.x, sharedTangent.y,
+                                sharedTangent.z, sharedHandedness);
+                        if (weights != null && weights.Length == vertices.Length)
+                            weights[index] = sharedWeight;
+                    }
+                }
+            }
         }
 
         public static void ReleaseGeneratedMeshes(GameObject root)

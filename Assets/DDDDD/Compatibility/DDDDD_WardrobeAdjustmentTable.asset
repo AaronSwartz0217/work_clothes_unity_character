@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.3
+  version: 2.4
   gender: 0
   rules:
   - ruleId: WAIST_T1_P1
@@ -112,20 +112,21 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
+    transitionMode: 0
     meetingMode: 0
-    transitionRings: 3
+    transitionRings: 0
     transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 3
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
-    priority: 100
-    note: Male neck verified cross mapping; locked
+    priority: 110
+    note: 'Male H1-T2 neck: move boundary only; protect edited collar/chest topology
+      from transition propagation'
   - ruleId: SEAM_NECK_H2_T1
     enabled: 1
     seam: 0
@@ -158,28 +159,29 @@ MonoBehaviour:
     seam: 0
     firstOutfit: 2
     secondOutfit: 2
-    correspondenceMode: 2
-    forcedShift: 5
-    forcedReverse: 1
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
     minimumImprovementRatio: 0.85
     enableLimbTracking: 0
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
+    transitionMode: 0
     meetingMode: 0
-    transitionRings: 3
+    transitionRings: 0
     transitionRadiusMillimeters: 0
-    enableSmoothing: 1
-    smoothingRings: 3
+    enableSmoothing: 0
+    smoothingRings: 0
     enablePlanarize: 0
     planarizeLimitMillimeters: 0
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
-    priority: 100
-    note: Male neck verified outfit 2 mapping; locked
+    priority: 120
+    note: 'Male outfit 2 same-source neck: direct authored ID match; no seam movement
+      or topology propagation'
   - ruleId: SEAM_LW_T1_G1
     enabled: 1
     seam: 2
@@ -223,17 +225,18 @@ MonoBehaviour:
     transitionMode: 2
     meetingMode: 0
     transitionRings: 0
-    transitionRadiusMillimeters: 20
+    transitionRadiusMillimeters: 45
     enableSmoothing: 1
     smoothingRings: 2
     enablePlanarize: 1
-    planarizeLimitMillimeters: 4
+    planarizeLimitMillimeters: 6
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
+    note: 'Male T1/G2 tuned sweep winner: 45 mm transition, 2 smoothing rings, 6
+      mm planarization'
   - ruleId: SEAM_LW_T2_G1
     enabled: 1
     seam: 2
@@ -331,17 +334,18 @@ MonoBehaviour:
     transitionMode: 2
     meetingMode: 0
     transitionRings: 0
-    transitionRadiusMillimeters: 20
+    transitionRadiusMillimeters: 45
     enableSmoothing: 1
     smoothingRings: 2
     enablePlanarize: 1
-    planarizeLimitMillimeters: 4
+    planarizeLimitMillimeters: 6
     maximumSnapDistanceMillimeters: 120
     syncBoundaryWeights: 1
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: 'Male cross-wrist: 20 mm transition, 2 smoothing rings, 4 mm planarization'
+    note: 'Male T1/G2 tuned sweep winner: 45 mm transition, 2 smoothing rings, 6
+      mm planarization'
   - ruleId: SEAM_RW_T2_G1
     enabled: 1
     seam: 3
@@ -396,3 +400,40 @@ MonoBehaviour:
     applyOnFinal: 1
     priority: 100
     note: Male right wrist same-outfit baseline
+  seamColorRules:
+  - ruleId: COLOR_LW_T1_G2
+    enabled: 1
+    seam: 2
+    firstOutfit: 1
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 0.7288724, g: 0.52872086, b: 0.40126187, a: 1}
+    targetSampleLinear: {r: 0.71571964, g: 0.537609, b: 0.4478223, a: 1}
+    transitionRings: 4
+    strength: 1
+    sourceSampleCount: 52
+    targetSampleCount: 56
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    sampleRecord: DDDDD_Male_T1_G2_WristColorSamples_v2_4.json
+    note: Male initial top to veteran left wrist only; sampled from real UV0 around
+      MODSEAM roles 5/6
+  - ruleId: COLOR_RW_T1_G2
+    enabled: 1
+    seam: 3
+    firstOutfit: 1
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 0.73252696, g: 0.5270155, b: 0.39667398, a: 1}
+    targetSampleLinear: {r: 0.71594423, g: 0.54148173, b: 0.45288786, a: 1}
+    transitionRings: 4
+    strength: 1
+    sourceSampleCount: 52
+    targetSampleCount: 57
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 100
+    sampleRecord: DDDDD_Male_T1_G2_WristColorSamples_v2_4.json
+    note: Male initial top to veteran right wrist only; sampled from real UV0 around
+      MODSEAM roles 7/8

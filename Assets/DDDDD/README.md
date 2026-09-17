@@ -1,5 +1,18 @@
 # DDDDD 七物理组件 / 五逻辑槽位换装测试
 
+## 男女接缝颜色过渡表 v2.4（2026-09-17）
+
+- 新增 `seamColorRules`，与尺寸规则和接缝几何规则保存在同一个男女分表资产中。
+- 统一表 `Compatibility/DDDDD_SeamColorRules_v2_4.csv` 同时预留 `Male`、`Female` 行；导入器会按性别拆入各自运行时资产。
+- 当前仅启用男性 `Top=1 + Gloves=2` 的左右腕：初始上衣连接久经沙场手部时应用采样颜色倍率。
+- 女性左右腕保留同字段占位行，但 `Enabled=false`、`Strength=0`，当前所有女性组合均不改变颜色。
+- 采样来自真实 FBX 的 `MODSEAM_ID` 与 UV0：上衣接缝环为目标色，手部接缝向内 4 圈中与目标肤色最接近的样本为源色。
+- 顶点色 RGB 保存线性空间源色→目标色倍率，A 保存 4 圈拓扑渐变权重；UV0、UV2 和原贴图不被改写。
+- 新的 URP Simple Lit 兼容材质只分配给命中规则的左右手 SubMesh；头、上衣、裤子、鞋子以及未命中的组合继续使用原 URP/Lit 材质。
+- 32 组合匹配验证：男性仅 8 个 `x12xx` 组合命中；女性 `0/32` 命中。真实 `11211` 构建写入 274 个渐变顶点。
+- 采样原始数据：`Compatibility/DDDDD_Male_T1_G2_WristColorSamples_v2_4.json`。
+- 验证报告：`Validation/2026-09-17_DDDDD接缝颜色过渡v2.4报告.md`。
+
 ## 男女分表接缝规则 v2.1（2026-09-14）
 
 - 接缝算法参数已从统一全局常量升级为 `DDDDDWardrobeAdjustmentTable` 中的 `seamRules`。

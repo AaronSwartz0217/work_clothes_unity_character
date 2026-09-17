@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_Female_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.2
+  version: 2.4
   gender: 1
   rules:
   - ruleId: WAIST_T1_P1
@@ -398,3 +398,40 @@ MonoBehaviour:
     applyOnFinal: 1
     priority: 100
     note: Female right wrist verified baseline; locked
+  seamColorRules:
+  - ruleId: COLOR_LW_T1_G2_RESERVED
+    enabled: 0
+    seam: 2
+    firstOutfit: 1
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 1, g: 1, b: 1, a: 1}
+    targetSampleLinear: {r: 1, g: 1, b: 1, a: 1}
+    transitionRings: 4
+    strength: 0
+    sourceSampleCount: 0
+    targetSampleCount: 0
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 0
+    sampleRecord:
+    note: Reserved female left-wrist color transition slot; disabled until female
+      UV sampling is approved
+  - ruleId: COLOR_RW_T1_G2_RESERVED
+    enabled: 0
+    seam: 3
+    firstOutfit: 1
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 1, g: 1, b: 1, a: 1}
+    targetSampleLinear: {r: 1, g: 1, b: 1, a: 1}
+    transitionRings: 4
+    strength: 0
+    sourceSampleCount: 0
+    targetSampleCount: 0
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 0
+    sampleRecord:
+    note: Reserved female right-wrist color transition slot; disabled until female
+      UV sampling is approved
