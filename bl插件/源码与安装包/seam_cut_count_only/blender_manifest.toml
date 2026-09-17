@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+
+id = "seam_cut_count_only"
+version = "2.1.0"
+name = "Seam Cut & Count Only"
+tagline = "Retopologize modular seams without moving source vertices"
+maintainer = "Codex"
+type = "add-on"
+
+blender_version_min = "5.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Mesh"]

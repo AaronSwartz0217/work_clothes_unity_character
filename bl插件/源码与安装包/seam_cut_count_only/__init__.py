@@ -1,10 +1,10 @@
 bl_info = {
     "name": "Seam Cut & Count Only",
     "author": "Codex",
-    "version": (2, 0, 1),
-    "blender": (3, 6, 0),
+    "version": (2, 1, 0),
+    "blender": (5, 2, 0),
     "location": "3D View > Sidebar > Cut Count",
-    "description": "Retopologize a selected real edge loop to a target count, then split without alignment",
+    "description": "Blender 5.2 LTS seam retopology and split workflow without alignment",
     "category": "Mesh",
 }
 

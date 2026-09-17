@@ -1,6 +1,6 @@
-# Seam Cut & Count Only 2.0.1
+# Seam Cut & Count Only 2.1.0 — Blender 5.2 LTS
 
-Blender 3.6 插件。它只负责：
+Blender 5.2 LTS 专用版本。它只负责：
 
 1. 在副本上记录用户实际选中的真实闭合循环边及其准确顺序；
 2. 沿最长接缝边中点补点，并分别切开接缝两侧的原邻面；
@@ -11,7 +11,15 @@ Blender 3.6 插件。它只负责：
 
 ## 安装
 
-把上一级发布 ZIP 通过 Blender `编辑 → 偏好设置 → 插件 → 安装` 导入，启用 `Seam Cut & Count Only`。面板位于 3D 视图右侧 `Cut Count`。
+推荐把上一级 `seam_cut_count_only_v2.1.0_Blender5.2_发布版.zip` 通过 Blender
+`编辑 → 偏好设置 → Get Extensions → 右上菜单 → Install from Disk` 安装并启用。
+面板位于 3D 视图右侧 `Cut Count`。
+
+本版本的固定生产环境为：
+
+- Blender `5.2.0 LTS`
+- Unity `2022.3.62f3c1`
+- Git 分支 `codex/FULL-unity2022.3.62f3c1-blender5.2.0`
 
 ## 推荐顺序
 
@@ -29,7 +37,7 @@ Blender 3.6 插件。它只负责：
 
 导出前会验证 `MODSEAM_ID` 确实位于 UV 索引 1（Unity UV2）。如果模型没有基础 UV，或者已经有多个 UV 层却没有该层，插件会停止并保护原数据，不会擅自覆盖或重排 UV。
 
-`2.0.0` 是“真实选中边驱动”工作流的首个正式主版本。`2.0.1` 增加边界 n-gon 安全细分、DDDDD 同拓扑索引迁移构建器，以及 Blender 3.6 的七组件结构/六接缝分析工具。1.x 固定模板时期的发布包仅用于历史回溯，不应继续用于生产模型。
+`2.0.0` 是“真实选中边驱动”工作流的首个正式主版本。`2.0.1` 增加边界 n-gon 安全细分、DDDDD 同拓扑索引迁移构建器，以及 Blender 3.6 的七组件结构/六接缝分析工具。`2.1.0` 将生产基线迁移到 Blender 5.2 LTS，并把 FBX 回环验证切换为原生 C++/ufbx 导入器。1.x 固定模板时期的发布包仅用于历史回溯，不应继续用于生产模型。
 
 ## DDDDD 工具
 
@@ -43,4 +51,4 @@ Blender 3.6 插件。它只负责：
 
 `tools/summarize_ddddd_32_combinations.py`：根据统一骨架后的 24 种配对生成全部 32 套逻辑搭配的离线接缝风险表；优先使用 Unity 阈值判断后实际选中的映射，而非无条件使用理论最佳循环。
 
-`tools/validate_ddddd_fbx_exports.py`：用 Blender 3.6 重新导入实际导出的 FBX，检查网格/骨架数量、对象缩放、双 UV、Role/ID、骨骼权重、材质与有限坐标；支持从同一 JSON 配置读取服装标签和独立目标点数。
+`tools/validate_ddddd_fbx_exports.py`：用 Blender 5.2 原生 `bpy.ops.wm.fbx_import`（ufbx）重新导入实际导出的 FBX，检查网格/骨架数量、对象缩放、双 UV、Role/ID、骨骼权重、材质与有限坐标；支持从同一 JSON 配置读取服装标签和独立目标点数。
