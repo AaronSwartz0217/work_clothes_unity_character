@@ -1,5 +1,15 @@
 # Work Clothes Unity Character
 
+## 男女角色 PBR 材质 v2.6（2026-09-17）
+
+男女四套角色材质已补齐 Normal、Metallic 与 Roughness。BaseColor 与工程现有贴图逐字节一致，因此继续复用原图；独立 Metallic/Roughness 被无损打包为 URP 标准图：RGB 保存 Metallic，Alpha 保存 `1 - Roughness`。普通材质和顶点色接缝修补材质现在都使用完整 URP/Lit PBR 光照，接缝颜色渐变不会再牺牲法线或金属度/光滑度。
+
+- 四套配置：男初始、男久经沙场、女初始、女运动。
+- 八个材质：每套包含普通材质与 `*_接缝颜色.mat`。
+- 自动配置入口：`DDDDD/PBR/配置男女角色 PBR 材质`。
+- Unity 2022.3.62f3c1 隔离导入、Shader 编译及引用验证全部通过。
+- 详细记录：[男女 PBR 材质配置报告](Assets/DDDDD/Validation/2026-09-17_DDDDD男女PBR材质配置报告.md)
+
 ## 男女颈部顶点色修补 v2.5（2026-09-17）
 
 男女两套角色的四种 `Head + Top` 组合现已分别采样并接入表驱动颜色修补。Unity 使用头部 Role 1 的肤色作为目标，只在上衣 Role 2 颈口向内 3 圈写入顶点色倍率；脸部、UV 与原贴图不修改。男性、女性 32 种组合均能解析到唯一颈部颜色规则，真实构建验证保持 7 SubMesh / 65 Bones / 65 BindPoses。
@@ -47,6 +57,7 @@ Unity 接缝参数已并入男女各自的 `DDDDDWardrobeAdjustmentTable`。运�
 |---|---:|---|
 | Blender 切割与点数插件 | 2.0.1 | 已通过 Blender 3.6.23、14 部件结构验证 |
 | Unity 接缝适配算法 | DDDDD UV 安全接缝版 | 男女 64/64 组合、RunForward 颈部专项通过 |
+| 男女 PBR 材质 | 2.6 | 四套贴图、八个材质、普通/接缝 Lit 光照统一 |
 | 物理换装结构 | 七组件 | 当前主线 |
 
 最近功能提交：

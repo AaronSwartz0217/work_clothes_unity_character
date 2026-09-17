@@ -145,7 +145,7 @@ void DDDDDLitPassFragment(Varyings input, out half4 outColor : SV_Target0
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     SurfaceData surfaceData;
-    InitializeSimpleLitSurfaceData(input.uv, surfaceData);
+    InitializeStandardLitSurfaceData(input.uv, surfaceData);
     // RGB stores the sampled linear source-to-target multiplier. Alpha stores
     // the topology-ring falloff. White RGB is always a no-op.
     surfaceData.albedo *= lerp(half3(1, 1, 1), input.seamColor.rgb,
@@ -159,7 +159,7 @@ void DDDDDLitPassFragment(Varyings input, out half4 outColor : SV_Target0
 #ifdef _DBUFFER
     ApplyDecalToSurfaceData(input.positionCS, surfaceData, inputData);
 #endif
-    half4 color = UniversalFragmentBlinnPhong(inputData, surfaceData);
+    half4 color = UniversalFragmentPBR(inputData, surfaceData);
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent(_Surface));
     outColor = color;

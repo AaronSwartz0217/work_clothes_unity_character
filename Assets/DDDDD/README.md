@@ -1,5 +1,17 @@
 # DDDDD 七物理组件 / 五逻辑槽位换装测试
 
+## 男女角色 PBR 材质 v2.6（2026-09-17）
+
+- 男初始、男久经沙场、女初始、女运动四套材质均已接入 BaseColor、Normal、MetallicSmoothness。
+- 新包的 BaseColor 与工程旧图哈希一致，因此复用旧图，避免重复资源和 GUID 变化。
+- 原 Metallic/Roughness 仍保留用于溯源；运行时图 `*_metallic_smoothness.png` 使用 RGB=Metallic、A=`1-Roughness`，关闭 sRGB。
+- Normal 以 Unity Normal Map 类型导入并关闭 sRGB；所有贴图保留 mipmap，最大尺寸 4096。
+- `DDDDD/Seam Color Transition Lit` 已由 Simple Lit 升级为完整 URP/Lit PBR，继续读取顶点色渐变，同时支持法线与金属度/光滑度。
+- 自动配置脚本：`Scripts/Editor/DDDDDPbrMaterialConfigurator.cs`；菜单入口：`DDDDD/PBR/配置男女角色 PBR 材质`。
+- 隔离验证结果：四套普通材质和四套接缝材质全部通过贴图引用、关键字和 Shader 检查。
+- 机器报告：`Validation/2026-09-17_DDDDD_PBR材质配置验证.txt`。
+- 完整报告：`Validation/2026-09-17_DDDDD男女PBR材质配置报告.md`。
+
 ## 男女颈部顶点色修补 v2.5（2026-09-17）
 
 - 男性与女性的 `Head + Top` 全部四种组合均启用独立颜色规则：`H1/T1`、`H1/T2`、`H2/T1`、`H2/T2`。
@@ -18,7 +30,7 @@
 - 女性左右腕保留同字段占位行，但 `Enabled=false`、`Strength=0`，当前所有女性组合均不改变颜色。
 - 采样来自真实 FBX 的 `MODSEAM_ID` 与 UV0：上衣接缝环为目标色，手部接缝向内 4 圈中与目标肤色最接近的样本为源色。
 - 顶点色 RGB 保存线性空间源色→目标色倍率，A 保存 4 圈拓扑渐变权重；UV0、UV2 和原贴图不被改写。
-- 新的 URP Simple Lit 兼容材质只分配给命中规则的左右手 SubMesh；头、上衣、裤子、鞋子以及未命中的组合继续使用原 URP/Lit 材质。
+- 新的顶点色接缝材质只分配给命中规则的左右手 SubMesh；v2.6 起它与普通材质统一使用完整 URP/Lit PBR 光照。
 - 32 组合匹配验证：男性仅 8 个 `x12xx` 组合命中；女性 `0/32` 命中。真实 `11211` 构建写入 274 个渐变顶点。
 - 采样原始数据：`Compatibility/DDDDD_Male_T1_G2_WristColorSamples_v2_4.json`。
 - 验证报告：`Validation/2026-09-17_DDDDD接缝颜色过渡v2.4报告.md`。

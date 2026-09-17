@@ -1,0 +1,149 @@
+{
+  "packing": "RGB=metallic, A=255-roughness",
+  "sets": [
+    {
+      "name": "初始",
+      "normal": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 49,
+        "maximum": 216,
+        "mean": 141.6531
+      },
+      "metallic": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 0,
+        "maximum": 190,
+        "mean": 8.454
+      },
+      "roughness": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 34,
+        "maximum": 255,
+        "mean": 144.1536
+      },
+      "outputs": {
+        "normal": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\初始_normal.jpg",
+        "metallic": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\初始_metallic.jpg",
+        "roughness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\初始_roughness.jpg",
+        "metallicSmoothness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\初始_metallic_smoothness.png"
+      }
+    },
+    {
+      "name": "久经沙场",
+      "normal": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 50,
+        "maximum": 216,
+        "mean": 141.7566
+      },
+      "metallic": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 0,
+        "maximum": 168,
+        "mean": 9.7521
+      },
+      "roughness": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 37,
+        "maximum": 255,
+        "mean": 185.9739
+      },
+      "outputs": {
+        "normal": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\久经沙场_normal.jpg",
+        "metallic": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\久经沙场_metallic.jpg",
+        "roughness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\久经沙场_roughness.jpg",
+        "metallicSmoothness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Textures\\久经沙场_metallic_smoothness.png"
+      }
+    },
+    {
+      "name": "女初始",
+      "normal": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 52,
+        "maximum": 211,
+        "mean": 141.7553
+      },
+      "metallic": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 0,
+        "maximum": 146,
+        "mean": 6.0317
+      },
+      "roughness": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 3,
+        "maximum": 248,
+        "mean": 155.163
+      },
+      "outputs": {
+        "normal": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女初始_normal.jpg",
+        "metallic": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女初始_metallic.jpg",
+        "roughness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女初始_roughness.jpg",
+        "metallicSmoothness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女初始_metallic_smoothness.png"
+      }
+    },
+    {
+      "name": "女运动",
+      "normal": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 45,
+        "maximum": 214,
+        "mean": 141.7073
+      },
+      "metallic": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 0,
+        "maximum": 170,
+        "mean": 8.0149
+      },
+      "roughness": {
+        "size": [
+          4096,
+          4096
+        ],
+        "minimum": 17,
+        "maximum": 255,
+        "mean": 194.7707
+      },
+      "outputs": {
+        "normal": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女运动_normal.jpg",
+        "metallic": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女运动_metallic.jpg",
+        "roughness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女运动_roughness.jpg",
+        "metallicSmoothness": "C:\\Users\\Administrator\\Documents\\New project\\work_clothes_unity_character_upload\\Assets\\DDDDD\\Female\\Textures\\女运动_metallic_smoothness.png"
+      }
+    }
+  ]
+}
