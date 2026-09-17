@@ -1,0 +1,397 @@
+{
+  "method": "UV0 texture sampling at authored MODSEAM_ID roles 1/2",
+  "genders": {
+    "Male": {
+      "outfits": {
+        "1": {
+          "name": "初始",
+          "head": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\初始_H_头部.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\初始_basecolor.jpg",
+            "role": 1,
+            "objects": [
+              {
+                "object": "初始_H_头部",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 56,
+                "unique_uv_samples": 35
+              }
+            ],
+            "unique_uv_samples": 35,
+            "kept_samples": 28,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.6161255165035262,
+              0.4011776179467968,
+              0.3012373531231149
+            ],
+            "linear_rgb_median": [
+              0.6187903563493184,
+              0.38917561274759693,
+              0.28791285301731406
+            ]
+          },
+          "top": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\初始_T_上衣.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\初始_basecolor.jpg",
+            "role": 2,
+            "objects": [
+              {
+                "object": "初始_T_上衣",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 54,
+                "unique_uv_samples": 32
+              }
+            ],
+            "unique_uv_samples": 32,
+            "kept_samples": 26,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.6207178234214114,
+              0.41842789615177417,
+              0.32445589125043406
+            ],
+            "linear_rgb_median": [
+              0.618667736062509,
+              0.3879708842293686,
+              0.2890870201204125
+            ]
+          }
+        },
+        "2": {
+          "name": "久经沙场",
+          "head": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\久经沙场_H_头部.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\久经沙场_basecolor.jpg",
+            "role": 1,
+            "objects": [
+              {
+                "object": "久经沙场_H_头部",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 52,
+                "unique_uv_samples": 37
+              }
+            ],
+            "unique_uv_samples": 37,
+            "kept_samples": 30,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.30985214137077016,
+              0.20449432651306695,
+              0.15131303311558228
+            ],
+            "linear_rgb_median": [
+              0.27193336814127633,
+              0.18961090064303027,
+              0.13836554812731233
+            ]
+          },
+          "top": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\SourceModels\\久经沙场_T_上衣.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Textures\\久经沙场_basecolor.jpg",
+            "role": 2,
+            "objects": [
+              {
+                "object": "久经沙场_T_上衣",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 50,
+                "unique_uv_samples": 33
+              }
+            ],
+            "unique_uv_samples": 33,
+            "kept_samples": 26,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.19427800734219974,
+              0.13885699071692703,
+              0.10582396284453519
+            ],
+            "linear_rgb_median": [
+              0.1255351076147666,
+              0.1026606517232871,
+              0.08904344044377852
+            ]
+          }
+        }
+      },
+      "combinations": {
+        "H1_T1": {
+          "source_top_linear": [
+            0.6207178234214114,
+            0.41842789615177417,
+            0.32445589125043406
+          ],
+          "target_head_linear": [
+            0.6161255165035262,
+            0.4011776179467968,
+            0.3012373531231149
+          ],
+          "multiplier": [
+            0.9926016190536108,
+            0.958773594295156,
+            0.9284385373992247
+          ],
+          "source_samples": 26,
+          "target_samples": 28
+        },
+        "H1_T2": {
+          "source_top_linear": [
+            0.19427800734219974,
+            0.13885699071692703,
+            0.10582396284453519
+          ],
+          "target_head_linear": [
+            0.6161255165035262,
+            0.4011776179467968,
+            0.3012373531231149
+          ],
+          "multiplier": [
+            3.1713600779232185,
+            2.889142389414408,
+            2.8465892320216675
+          ],
+          "source_samples": 26,
+          "target_samples": 28
+        },
+        "H2_T1": {
+          "source_top_linear": [
+            0.6207178234214114,
+            0.41842789615177417,
+            0.32445589125043406
+          ],
+          "target_head_linear": [
+            0.30985214137077016,
+            0.20449432651306695,
+            0.15131303311558228
+          ],
+          "multiplier": [
+            0.4991835737257516,
+            0.4887205857777986,
+            0.4663593332592319
+          ],
+          "source_samples": 26,
+          "target_samples": 30
+        },
+        "H2_T2": {
+          "source_top_linear": [
+            0.19427800734219974,
+            0.13885699071692703,
+            0.10582396284453519
+          ],
+          "target_head_linear": [
+            0.30985214137077016,
+            0.20449432651306695,
+            0.15131303311558228
+          ],
+          "multiplier": [
+            1.594890464492973,
+            1.4726973806450103,
+            1.429856046289578
+          ],
+          "source_samples": 26,
+          "target_samples": 30
+        }
+      }
+    },
+    "Female": {
+      "outfits": {
+        "1": {
+          "name": "女初始",
+          "head": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\SourceModels\\女初始_H_头部.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\Textures\\女初始_basecolor.jpg",
+            "role": 1,
+            "objects": [
+              {
+                "object": "女初始_H_头部",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 52,
+                "unique_uv_samples": 36
+              }
+            ],
+            "unique_uv_samples": 36,
+            "kept_samples": 29,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.8058555549808463,
+              0.6014320636290786,
+              0.4505651788610722
+            ],
+            "linear_rgb_median": [
+              0.8045857545159467,
+              0.6039215922355652,
+              0.451820162109559
+            ]
+          },
+          "top": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\SourceModels\\女初始_T_上衣.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\Textures\\女初始_basecolor.jpg",
+            "role": 2,
+            "objects": [
+              {
+                "object": "女初始_T_上衣",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 56,
+                "unique_uv_samples": 37
+              }
+            ],
+            "unique_uv_samples": 37,
+            "kept_samples": 30,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.8061576698532342,
+              0.6000955502364437,
+              0.4480116100443837
+            ],
+            "linear_rgb_median": [
+              0.8052797232794984,
+              0.6019575915148849,
+              0.45152341289969644
+            ]
+          }
+        },
+        "2": {
+          "name": "女运动",
+          "head": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\SourceModels\\女运动_H_头部.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\Textures\\女运动_basecolor.jpg",
+            "role": 1,
+            "objects": [
+              {
+                "object": "女运动_H_头部",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 56,
+                "unique_uv_samples": 34
+              }
+            ],
+            "unique_uv_samples": 34,
+            "kept_samples": 27,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.683255286546575,
+              0.49981344774459013,
+              0.3290082419576794
+            ],
+            "linear_rgb_median": [
+              0.6909158680306935,
+              0.5082603200642185,
+              0.33464794831937783
+            ]
+          },
+          "top": {
+            "fbx": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\SourceModels\\女运动_T_上衣.fbx",
+            "texture": "C:\\Users\\Administrator\\My projec\\Assets\\DDDDD\\Female\\Textures\\女运动_basecolor.jpg",
+            "role": 2,
+            "objects": [
+              {
+                "object": "女运动_T_上衣",
+                "base_uv_layer": "属性",
+                "seam_uv_layer": "MODSEAM_ID",
+                "loop_samples": 56,
+                "unique_uv_samples": 35
+              }
+            ],
+            "unique_uv_samples": 35,
+            "kept_samples": 28,
+            "selection": "trimmed_center",
+            "linear_rgb_mean": [
+              0.6787903358786719,
+              0.4955968700125326,
+              0.32491865616024723
+            ],
+            "linear_rgb_median": [
+              0.686274528503418,
+              0.5023634128430479,
+              0.33232516744517976
+            ]
+          }
+        }
+      },
+      "combinations": {
+        "H1_T1": {
+          "source_top_linear": [
+            0.8061576698532342,
+            0.6000955502364437,
+            0.4480116100443837
+          ],
+          "target_head_linear": [
+            0.8058555549808463,
+            0.6014320636290786,
+            0.4505651788610722
+          ],
+          "multiplier": [
+            0.999625240962549,
+            1.0022271676437333,
+            1.0056997826829432
+          ],
+          "source_samples": 30,
+          "target_samples": 29
+        },
+        "H1_T2": {
+          "source_top_linear": [
+            0.6787903358786719,
+            0.4955968700125326,
+            0.32491865616024723
+          ],
+          "target_head_linear": [
+            0.8058555549808463,
+            0.6014320636290786,
+            0.4505651788610722
+          ],
+          "multiplier": [
+            1.1871936183912999,
+            1.2135509726158473,
+            1.3867014722566657
+          ],
+          "source_samples": 28,
+          "target_samples": 29
+        },
+        "H2_T1": {
+          "source_top_linear": [
+            0.8061576698532342,
+            0.6000955502364437,
+            0.4480116100443837
+          ],
+          "target_head_linear": [
+            0.683255286546575,
+            0.49981344774459013,
+            0.3290082419576794
+          ],
+          "multiplier": [
+            0.8475454766447432,
+            0.8328897748827809,
+            0.7343743657113823
+          ],
+          "source_samples": 30,
+          "target_samples": 27
+        },
+        "H2_T2": {
+          "source_top_linear": [
+            0.6787903358786719,
+            0.4955968700125326,
+            0.32491865616024723
+          ],
+          "target_head_linear": [
+            0.683255286546575,
+            0.49981344774459013,
+            0.3290082419576794
+          ],
+          "multiplier": [
+            1.0065778052984848,
+            1.0085080798269588,
+            1.0125864911721636
+          ],
+          "source_samples": 28,
+          "target_samples": 27
+        }
+      }
+    }
+  }
+}

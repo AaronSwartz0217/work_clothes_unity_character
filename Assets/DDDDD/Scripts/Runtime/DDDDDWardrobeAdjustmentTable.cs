@@ -86,10 +86,9 @@ namespace DDDDD.Wardrobe
             if (!enabled || mode == DDDDDSeamColorMode.None ||
                 combination == null || combination.Length != 5) return false;
             if (forPreview ? !applyInPreview : !applyOnFinal) return false;
-            if (seam != DDDDDSeamKind.LeftWrist && seam != DDDDDSeamKind.RightWrist)
-                return false;
-            return MatchesOutfit(combination, 1, firstOutfit) &&
-                   MatchesOutfit(combination, 2, secondOutfit);
+            GetSlotIndices(seam, out int firstIndex, out int secondIndex);
+            return MatchesOutfit(combination, firstIndex, firstOutfit) &&
+                   MatchesOutfit(combination, secondIndex, secondOutfit);
         }
 
         public Color CorrectionMultiplier
@@ -107,6 +106,20 @@ namespace DDDDD.Wardrobe
 
         static bool MatchesOutfit(string combination, int index, int outfit) =>
             outfit == 0 || combination[index] - '0' == outfit;
+
+        static void GetSlotIndices(DDDDDSeamKind value, out int first, out int second)
+        {
+            switch (value)
+            {
+                case DDDDDSeamKind.Neck: first = 0; second = 1; return;
+                case DDDDDSeamKind.Waist: first = 1; second = 3; return;
+                case DDDDDSeamKind.LeftWrist:
+                case DDDDDSeamKind.RightWrist: first = 1; second = 2; return;
+                case DDDDDSeamKind.LeftAnkle:
+                case DDDDDSeamKind.RightAnkle: first = 3; second = 4; return;
+                default: throw new ArgumentOutOfRangeException(nameof(value), value, null);
+            }
+        }
     }
 
     [Serializable]
@@ -287,7 +300,7 @@ namespace DDDDD.Wardrobe
             DDDDDCharacterGender importedGender,
             IEnumerable<DDDDDSeamColorRule> importedRules)
         {
-            version = string.IsNullOrWhiteSpace(importedVersion) ? "2.4" : importedVersion.Trim();
+            version = string.IsNullOrWhiteSpace(importedVersion) ? "2.5" : importedVersion.Trim();
             gender = importedGender;
             seamColorRules = importedRules?.Where(rule => rule != null).ToList() ??
                              new List<DDDDDSeamColorRule>();

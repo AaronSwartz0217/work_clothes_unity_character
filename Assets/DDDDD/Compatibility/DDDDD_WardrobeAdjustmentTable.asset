@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.4
+  version: 2.5
   gender: 0
   rules:
   - ruleId: WAIST_T1_P1
@@ -437,3 +437,75 @@ MonoBehaviour:
     sampleRecord: DDDDD_Male_T1_G2_WristColorSamples_v2_4.json
     note: Male initial top to veteran right wrist only; sampled from real UV0 around
       MODSEAM roles 7/8
+  - ruleId: COLOR_NECK_H1_T1
+    enabled: 1
+    seam: 0
+    firstOutfit: 1
+    secondOutfit: 1
+    mode: 1
+    sourceSampleLinear: {r: 0.6207178, g: 0.4184279, b: 0.3244559, a: 1}
+    targetSampleLinear: {r: 0.6161255, g: 0.40117761, b: 0.30123734, a: 1}
+    transitionRings: 3
+    strength: 1
+    sourceSampleCount: 26
+    targetSampleCount: 28
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 110
+    sampleRecord: DDDDD_MaleFemale_NeckColorSamples_v2_5.json
+    note: 'Male H1/T1: recolor the top-side neck boundary toward the selected head
+      sample'
+  - ruleId: COLOR_NECK_H1_T2
+    enabled: 1
+    seam: 0
+    firstOutfit: 1
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 0.19427802, g: 0.13885699, b: 0.10582396, a: 1}
+    targetSampleLinear: {r: 0.6161255, g: 0.40117761, b: 0.30123734, a: 1}
+    transitionRings: 3
+    strength: 1
+    sourceSampleCount: 26
+    targetSampleCount: 28
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 110
+    sampleRecord: DDDDD_MaleFemale_NeckColorSamples_v2_5.json
+    note: 'Male H1/T2: recolor the top-side neck boundary toward the selected head
+      sample'
+  - ruleId: COLOR_NECK_H2_T1
+    enabled: 1
+    seam: 0
+    firstOutfit: 2
+    secondOutfit: 1
+    mode: 1
+    sourceSampleLinear: {r: 0.6207178, g: 0.4184279, b: 0.3244559, a: 1}
+    targetSampleLinear: {r: 0.30985215, g: 0.20449433, b: 0.15131304, a: 1}
+    transitionRings: 3
+    strength: 1
+    sourceSampleCount: 26
+    targetSampleCount: 30
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 110
+    sampleRecord: DDDDD_MaleFemale_NeckColorSamples_v2_5.json
+    note: 'Male H2/T1: recolor the top-side neck boundary toward the selected head
+      sample'
+  - ruleId: COLOR_NECK_H2_T2
+    enabled: 1
+    seam: 0
+    firstOutfit: 2
+    secondOutfit: 2
+    mode: 1
+    sourceSampleLinear: {r: 0.19427802, g: 0.13885699, b: 0.10582396, a: 1}
+    targetSampleLinear: {r: 0.30985215, g: 0.20449433, b: 0.15131304, a: 1}
+    transitionRings: 3
+    strength: 1
+    sourceSampleCount: 26
+    targetSampleCount: 30
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 110
+    sampleRecord: DDDDD_MaleFemale_NeckColorSamples_v2_5.json
+    note: 'Male H2/T2: recolor the top-side neck boundary toward the selected head
+      sample'

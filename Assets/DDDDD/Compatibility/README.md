@@ -14,6 +14,8 @@
 - `DDDDD_男女服装搭配修正规则_v2_2.xlsx`：人工查看用的 v2.2 男女分表，新增 `MeetingMode` 列。
 - `DDDDD_SeamColorRules_v2_4.csv`：男女共用结构的接缝颜色规则表；导入时按 `Gender` 分发到两个运行时资产。
 - `DDDDD_Male_T1_G2_WristColorSamples_v2_4.json`：男性初始上衣与久经沙场左右手腕的真实 UV 采样记录。
+- `DDDDD_SeamColorRules_v2_5.csv`：v2.4 腕部规则加男女全部头部—上衣颈部颜色规则。
+- `DDDDD_MaleFemale_NeckColorSamples_v2_5.json`：男女四种头衣组合的真实 UV0 颈部采样记录。
 
 CSV 的 `Gender` 列必须为 `Male` 或 `Female`，一个 CSV 只允许包含一种性别。Editor 菜单 `Tools/DDDDD/导入服装搭配修正 CSV` 会按该列自动选择目标 `.asset`。批处理入口会同时导入男女两份 CSV。
 
@@ -45,3 +47,9 @@ CSV 匹配键是 `Gender + Seam + FirstOutfit + SecondOutfit`。运行时缓存�
 女性的两条同位置记录是预留位，不参与运行时匹配。`Tools/DDDDD/Import Seam Color Rules CSV` 可单独导入；完整批处理导入会在尺寸表和几何接缝表之后自动导入颜色表。
 
 运行时不会改 UV 或贴图文件。它在手部接缝向内的拓扑圈写入顶点色：RGB 是线性颜色倍率，A 是从接缝向外衰减的权重。只有命中规则的手部 SubMesh 改用 `*_接缝颜色.mat`；其余部件保持原 URP/Lit。组合缓存键包含颜色样本、圈数与强度，因此修改表格后不会命中旧组合缓存。
+
+## v2.5 男女颈部颜色规则
+
+v2.5 保留 v2.4 的男性腕部规则，并为男性、女性分别增加四条 `Neck` 规则。匹配键为 `HeadOutfit + TopOutfit`。Role 1 的头部接缝作为目标肤色，Role 2 的上衣颈口作为修补侧；运行时在上衣颈口向内 3 圈写入颜色倍率，不改变脸部顶点色。
+
+命中 `Neck` 后，上衣 SubMesh 使用该套服装的 `*_接缝颜色.mat`。头部继续使用原材质。这样能缩小颈部与身体的肤色差，同时避免整张脸被上衣贴图颜色反向污染。完整导入入口仍为 `ImportDefaultForBatch()`，单独导入入口仍为 `Tools/DDDDD/Import Seam Color Rules CSV`。

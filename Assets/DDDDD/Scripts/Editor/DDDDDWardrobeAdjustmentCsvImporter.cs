@@ -14,7 +14,7 @@ namespace DDDDD.Wardrobe.Editor
         const string MaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_WardrobeAdjustmentTable.asset";
         const string FemaleAssetPath = "Assets/DDDDD/Compatibility/DDDDD_Female_WardrobeAdjustmentTable.asset";
         const string SeamColorCsvPath =
-            "Assets/DDDDD/Compatibility/DDDDD_SeamColorRules_v2_4.csv";
+            "Assets/DDDDD/Compatibility/DDDDD_SeamColorRules_v2_5.csv";
 
         [MenuItem("Tools/DDDDD/导入服装搭配修正 CSV")]
         public static void ImportFromMenu()
@@ -119,7 +119,7 @@ namespace DDDDD.Wardrobe.Editor
                 if (table == null)
                     throw new InvalidOperationException("Import size/seam tables before seam colors: " + assetPath);
                 imported.TryGetValue(gender, out List<DDDDDSeamColorRule> rules);
-                table.ReplaceImportedSeamColorRules("2.4", gender,
+                table.ReplaceImportedSeamColorRules("2.5", gender,
                     rules ?? new List<DDDDDSeamColorRule>());
                 EditorUtility.SetDirty(table);
                 Debug.Log($"DDDDD_SEAM_COLOR_TABLE_IMPORTED gender={gender} " +

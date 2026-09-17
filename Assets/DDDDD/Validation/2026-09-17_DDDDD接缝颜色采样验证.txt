@@ -1,6 +1,7 @@
 DDDDD seam color sampling validation
 Date: 2026-09-17
-Male matching combinations: 8/32 (expected 8)
-Female matching combinations: 0/32 (expected 0, reserved only)
+Male matching combinations: 32/32 (expected 32)
+Female matching combinations: 32/32 (expected 32)
 Shader found: DDDDD/Seam Color Transition Lit; supported=True
-Build 11211: coloredVertices=274; maximumWeight=1.0000; seamShaderSlots=2,3 only; 五槽位构建 11211：顶点=23120，SubMesh=7，骨骼/BindPose=65/65，接缝最大校正量=0.0094560m，骨架比例最大偏差=0.047910，接缝平滑最大位移=0.0005574m，静止位最大适配=1.095415m，手脚位置追踪=0.047251m，搭配修正=0.000000m，耗时=359ms，循环重映射=2
+Build Male/11211: coloredVertices=345; maximumWeight=1.0000; seamShaderSlots=1,2,3; 五槽位构建 11211：顶点=23120，SubMesh=7，骨骼/BindPose=65/65，接缝最大校正量=0.0094560m，骨架比例最大偏差=0.047910，接缝平滑最大位移=0.0005574m，静止位最大适配=1.095415m，手脚位置追踪=0.047251m，搭配修正=0.000000m，耗时=414ms，循环重映射=2
+Build Female/12111: coloredVertices=122; maximumWeight=1.0000; seamShaderSlots=1; 五槽位构建 12111：顶点=20678，SubMesh=7，骨骼/BindPose=65/65，接缝最大校正量=0.0463325m，骨架比例最大偏差=0.048403，接缝平滑最大位移=0.0003820m，静止位最大适配=0.043406m，手脚位置追踪=0.018945m，搭配修正=0.000000m，耗时=230ms，循环重映射=3

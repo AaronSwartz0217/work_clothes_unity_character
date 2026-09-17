@@ -1,5 +1,15 @@
 # Work Clothes Unity Character
 
+## 男女颈部顶点色修补 v2.5（2026-09-17）
+
+男女两套角色的四种 `Head + Top` 组合现已分别采样并接入表驱动颜色修补。Unity 使用头部 Role 1 的肤色作为目标，只在上衣 Role 2 颈口向内 3 圈写入顶点色倍率；脸部、UV 与原贴图不修改。男性、女性 32 种组合均能解析到唯一颈部颜色规则，真实构建验证保持 7 SubMesh / 65 Bones / 65 BindPoses。
+
+规则、采样与验证记录位于：
+
+- `Assets/DDDDD/Compatibility/DDDDD_SeamColorRules_v2_5.csv`
+- `Assets/DDDDD/Compatibility/DDDDD_MaleFemale_NeckColorSamples_v2_5.json`
+- `Assets/DDDDD/Validation/2026-09-17_DDDDD男女颈部顶点色修补v2.5报告.md`
+
 ## FULL 男女主换装扩展分支（2026-09-11）
 
 `FULL` 分支已包含男性与女性两套独立主角模板。男性继续使用当前 DDDDD 标准；女性拥有独立骨架、初始服装、候选服装、Animator、材质和搭配尺寸表入口。运行时可以在男女模板之间切换，并保持各自的骨架、部件和材质映射。
@@ -14,7 +24,7 @@
 
 新成员或需要接入新服装时，请先完整阅读该文档。历史“三段换装”“Scale Factor 1.85”“Wrist40”和固定公共模板说明仅用于回溯，不再作为当前 DDDDD 制作标准。
 
-最近更新时间：`2026-09-14（Asia/Shanghai）`
+最近更新时间：`2026-09-17（Asia/Shanghai）`
 
 ## 男女分表接缝规则 v2.1（2026-09-14）
 

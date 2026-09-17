@@ -18,7 +18,7 @@ namespace DDDDD.Wardrobe
         public string displayName = "服装";
         public DDDDDSevenPartParts parts = new DDDDDSevenPartParts();
         public Material material;
-        [Tooltip("仅在表格命中接缝颜色规则时用于手部 SubMesh；其余部件继续使用原材质。")]
+        [Tooltip("仅在表格命中接缝颜色规则时用于颈部或手部 SubMesh；其余部件继续使用原材质。")]
         public Material seamColorMaterial;
     }
 
@@ -506,10 +506,12 @@ namespace DDDDD.Wardrobe
                 {
                     Material fallback = source != null && subMesh < source.sharedMaterials.Length
                         ? source.sharedMaterials[subMesh] : null;
-                    DDDDDSeamKind? wrist = slot == 2 ? DDDDDSeamKind.LeftWrist :
+                    DDDDDSeamKind? colorSeam = slot == 1 ? DDDDDSeamKind.Neck :
+                        slot == 2 ? DDDDDSeamKind.LeftWrist :
                         slot == 3 ? DDDDDSeamKind.RightWrist : (DDDDDSeamKind?)null;
-                    bool useColorTransition = wrist.HasValue && colorRules != null &&
-                        colorRules.Any(rule => rule != null && rule.enabled && rule.seam == wrist.Value);
+                    bool useColorTransition = colorSeam.HasValue && colorRules != null &&
+                        colorRules.Any(rule => rule != null && rule.enabled &&
+                                               rule.seam == colorSeam.Value);
                     Material configured = useColorTransition && selected[slot].seamColorMaterial != null
                         ? selected[slot].seamColorMaterial : selected[slot].material;
                     materials.Add(configured != null ? configured : fallback);

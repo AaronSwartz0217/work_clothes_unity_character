@@ -623,6 +623,7 @@ namespace DDDDD.Wardrobe
                 int movingRole;
                 switch (rule.seam)
                 {
+                    case DDDDDSeamKind.Neck: movingRole = 2; break;
                     case DDDDDSeamKind.LeftWrist: movingRole = 6; break;
                     case DDDDDSeamKind.RightWrist: movingRole = 8; break;
                     default:
