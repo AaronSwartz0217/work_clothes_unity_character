@@ -132,18 +132,18 @@ MonoBehaviour:
     seam: 0
     firstOutfit: 2
     secondOutfit: 1
-    correspondenceMode: 2
-    forcedShift: 21
+    correspondenceMode: 0
+    forcedShift: 0
     forcedReverse: 0
     minimumImprovementRatio: 0.85
     enableLimbTracking: 0
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 1
+    transitionMode: 2
     meetingMode: 0
-    transitionRings: 3
-    transitionRadiusMillimeters: 0
+    transitionRings: 0
+    transitionRadiusMillimeters: 35
     enableSmoothing: 1
     smoothingRings: 3
     enablePlanarize: 0
@@ -153,7 +153,8 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 100
-    note: Male neck verified cross mapping; locked
+    note: 'Male H2-T1: preserve the battle head and fit the initial top opening
+      to it with adaptive cyclic mapping and a local 35 mm transition'
   - ruleId: SEAM_NECK_H2_T2
     enabled: 1
     seam: 0
