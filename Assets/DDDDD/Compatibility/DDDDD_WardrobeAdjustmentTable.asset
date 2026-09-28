@@ -112,10 +112,10 @@ MonoBehaviour:
     maximumTrackingCorrectionMillimeters: 250
     maximumTrackingRotationDegrees: 25
     minimumPcaAnisotropy: 0.015
-    transitionMode: 0
+    transitionMode: 2
     meetingMode: 0
     transitionRings: 0
-    transitionRadiusMillimeters: 0
+    transitionRadiusMillimeters: 35
     enableSmoothing: 0
     smoothingRings: 0
     enablePlanarize: 0
@@ -125,8 +125,9 @@ MonoBehaviour:
     applyInPreview: 1
     applyOnFinal: 1
     priority: 110
-    note: 'Male H1-T2 neck: move boundary only; protect edited collar/chest topology
-      from transition propagation'
+    note: 'Male H1-T2 neck: use a bounded 35 mm spatial transition so the 24-point
+      boundary correction does not collapse into the first triangle row; topology smoothing
+      remains disabled to protect the edited collar/chest faces'
   - ruleId: SEAM_NECK_H2_T1
     enabled: 1
     seam: 0
@@ -464,7 +465,7 @@ MonoBehaviour:
     mode: 1
     sourceSampleLinear: {r: 0.19427802, g: 0.13885699, b: 0.10582396, a: 1}
     targetSampleLinear: {r: 0.6161255, g: 0.40117761, b: 0.30123734, a: 1}
-    transitionRings: 3
+    transitionRings: 0
     strength: 1
     sourceSampleCount: 26
     targetSampleCount: 28
@@ -472,8 +473,8 @@ MonoBehaviour:
     applyOnFinal: 1
     priority: 110
     sampleRecord: DDDDD_MaleFemale_NeckColorSamples_v2_5.json
-    note: 'Male H1/T2: recolor the top-side neck boundary toward the selected head
-      sample'
+    note: 'Male H1/T2: recolor only the top-side neck boundary; do not propagate
+      through the veteran collar/chest adjacency into clothing faces'
   - ruleId: COLOR_NECK_H2_T1
     enabled: 1
     seam: 0
