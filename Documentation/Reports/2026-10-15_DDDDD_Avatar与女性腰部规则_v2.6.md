@@ -30,6 +30,17 @@
 - 女性 T2/P1 规则的序列化字段、组合筛选、预览/正式应用开关已核对。
 - 腰部最终视觉幅度需在 Unity 场景中由人工确认；若需要更柔和或更集中，只调整 `transitionRadiusMillimeters`，不应移动裤子主体。
 
+## 可视化配置快照
+
+已在 2026-10-15 重新生成 `Assets/DDDDD/Compatibility/DDDDD_男女服装搭配修正规则_v2_2.xlsx`，文件名与 `.meta` GUID 保持不变，以便覆盖旧快照而不破坏 Unity 引用。
+
+- 数据源：男性 `DDDDD_WardrobeAdjustmentTable.asset` v2.5、女性 `DDDDD_Female_WardrobeAdjustmentTable.asset` v2.6。
+- 男性：4 条尺寸规则 + 12 条接缝规则，共 16 条，启用 13 条。
+- 女性：4 条尺寸规则 + 13 条接缝规则，共 17 条，启用 13 条。
+- 女性 T2/P1 的尺寸 Action 仍为 `None`；实际下拉明确记录在 `SEAM_WAIST_T2_P1_PULL_DOWN` 接缝行中。
+- 男性后来修订的 H1/T2、H2/T1 颈部以及左右腕参数已按当前运行时资产整体刷新，不再保留旧 v2.1 快照值。
+- 已重新导入工作簿并逐页渲染检查 7 个页签，未新增或删除页签。
+
 ## 迁移范围
 
 所有运行资源均位于 `Assets/DDDDD`。本次提交不包含仓库中既有的 CCCCC 实验 FBX 改动或临时备份目录。
