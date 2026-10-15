@@ -1,0 +1,37 @@
+DDDDD Humanoid Avatar Repair
+Date=2026-10-15 15:49:15
+Reference=Assets/CCCCC_SevenSlot_Experiment/BONE/Source/Human.fbx
+Result=修复完成 Models=28, Valid=28, Invalid=0, Human=52, Finger=30
+TargetCount=28
+Valid=28
+Invalid=0
+ExpectedHumanMappings=52
+ExpectedFingerMappings=30
+Assets/DDDDD/Female/SourceModels/女初始_GL_左手套.fbx
+Assets/DDDDD/Female/SourceModels/女初始_GR_右手套.fbx
+Assets/DDDDD/Female/SourceModels/女初始_H_头部.fbx
+Assets/DDDDD/Female/SourceModels/女初始_P_裤子.fbx
+Assets/DDDDD/Female/SourceModels/女初始_SL_左鞋.fbx
+Assets/DDDDD/Female/SourceModels/女初始_SR_右鞋.fbx
+Assets/DDDDD/Female/SourceModels/女初始_T_上衣.fbx
+Assets/DDDDD/Female/SourceModels/女运动_GL_左手套.fbx
+Assets/DDDDD/Female/SourceModels/女运动_GR_右手套.fbx
+Assets/DDDDD/Female/SourceModels/女运动_H_头部.fbx
+Assets/DDDDD/Female/SourceModels/女运动_P_裤子.fbx
+Assets/DDDDD/Female/SourceModels/女运动_SL_左鞋.fbx
+Assets/DDDDD/Female/SourceModels/女运动_SR_右鞋.fbx
+Assets/DDDDD/Female/SourceModels/女运动_T_上衣.fbx
+Assets/DDDDD/SourceModels/久经沙场_GL_左手套.fbx
+Assets/DDDDD/SourceModels/久经沙场_GR_右手套.fbx
+Assets/DDDDD/SourceModels/久经沙场_H_头部.fbx
+Assets/DDDDD/SourceModels/久经沙场_P_裤子.fbx
+Assets/DDDDD/SourceModels/久经沙场_SL_左鞋.fbx
+Assets/DDDDD/SourceModels/久经沙场_SR_右鞋.fbx
+Assets/DDDDD/SourceModels/久经沙场_T_上衣.fbx
+Assets/DDDDD/SourceModels/初始_GL_左手套.fbx
+Assets/DDDDD/SourceModels/初始_GR_右手套.fbx
+Assets/DDDDD/SourceModels/初始_H_头部.fbx
+Assets/DDDDD/SourceModels/初始_P_裤子.fbx
+Assets/DDDDD/SourceModels/初始_SL_左鞋.fbx
+Assets/DDDDD/SourceModels/初始_SR_右鞋.fbx
+Assets/DDDDD/SourceModels/初始_T_上衣.fbx

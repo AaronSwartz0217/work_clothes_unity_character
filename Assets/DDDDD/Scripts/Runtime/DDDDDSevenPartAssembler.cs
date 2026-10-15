@@ -2699,6 +2699,7 @@ namespace DDDDD.Wardrobe
                 var source = subjectPrefab.GetComponentInChildren<Animator>(true);
                 if (source != null) animator.avatar = source.avatar;
             }
+            ValidateCompleteHumanoidAvatar(animator.avatar);
             if (controller == null)
                 throw new InvalidOperationException("DDDDD 角色缺少 RuntimeAnimatorController，无法播放状态机。");
             animator.runtimeAnimatorController = controller;
@@ -2706,6 +2707,26 @@ namespace DDDDD.Wardrobe
             animator.applyRootMotion = false;
             animator.updateMode = AnimatorUpdateMode.Normal;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        static void ValidateCompleteHumanoidAvatar(Avatar avatar)
+        {
+            if (avatar == null || !avatar.isValid || !avatar.isHuman)
+                throw new InvalidOperationException("DDDDD 主体缺少有效 Humanoid Avatar。");
+            HumanBone[] mapping = avatar.humanDescription.human ?? Array.Empty<HumanBone>();
+            int fingerMappings = mapping.Count(value =>
+            {
+                string name = value.humanName ?? string.Empty;
+                return name.IndexOf("Thumb", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                       name.IndexOf("Index", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                       name.IndexOf("Middle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                       name.IndexOf("Ring", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                       name.IndexOf("Little", StringComparison.OrdinalIgnoreCase) >= 0;
+            });
+            if (fingerMappings != 30)
+                throw new InvalidOperationException(
+                    $"DDDDD Humanoid Avatar 手指映射不完整：{fingerMappings}/30。" +
+                    "请先执行 Tools/DDDDD/Repair Complete Humanoid Avatars。");
         }
 
         public static Animator ActivateAnimator(GameObject root)

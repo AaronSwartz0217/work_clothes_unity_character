@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f3c8db62f51499ba86fdd85fc18da39, type: 3}
   m_Name: DDDDD_Female_WardrobeAdjustmentTable
   m_EditorClassIdentifier:
-  version: 2.5
+  version: 2.6
   gender: 1
   rules:
   - ruleId: WAIST_T1_P1
@@ -72,6 +72,33 @@ MonoBehaviour:
     priority: 10
     note: "\u5973\u6027\u670D\u88C52\u4E0A\u8863\u642D\u914D\u670D\u88C52\u88E4\u5B50\uFF1B\u9ED8\u8BA4\u4E0D\u8C03\u6574"
   seamRules:
+  - ruleId: SEAM_WAIST_T2_P1_PULL_DOWN
+    enabled: 1
+    seam: 1
+    firstOutfit: 2
+    secondOutfit: 1
+    correspondenceMode: 1
+    forcedShift: 0
+    forcedReverse: 0
+    minimumImprovementRatio: 0.85
+    enableLimbTracking: 0
+    maximumTrackingCorrectionMillimeters: 0
+    maximumTrackingRotationDegrees: 0
+    minimumPcaAnisotropy: 0.015
+    transitionMode: 2
+    meetingMode: 1
+    transitionRings: 0
+    transitionRadiusMillimeters: 35
+    enableSmoothing: 1
+    smoothingRings: 2
+    enablePlanarize: 0
+    planarizeLimitMillimeters: 0
+    maximumSnapDistanceMillimeters: 120
+    syncBoundaryWeights: 1
+    applyInPreview: 1
+    applyOnFinal: 1
+    priority: 120
+    note: Female sport top T2 follows the female initial pants P1 waist downward; pants remain the anchor
   - ruleId: SEAM_NECK_H1_T1
     enabled: 1
     seam: 0
